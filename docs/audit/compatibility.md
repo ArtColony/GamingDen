@@ -39,7 +39,7 @@ Status: **released** (in the pinned release), **main-only**, **in-flight** (open
 | Several avatars in one interpreter | psavatar packages | works | **Probe C**: three `cast/*/load.ps` loaded into one 0.8.0 interpreter, two drawn side by side with different directions, 47 ms for the page |
 | Avatar as a self-contained PostScript package | psavatar | main-only (#5, #8), unreleased | `scripts/package.py` export used |
 | Multiple live actors, embeddable runtime | psavatar | **absent**: one thread-local surface (`src/host.rs`), actor catalog compiled in, 4-pair chat history | read in source; GamingDen ports the pose evaluator to PostScript (`sdk/actor.ps`, ADR 0004) |
-| Local speech: Flite with phoneme durations, Whisper, llama endpoint | psavatar | main-only, built under its `target/` | reused as optional tools by the `speech` and `inference` services |
+| Local speech and model tools: Flite with phoneme durations, Whisper, a llama.cpp server script | psavatar | main-only, built under its `target/` | reused as optional tools by the `speech` and `inference` services |
 | Shared audio mixer, hands-free barge-in | psavatar | absent (its M5) | push-to-talk and one voice at a time in 0.1 |
 | Stage/WASM compatibility | psavatar | absent (its M6/M7) | not claimed |
 | Agora services (Stage, Commons, Oracle, Vault, Kiln, Registry, Atelier) | Agora | design only | docs/architecture/AGORA-REQUIREMENTS.md |

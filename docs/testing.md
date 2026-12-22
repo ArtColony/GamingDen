@@ -1,0 +1,106 @@
+# Testing
+
+Every command runs from the repository root. Run `bash scripts/setup.sh` once first: it
+installs the pinned `pscat` 0.8.0 CLI into `.tools/` and builds `gdhost`.
+
+Results are recorded in [STATUS.md](STATUS.md), not here. The "Entry point" column was
+checked against the tree on 2026-12-22: **present** means the file existed on that date;
+**expected, verify** means the command is the agreed entry point but the file was not in
+the tree yet (another workstream owns it). On that date every entry point below was
+present; the application entry (`app.ps`, root `manifest.toml`) and `sdk/room.ps` were
+not, so `bash scripts/run.sh` is **expected, verify**.
+
+## 1. Suites
+
+| Suite | Command | Entry point | Covers |
+|---|---|---|---|
+| Rules (all) | `bash tests/run-rules.sh` (`-v` prints every test line; file arguments run a subset) | present | Runs every `sdk/tests/test-*.ps` and `games/*/tests/test-*.ps`, and checks the differential-test dump against its recorded sample |
+| Game SDK alone | `.tools/bin/pscat --read-root . --headless sdk/tests/test-pkboardgame.ps` | present | `sdk/pkboardgame.ps` without backgammon |
+| Rules: opening | `.tools/bin/pscat --read-root . --headless games/backgammon/tests/test-opening.ps` | present | Opening roll, first position, describe and evaluate |
+| Rules: moves | `.tools/bin/pscat --read-root . --headless games/backgammon/tests/test-moves.ps` | present | Maximum dice use, higher-die rule, doubles, hits, bar entry, bearing off, blocked points, pips |
+| Rules: cube | `.tools/bin/pscat --read-root . --headless games/backgammon/tests/test-cube.ps` | present | Doubling cube, scoring (single, gammon, backgammon), match play, Crawford, money game |
+| Rules: others | `bash tests/run-rules.sh games/backgammon/tests/test-playout.ps games/backgammon/tests/test-legal-closure.ps` | present | Seeded playouts to completion; closure of the legal-action set |
+| Rules: match | `.tools/bin/pscat --read-root . --headless games/backgammon/tests/test-match.ps` | present | `Match`: who may act, submit errors, keys, forced and drawn chance, log and listeners, snapshot, restore, replay |
+| Rules oracle | `bash tests/oracle/run-diff.sh` | present | Differential test of legal maximal turns against the independent Python oracle over the generated corpus ([tests/oracle/README.md](../tests/oracle/README.md)) |
+| Host | `cd host && cargo test` | present (`host/src/*.rs` unit tests, `host/tests/e2e.rs`) | Lifecycle, snapshot across processes, budgets, read roots, services (capability, backpressure, timeout, cancel), storage, memory, manifests, plain-data codec, layers, headless modes |
+| Social | `bash tests/social/run.sh` (`--bench` adds timing) | present | Character instances, memory records, prompt assembly, the floor, budgets, behaviour when services fail, policy overrides; runs on the scripted host `tests/social/harness.ps` |
+| Actor | `bash tests/actor/run.sh` | present | Determinism for a seed, idle motion, cues, speech and visemes, four actors, personas on actors |
+| Actor benchmark | `bash tests/actor/run.sh --bench` | present | Prints timing; not pass/fail |
+| Personas | `.tools/bin/pscat --read-root . --headless tests/personas/check.ps` | present | Every `personas/<id>/` against social contract section 1 |
+| Kernel | `.tools/bin/pscat --read-root . --headless tests/sdk/kernel_test.ps` | present | `gd-call`, stand-in services, topics, catalog and package loading under plain `pscat` |
+| UI demo | `.tools/bin/pscat --read-root . --png /tmp/gd-ui.png tests/ui/ui_demo.ps` | present | Drives the widget set with events, prints `PASS` lines and renders a PNG to look at |
+
+A PostScript suite passes when its output ends with a `PASS` / `RESULT: PASS` line and
+contains no `FAIL` line and no PostScript error. The shell wrappers turn that into an
+exit status; a bare `pscat` invocation does not, so read the output.
+
+Run everything that is present:
+
+```sh
+bash scripts/setup.sh
+bash tests/run-rules.sh
+bash tests/oracle/run-diff.sh
+bash tests/social/run.sh
+bash tests/actor/run.sh
+.tools/bin/pscat --read-root . --headless tests/personas/check.ps
+.tools/bin/pscat --read-root . --headless tests/sdk/kernel_test.ps
+(cd host && cargo test)
+```
+
+## 2. Host headless modes (runtime contract section 10)
+
+The window is not needed for most host testing. `gdhost` is at
+`host/target/release/gdhost` after setup.
+
+```sh
+host/target/release/gdhost script tests/host/miniapp/smoke.jsonl --root tests/host/miniapp
+host/target/release/gdhost shot --out /tmp/gd-shot.png --ticks 30 --root tests/host/miniapp
+host/target/release/gdhost catalog --root tests/host/miniapp
+host/target/release/gdhost catalog            # the packages of this repository
+```
+
+- `script` feeds one JSON event per line and prints the application's log lines; time
+  advances only by `{"Name":"Tick","ticks":N}` lines, so a script is deterministic.
+- `shot` does the same and writes the composited layers to a PNG.
+- Both use the deterministic fake inference and silent speech adapters unless
+  `--live-services` is given.
+- `tests/host/miniapp/` is a minimal application with a valid game (`dice`), a package
+  whose entry fails (`broken`) and a manifest that tries to leave its directory
+  (`escape`).
+
+Check the exact flags with `host/target/release/gdhost --help`; the contract lists the
+commands, the binary is authoritative for option spelling.
+
+## 3. Regenerating fixtures
+
+```sh
+python3 tests/oracle/gen_positions.py     # rewrites positions.json, positions.ps, expected.txt, scoring.json
+bash scripts/gallery-characters.sh        # character sheets in gallery/characters/
+bash scripts/gallery-actors.sh            # actor renders in gallery/actors/
+bash scripts/gallery-board.sh             # board renders
+```
+
+`gen_positions.py` checks the oracle against hand-computed edge cases and symmetry
+before it writes anything. Do not edit `tests/oracle/oracle.py` to make a PostScript
+failure disappear: the oracle is independent on purpose; a disagreement is resolved from
+the rules text.
+
+## 4. What a change must run
+
+| You changed | Run at least |
+|---|---|
+| `games/backgammon/rules.ps`, `sdk/pkboardgame.ps` | `bash tests/run-rules.sh` and the oracle differential |
+| `games/backgammon/board.ps`, `themes.ps` | `bash scripts/gallery-board.sh` and look at the result |
+| `sdk/actor.ps`, `cast/` | `bash tests/actor/run.sh` |
+| `sdk/director.ps`, `sdk/memory.ps`, `sdk/characters.ps`, `policies/` | `bash tests/social/run.sh` |
+| `personas/` | The personas check and `bash tests/actor/run.sh` |
+| `sdk/base.ps`, `sdk/kernel.ps` | The kernel test, then everything (all suites load them) |
+| `host/` | `cd host && cargo test` |
+| A contract in `docs/contracts/` | Everything; and the host and `sdk/` change in the same commit |
+
+## 5. Tests that do not exist yet
+
+Tracked in [roadmap/issues.md](roadmap/issues.md): security tests S2, S5, S13 to S15
+([security.md](security.md) section 6, GD-16); the second storage and memory adapter
+test (GD-21); the end-to-end application script with save and restart (GD-13); the
+performance baseline (GD-17); remote tests (GD-26); a single CI entry point (GD-32).
