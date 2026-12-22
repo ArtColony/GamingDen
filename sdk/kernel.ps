@@ -1,0 +1,165 @@
+%!PS
+% sdk/kernel.ps: service calls, a topic bus, the package registry and snapshot
+% migration. Pure PostScript on sdk/base.ps. docs/contracts/runtime.md is the contract.
+%
+%   gd-call          ( service op payload timeout-ms proc -- id )
+%                    proc: ( event -- ) gets every /Service event of the request
+%                    (parts with /final false, then the final one). Never raises:
+%                    a refused request is answered with /ok false on the next tick.
+%   gd-cancel-call   ( id -- )
+%   gd-kernel-dispatch ( event -- )     route /Service events; answer stand-in requests on /Tick
+%   gd-on            ( topic key proc -- )   subscribe; proc: ( data -- )
+%   gd-off           ( topic key -- )
+%   gd-emit          ( topic data -- )
+%   gd-set-catalog   ( array -- )       manifests from config /catalog
+%   gd-manifests     ( kind -- array )  manifests of one kind, by id order of the catalog
+%   gd-manifest      ( id kind -- dict true | false )
+%   gd-package       ( id kind -- dict true | false )   load once (runs the entry file)
+%   gd-fill          ( template arg -- string )   replace the first (%s)
+%   gd-pick          ( array n -- element )       element n mod length
+%   gd-get           ( dict key default -- value )
+
+/gd-get { % dict key default -- value
+  3 1 roll 2 copy known { get exch pop } { pop pop } ifelse
+} bind def
+
+/gd-pick { % array n -- element
+  1 index length dup 0 eq { pop pop pop null } { exch abs exch mod get } ifelse
+} bind def
+
+/gd-fill { % template arg -- string
+  exch dup (%s) search {
+    % template arg? stack: arg template post match pre
+    exch pop                      % arg template post pre
+    4 -1 roll gd-concat           % template post pre+arg
+    exch gd-concat                % template result
+    exch pop
+  } {
+    pop exch pop
+  } ifelse
+} bind def
+
+% ---- service calls -------------------------------------------------------
+
+/gd-k 8 dict def
+gd-k begin
+  /calls 64 dict def          % id -> proc
+  /failed 16 array def        % ids refused at request time, answered on the next tick
+  /nfailed 0 def
+  /topics 32 dict def         % topic -> dict key -> proc
+  /catalog [ ] def
+  /packages 32 dict def       % (kind:id) -> package dict
+end
+
+/gd-call { % service op payload timeout proc -- id
+  5 dict begin
+    /proc exch def /timeout exch def /payload exch def /op exch def /service exch def
+    << /service service /op op /payload payload /timeout timeout >>
+    { gd.request } stopped {
+      pop
+      % refused (not granted, backpressure): invent a negative id and answer later
+      gd-k /nfailed get 16 lt {
+        gd-k /nfailed get 1 add neg
+        gd-k /failed get gd-k /nfailed get 2 index put
+        gd-k /nfailed gd-k /nfailed get 1 add put
+      } { -99 } ifelse
+    } if
+    dup gd-k /calls get exch /proc load put
+  end
+} bind def
+
+/gd-cancel-call { % id --
+  dup gd-k /calls get exch known { dup 0 gt { gd.cancel } { pop } ifelse } { pop } ifelse
+} bind def
+
+/gd-k-deliver { % event --
+  dup /id get gd-k /calls get exch 2 copy known {
+    2 copy get                       % event calls id proc
+    3 index /final true gd-get { 3 1 roll undef } { 3 1 roll pop pop } ifelse
+    mark 3 1 roll                    % mark event proc
+    { exec } stopped { (kernel: a service callback failed) gd.log } if cleartomark
+  } { pop pop pop } ifelse
+} bind def
+
+/gd-kernel-dispatch { % event --
+  dup /Name get /Service eq {
+    gd-k-deliver
+  } {
+    /Name get /Tick eq {
+      % requests refused by the host
+      0 1 gd-k /nfailed get 1 sub {
+        gd-k /failed get exch get
+        << /Name /Service /id 5 -1 roll /ok false /error /denied /message (request refused) /final true >>
+        gd-k-deliver
+      } for
+      gd-k /nfailed 0 put
+      % requests made without a host
+      /gd-standin where {
+        pop
+        gd-standin-n 0 gt {
+          [ 0 1 gd-standin-n 1 sub { gd-standin-queue exch get } for ]
+          userdict /gd-standin-n 0 put
+          {
+            << /Name /Service /id 5 -1 roll /ok false /error /unavailable /message (no host) /final true >>
+            gd-k-deliver
+          } forall
+        } if
+      } if
+    } if
+  } ifelse
+} bind def
+
+% ---- topics --------------------------------------------------------------
+
+/gd-on { % topic key proc --
+  3 -1 roll gd-k /topics get exch 2 copy known not { 2 copy 8 dict put } if get
+  3 1 roll put
+} bind def
+
+/gd-off { % topic key --
+  exch gd-k /topics get exch 2 copy known { get exch undef } { pop pop pop } ifelse
+} bind def
+
+/gd-emit { % topic data --
+  exch gd-k /topics get exch 2 copy known {
+    get [ exch { exch pop } forall ]      % data [procs]   (a copy, so a handler may subscribe)
+    { mark exch 2 index exch { exec } stopped { (kernel: a topic handler failed) gd.log } if cleartomark } forall
+    pop
+  } { pop pop pop } ifelse
+} bind def
+
+% ---- catalog and packages ------------------------------------------------
+
+/gd-set-catalog { gd-k exch /catalog exch put } bind def
+
+/gd-manifests { % kind -- array
+  [ exch gd-k /catalog get { dup /kind get 2 index eq { exch } { pop } ifelse } forall pop ]
+} bind def
+
+/gd-manifest { % id kind -- dict true | false
+  2 dict begin /kind exch def /id exch gd-str def
+  false gd-k /catalog get {
+    dup /kind get kind eq 1 index /id get gd-str id eq and { exch pop true exit } { pop } ifelse
+  } forall
+  end
+} bind def
+
+/gd-package { % id kind -- dict true | false
+  2 copy gd-manifest {
+    % id kind manifest
+    3 1 roll gd-str (:) gd-concat exch gd-str gd-concat   % manifest key
+    gd-k /packages get 1 index known {
+      gd-k /packages get exch get exch pop true
+    } {
+      exch dup /root get exch /entry get                  % key root entry
+      countdictstack 3 1 roll mark 3 1 roll               % key d mark root entry
+      { gd-load-package } stopped {
+        cleartomark countdictstack exch sub { end } repeat
+        pop false
+      } {
+        exch pop exch pop                                 % key pkg
+        gd-k /packages get 3 1 roll dup 4 1 roll put true
+      } ifelse
+    } ifelse
+  } { pop pop false } ifelse
+} bind def

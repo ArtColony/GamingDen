@@ -1,0 +1,27 @@
+%!PS
+(sdk/base.ps) run (sdk/kernel.ps) run
+/ok true def /check { exch { pop } { (FAIL ) print = /ok false def } ifelse } def
+(Hello %s!) (Jerome) gd-fill (Hello Jerome!) eq (fill) check
+(no slot) (x) gd-fill (no slot) eq (fill none) check
+[1 2 3] 7 gd-pick 2 eq (pick) check
+<< /a 1 >> /b 9 gd-get 9 eq (get default) check
+/got null def
+/storage /get << /ns (a) /key (b) >> 1000 { /got exch def } gd-call pop
+<< /Name /Tick /now 0 /ticks 1 >> gd-kernel-dispatch
+got /error get /unavailable eq (standin answers unavailable) check
+count 0 eq (stack clean after call) check
+/seen 0 def
+/t /k1 { /seen exch def } gd-on
+/t 5 gd-emit seen 5 eq (emit) check
+/t /bad { pop foo-undefined-name } gd-on
+/t 6 gd-emit seen 6 eq (emit survives bad handler) check
+/t /k1 gd-off /t /bad gd-off /t 7 gd-emit seen 6 eq (off) check
+count 0 eq (stack clean) check
+[ << /kind (game) /id (demo) /root (tests/sdk/) /entry (pkg_demo.ps) >> << /kind (persona) /id (p) /root (x/) /entry (none.ps) >> ] gd-set-catalog
+/game gd-manifests length 1 eq (manifests) check
+(demo) /game gd-package { /Value get 42 eq (package value) check } { false (package load) check } ifelse
+(demo) /game gd-package { /Value get 42 eq (package cached) check } { false (package cached) check } ifelse
+(p) /persona gd-package { pop false } { true } ifelse (missing entry is false) check
+(zz) /game gd-package { pop false } { true } ifelse (unknown id) check
+count 0 eq (stack clean end) check
+ok { (RESULT: PASS) } { (RESULT: FAIL) } ifelse =

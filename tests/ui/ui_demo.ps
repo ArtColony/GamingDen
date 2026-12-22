@@ -1,0 +1,23 @@
+%!PS
+<< /PageSize [520 360] >> setpagedevice
+(sdk/base.ps) run (lib/oop.ps) run (lib/canvas.ps) run (lib/events.ps) run (sdk/ui.ps) run
+/screen << /w 520 /h 360 /draw { 0.3 0.22 0.18 setrgbcolor 0 0 w h rectfill } >> /new Surface send def
+/ev << /surface screen >> /new Events send def
+/tr << /x 20 /y 80 /w 400 /h 260 >> /new UiTranscript send def tr /adopt screen send
+/in << /x 20 /y 30 /w 400 /h 38 /on-submit { userdict /sent 3 -1 roll put } >> /new UiInput send def in /adopt screen send
+/clicked false def
+/bt << /x 430 /y 30 /w 80 /h 38 /label (Send) /tone /primary /action { userdict /clicked true put } >> /new UiButton send def bt /adopt screen send
+/card << /x 430 /y 240 /w 80 /h 60 /label (Den) /detail (a room) /selected true >> /new UiButton send def card /adopt screen send
+<< /name (Professor Quill) /text (Ah, a six and a five. The lover's leap, they call it. Shall we see whether you know why?) /color [0.9 0.7 0.3] >> /say tr send
+<< /name (Jerome) /text (I do, and I am taking it.) /color [0.5 0.8 0.9] >> /say tr send
+[ [ 1 << /Name /Down /X 100 /Y 50 >> ] [ 1 << /Name /Up /X 100 /Y 50 >> ]
+  [ 2 << /Name /Key /Key /Char /Char (H) >> ] [ 2 << /Name /Key /Key /Char /Char (i) >> ] [ 2 << /Name /Key /Key /Space >> ]
+  [ 3 << /Name /Key /Key /Char /Char (x) >> ] [ 3 << /Name /Key /Key /Backspace >> ] [ 3 << /Name /Key /Key /Char /Char (!) >> ]
+  [ 4 << /Name /Down /X 450 /Y 50 >> ] [ 5 << /Name /Up /X 450 /Y 50 >> ] ] /play ev send
+6 { /advance screen send } repeat
+{ text } in send (Hi !) eq { (PASS typed) } { (FAIL typed ) { text } in send gd-concat } ifelse =
+clicked { (PASS click) } { (FAIL click) } ifelse =
+<< /Name /Key /Key /Return >> /post ev send /advance screen send
+/sent where { pop sent (Hi !) eq { (PASS submit) } { (FAIL submit) } ifelse } { (FAIL no submit) } ifelse =
+{ /text (typing here) def } in send
+/paint screen send showpage
