@@ -1,0 +1,709 @@
+%!PS
+% games/backgammon/rules.ps: standard backgammon as a GameDefinition
+% (docs/contracts/pkboardgame.md sections 2 and 6). Needs lib/oop.ps and sdk/pkboardgame.ps.
+% Leaves /GameDefinition in the current (package) dictionary.
+%
+% The engine is a set of plain procedures in the dictionary `bkg`; each method of the
+% definition opens `bkg` and calls one. The engine keeps its working names in `bkg`, so
+% it is not reentrant, and it never calls out.
+%
+% Move generation works in the mover's own coordinates: q = pips to go, 1..24 for a
+% point, 25 for the bar; `me` holds the mover's checkers by q (me[0] = borne off), `op`
+% the opponent's checkers on the mover's point q (op[0] = opponent's bar, op[25] = off).
+% Seat 0: q = index + 1. Seat 1: q = 24 - index. A die d moves a checker from q to q - d.
+
+/bkg 320 dict def
+bkg begin
+
+/START [ -2 0 0 0 0 5  0 3 0 0 0 -5  5 0 0 0 -3 0  -5 0 0 0 0 2 ] def
+
+/me 26 array def  /op 26 array def
+0 1 25 { dup me exch 0 put op exch 0 put } for
+/seat 0 def  /D 0 def  /tM 0 def
+/pq 4 array def  /pd 4 array def  /ph 4 array def
+/kbuf 52 string def
+
+/q2i { seat 0 eq { 1 sub } { 24 exch sub } ifelse } bind def   % q -- index (same both ways)
+
+/load-pos { % board bar off seat --
+  /seat exch def /l-off exch def /l-bar exch def /l-board exch def
+  1 1 24 {
+    dup q2i l-board exch get seat 0 ne { neg } if       % q v   (mine positive)
+    dup 0 gt
+      { me 2 index 3 -1 roll put op exch 0 put }
+      { neg op 2 index 3 -1 roll put me exch 0 put } ifelse
+  } for
+  me 25 l-bar seat get put          me 0 l-off seat get put
+  op 0 l-bar 1 seat sub get put     op 25 l-off 1 seat sub get put
+} bind def
+
+/pos28 { % -- [24 board ints, bar0 bar1 off0 off1]
+  28 array
+  1 1 24 {
+    dup q2i exch dup me exch get exch op exch get sub seat 0 ne { neg } if
+    2 index 3 1 roll put
+  } for
+  seat 0 eq
+    { dup 24 me 25 get put dup 25 op 0 get put dup 26 me 0 get put dup 27 op 25 get put }
+    { dup 25 me 25 get put dup 24 op 0 get put dup 27 me 0 get put dup 26 op 25 get put } ifelse
+} bind def
+
+/fill-kbuf { % --
+  0 1 25 { dup me exch get 64 add kbuf 3 1 roll put } for
+  0 1 25 { dup op exch get 64 add exch 26 add exch kbuf 3 1 roll put } for
+} bind def
+
+% One step. The bar must be emptied first; a point with two or more opposing checkers is
+% closed; bearing off needs every checker home, and a die larger than the point needs
+% no checker further back.
+/can-step { % q d -- bool
+  1 index 25 ne me 25 get 0 gt and { pop pop false } {
+    1 index me exch get 0 le { pop pop false } {
+      1 index exch sub                              % q t
+      dup 0 gt { exch pop op exch get 1 le } {
+        0 eq { pop 7 } { 1 add } ifelse             % first q that must be empty
+        true exch 1 25 { me exch get 0 gt { pop false exit } if } for
+      } ifelse
+    } ifelse
+  } ifelse
+} bind def
+
+/do-step { % q d -- hit
+  1 index me exch 2 copy get 1 sub put
+  sub dup 0 gt {
+    dup op exch get 1 eq { op 1 index 0 put op 0 2 copy get 1 add put true } { false } ifelse
+    exch me exch 2 copy get 1 add put
+  } { pop me 0 2 copy get 1 add put false } ifelse
+} bind def
+
+/undo-step { % q d hit --
+  3 1 roll 1 index exch sub                         % hit q t
+  dup 0 gt {
+    dup me exch 2 copy get 1 sub put
+    3 -1 roll { op exch 1 put op 0 2 copy get 1 sub put } { pop } ifelse
+  } { pop exch pop me 0 2 copy get 1 sub put } ifelse
+  me exch 2 copy get 1 add put
+} bind def
+
+/singles { % d -- [q ...]     every checker that can move d, highest q first
+  /sd exch def
+  [ me 25 get 0 gt { 25 sd can-step { 25 } if }
+                   { 24 -1 1 { dup sd can-step not { pop } if } for } ifelse ]
+} bind def
+
+/any-step { % d -- bool
+  /sd exch def
+  me 25 get 0 gt { 25 sd can-step }
+                 { false 24 -1 1 { sd can-step { pop true exit } if } for } ifelse
+} bind def
+
+% Doubles. With one die value the order of the steps does not matter for what can be
+% reached: closed points do not change during a turn, and taking sources from the back
+% forward only helps bearing off. So counting and listing take sources in non-increasing
+% q, which visits each multiset of steps once.
+/dd-max { % startq n -- best      most steps of die D playable, at most n
+  dup 0 le { pop pop 0 } {
+    exch me 25 get 0 gt { pop 25 25 } { dup 24 gt { pop 24 } if 1 } ifelse   % n hi lo
+    0 4 1 roll exch -1 3 -1 roll                    % best n hi -1 lo
+    {                                               % best n q
+      dup D can-step {
+        dup D do-step                               % best n q hit
+        1 index 3 index 1 sub dd-max 1 add          % best n q hit cnt
+        3 1 roll D exch undo-step                   % best n cnt
+        3 -1 roll 2 copy lt { exch } if pop exch    % best' n
+        2 copy eq { exit } if
+      } { pop } ifelse
+    } for
+    pop
+  } ifelse
+} bind def
+
+/dd-enum { % startq depth --      record every sequence of exactly tM steps
+  dup tM eq { pop pop tM record-leaf } {
+    exch me 25 get 0 gt { pop 25 25 } { dup 24 gt { pop 24 } if 1 } ifelse   % depth hi lo
+    exch -1 3 -1 roll                               % depth hi -1 lo
+    {                                               % depth q
+      dup D can-step {
+        dup D do-step                               % depth q hit
+        pq 3 index 3 index put  ph 3 index 2 index put  pd 3 index D put
+        1 index 3 index 1 add dd-enum
+        D exch undo-step
+      } { pop } ifelse
+    } for
+    pop
+  } ifelse
+} bind def
+
+% ---- legal first steps: those that begin some maximal turn
+
+/lp-first { % d1 d2 -- q d1 q d1 ...   d1 steps after which a d2 step exists
+  /lf-2 exch def /lf-1 exch def
+  lf-1 singles {
+    dup lf-1 do-step
+    lf-2 any-step
+    3 1 roll 1 index lf-1 3 -1 roll undo-step
+    exch { lf-1 } { pop } ifelse
+  } forall
+} bind def
+
+/legal-pairs { % left -- [q d q d ...]
+  /lp-left exch def
+  lp-left length 0 eq { [ ] } {
+    lp-left 0 get lp-left lp-left length 1 sub get eq {
+      /D lp-left 0 get def
+      /lp-m 25 lp-left length dd-max def
+      lp-m 0 eq { [ ] } {
+        [ D singles {
+          dup D do-step
+          25 lp-m 1 sub dd-max lp-m 1 sub eq
+          3 1 roll 1 index D 3 -1 roll undo-step
+          exch { D } { pop } ifelse
+        } forall ]
+      } ifelse
+    } {
+      /lp-a lp-left 0 get def /lp-b lp-left 1 get def
+      [ lp-a lp-b lp-first lp-b lp-a lp-first ]
+      dup length 0 eq {
+        pop
+        /lp-hi lp-a lp-b 2 copy lt { exch } if pop def
+        /lp-lo lp-a lp-b 2 copy gt { exch } if pop def
+        [ lp-hi singles { lp-hi } forall ]
+        dup length 0 eq { pop [ lp-lo singles { lp-lo } forall ] } if
+      } if
+    } ifelse
+  } ifelse
+} bind def
+
+% ---- every maximal turn, one per resulting position
+
+/T-seen null def  /T-list null def  /T-n 0 def
+
+/step-dict { % depth -- << /from /to /die /hit >>
+  /sdp exch def
+  4 dict
+  dup /from pq sdp get dup 25 eq { pop /bar } { q2i } ifelse put
+  dup /to pq sdp get pd sdp get sub dup 0 le { pop /off } { q2i } ifelse put
+  dup /die pd sdp get put
+  dup /hit ph sdp get put
+} bind def
+
+/record-leaf { % len --
+  /rl-len exch def
+  fill-kbuf kbuf cvn dup T-seen exch known { pop } {
+    T-seen exch true put
+    T-n T-list length eq {
+      T-list length 2 mul array dup 0 T-list putinterval /T-list exch def
+    } if
+    T-list T-n [ [ 0 1 rl-len 1 sub { step-dict } for ] pos28 ] put
+    /T-n T-n 1 add def
+  } ifelse
+} bind def
+
+/nd-enum { % d1 d2 --
+  /ne-2 exch def /ne-1 exch def
+  ne-1 singles {
+    /ne-q1 exch def
+    /ne-h1 ne-q1 ne-1 do-step def
+    ne-2 singles {
+      /ne-q2 exch def
+      /ne-h2 ne-q2 ne-2 do-step def
+      pq 0 ne-q1 put pd 0 ne-1 put ph 0 ne-h1 put
+      pq 1 ne-q2 put pd 1 ne-2 put ph 1 ne-h2 put
+      2 record-leaf
+      ne-q2 ne-2 ne-h2 undo-step
+    } forall
+    ne-q1 ne-1 ne-h1 undo-step
+  } forall
+} bind def
+
+/enum-turns { % left -- [ [steps pos28] ... ]     from the loaded position
+  /et-left exch def
+  /T-seen 64 dict def /T-list 32 array def /T-n 0 def
+  et-left length 0 eq { 0 record-leaf } {
+    et-left 0 get et-left et-left length 1 sub get eq {
+      /D et-left 0 get def
+      /tM 25 et-left length dd-max def
+      tM 0 eq { 0 record-leaf } { 25 0 dd-enum } ifelse
+    } {
+      /et-a et-left 0 get def /et-b et-left 1 get def
+      et-a et-b nd-enum et-b et-a nd-enum
+      T-n 0 eq {
+        /et-d et-a et-b 2 copy lt { exch } if pop def
+        et-d singles dup length 0 eq {
+          pop /et-d et-a et-b 2 copy gt { exch } if pop def et-d singles
+        } if
+        dup length 0 eq { pop 0 record-leaf } {
+          {
+            /et-q exch def
+            /et-h et-q et-d do-step def
+            pq 0 et-q put pd 0 et-d put ph 0 et-h put
+            1 record-leaf
+            et-q et-d et-h undo-step
+          } forall
+        } ifelse
+      } if
+    } ifelse
+  } ifelse
+  T-list 0 T-n getinterval
+} bind def
+
+% ---- strings
+
+/s+ { % a b -- ab
+  2 copy length exch length add string
+  dup 0 4 index putinterval
+  dup 3 index length 3 index putinterval
+  3 1 roll pop pop
+} bind def
+/n2s { 12 string cvs } bind def
+/pt { 0 eq { 1 add } { 24 exch sub } ifelse } bind def          % index seat -- point number
+
+% ---- state
+
+/load-state { % state --      mover = /turn
+  dup /board get exch dup /bar get exch dup /off get exch /turn get load-pos
+} bind def
+
+/set-left { % --     S /left = the dice not used by S /steps
+  /sl-d S /dice get def
+  sl-d length 2 lt { S /left [ ] put } {
+    /sl-full sl-d 0 get sl-d 1 get eq { [ sl-d 0 get dup dup dup ] } { [ sl-d aload pop ] } ifelse def
+    S /steps get {
+      /die get /sl-x exch def
+      /sl-done false def
+      /sl-full [ sl-full { dup sl-x eq sl-done not and { pop /sl-done true def } if } forall ] def
+    } forall
+    S /left sl-full put
+  } ifelse
+} bind def
+
+/mk-move { % q d -- action
+  4 dict dup /type /move put
+  dup /die 3 index put
+  dup /from 4 index dup 25 eq { pop /bar } { q2i } ifelse put
+  dup /to 4 index 4 index sub dup 0 le { pop /off } { q2i } ifelse put
+  3 1 roll pop pop
+} bind def
+
+% The legal /move actions of the last position asked about are kept (the key is the
+% position, the seat and the dice left), so the match, the board and a strategy asking
+% about one position pay for the analysis once.
+/C-key () def  /C-val [ ] def  /ckbuf 57 string def
+
+/move-actions { % state -- [actions]      fresh copies
+  /ma-s exch def
+  ma-s load-state
+  fill-kbuf ckbuf 0 kbuf putinterval
+  ckbuf 52 seat 48 add put
+  /ma-left ma-s /left get def
+  0 1 3 {
+    dup ma-left length lt { dup ma-left exch get 48 add } { 32 } ifelse
+    exch 53 add exch ckbuf 3 1 roll put
+  } for
+  ckbuf C-key eq not {
+    /ma-flat ma-left legal-pairs def
+    /C-val [ 0 2 ma-flat length 2 sub { dup ma-flat exch get exch 1 add ma-flat exch get mk-move } for ] def
+    /C-key ckbuf dup length string copy def
+  } if
+  C-val bg-copy
+} bind def
+
+/can-double? { % state -- bool
+  /cd-s exch def
+  /cd-t cd-s /turn get def
+  cd-s /cube get /owner get dup null eq { pop true } { cd-t eq } ifelse
+  cd-s /match-length get 0 gt {
+    cd-s /crawford get not and
+    cd-s /score get cd-t get cd-s /cube get /value get add cd-s /match-length get lt and
+  } if
+} bind def
+
+/k-new-state { % config -- state
+  /ns-c exch def
+  <<
+    /schema 1 /game /backgammon
+    /variant ns-c /variant known { ns-c /variant get } { /standard } ifelse
+    /board [ START aload pop ] /bar [ 0 0 ] /off [ 0 0 ]
+    /phase /opening /turn 0 /dice [ ] /left [ ] /steps [ ]
+    /cube << /value 1 /owner null >>
+    /score [ 0 0 ]
+    /match-length ns-c /match-length known { ns-c /match-length get } { 5 } ifelse
+    /crawford false /crawford-done false /game-number 1
+    /winner null /result null
+  >>
+} bind def
+
+/k-current { % state -- actor
+  dup /phase get
+  dup /opening eq 1 index /rolling eq or { pop pop /chance } {
+    dup /match-over eq { pop pop /terminal } {
+      /game-over eq { pop /simultaneous } { /turn get } ifelse
+    } ifelse
+  } ifelse
+} bind def
+
+/k-actors { % state -- [seats]
+  dup /phase get
+  dup /opening eq 1 index /rolling eq or 1 index /match-over eq or { pop pop [ ] } {
+    /game-over eq { pop [ 0 1 ] } { [ exch /turn get ] } ifelse
+  } ifelse
+} bind def
+
+/k-legal { % state seat -- [actions]
+  /lg-seat exch def /lg-s exch def
+  /lg-phase lg-s /phase get def
+  lg-seat 0 eq lg-seat 1 eq or not { [ ] } {
+    lg-phase /game-over eq { [ << /type /next-game >> ] } {
+      lg-seat lg-s /turn get ne lg-phase /opening eq or lg-phase /rolling eq or
+      lg-phase /match-over eq or { [ ] } {
+        lg-phase /roll eq {
+          [ << /type /roll >> lg-s can-double? { << /type /double >> } if ]
+        } {
+          lg-phase /double-offered eq { [ << /type /take >> << /type /drop >> ] } {
+            lg-s move-actions
+            dup length 0 eq {
+              pop [ lg-s /steps get length 0 gt { << /type /undo >> } if << /type /end-turn >> ]
+            } {
+              lg-s /steps get length 0 gt { [ exch aload pop << /type /undo >> ] } if
+            } ifelse
+          } ifelse
+        } ifelse
+      } ifelse
+    } ifelse
+  } ifelse
+} bind def
+
+/OPENING-OUTCOMES [ 1 1 6 { 1 1 6 { 2 copy eq { pop } { 1 index exch 2 array astore 1 2 array astore exch } ifelse } for pop } for ] def
+/ROLL-OUTCOMES [ 1 1 6 { 1 1 6 { 1 index exch 2 array astore 1 2 array astore exch } for pop } for ] def
+
+/k-chance-outcomes { % state -- [[outcome weight] ...]
+  /phase get dup /opening eq { pop OPENING-OUTCOMES bg-copy } {
+    /rolling eq { ROLL-OUTCOMES bg-copy } { [ ] } ifelse
+  } ifelse
+} bind def
+
+/win-kind { % winner -- winner kind multiplier
+  /wk-w exch def /wk-l 1 wk-w sub def
+  S /off get wk-l get 0 gt { wk-w /single 1 } {
+    S /bar get wk-l get 0 gt
+    wk-w 0 eq { 0 1 5 } { 18 1 23 } ifelse {
+      S /board get exch get wk-l 0 eq { 0 gt } { 0 lt } ifelse or
+    } for
+    { wk-w /backgammon 3 } { wk-w /gammon 2 } ifelse
+  } ifelse
+} bind def
+
+/end-game { % winner kind multiplier -- events...
+  /eg-mult exch def /eg-kind exch def /eg-w exch def
+  /eg-pts eg-mult S /cube get /value get mul def
+  S /score get eg-w 2 copy get eg-pts add put
+  S /winner eg-w put
+  S /result << /kind eg-kind /points eg-pts >> put
+  S /left [ ] put S /steps [ ] put
+  << /type /game-won /seat eg-w /kind eg-kind /points eg-pts /score [ S /score get aload pop ] >>
+  S /match-length get 0 gt { S /score get eg-w get S /match-length get ge } { false } ifelse {
+    S /phase /match-over put
+    << /type /match-won /seat eg-w /score [ S /score get aload pop ] >>
+  } { S /phase /game-over put } ifelse
+} bind def
+
+/mover-out? { % seat -- bool     no checker of the seat left on the board or the bar
+  /mo-s exch def
+  S /bar get mo-s get 0 eq
+  S /board get { mo-s 0 eq { 0 gt } { 0 lt } ifelse { pop false } if } forall
+} bind def
+
+/APPLY <<
+  /chance {
+    /ap-o A /outcome get def
+    S /dice [ ap-o aload pop ] put
+    S /steps [ ] put
+    S /phase get /opening eq {
+      S /turn ap-o 0 get ap-o 1 get gt { 0 } { 1 } ifelse put
+      << /type /opening-roll /dice [ ap-o aload pop ] /seat S /turn get >>
+    } {
+      << /type /rolled /seat S /turn get /dice [ ap-o aload pop ] >>
+    } ifelse
+    set-left
+    S /phase /move put
+    S move-actions length 0 eq { << /type /no-move /seat S /turn get >> } if
+  }
+  /roll { S /phase /rolling put }
+  /double {
+    << /type /doubled /seat S /turn get /value S /cube get /value get 2 mul >>
+    S /turn 1 S /turn get sub put
+    S /phase /double-offered put
+  }
+  /take {
+    S /cube get dup /value 2 copy get 2 mul put /owner S /turn get put
+    << /type /taken /seat S /turn get /value S /cube get /value get >>
+    S /turn 1 S /turn get sub put
+    S /phase /rolling put
+  }
+  /drop {
+    << /type /dropped /seat S /turn get >>
+    1 S /turn get sub /single 1 end-game
+  }
+  /move {
+    /mv-s S /turn get def /mv-sg mv-s 0 eq { 1 } { -1 } ifelse def
+    /mv-f A /from get def /mv-t A /to get def /mv-hit false def
+    /mv-b S /board get def
+    mv-f /bar eq { S /bar get mv-s 2 copy get 1 sub put }
+                 { mv-b mv-f 2 copy get mv-sg sub put } ifelse
+    mv-t /off eq { S /off get mv-s 2 copy get 1 add put } {
+      mv-b mv-t get mv-sg neg eq {
+        /mv-hit true def mv-b mv-t 0 put
+        S /bar get 1 mv-s sub 2 copy get 1 add put
+      } if
+      mv-b mv-t 2 copy get mv-sg add put
+    } ifelse
+    S /steps [ S /steps get aload pop
+               << /from mv-f /to mv-t /die A /die get /hit mv-hit >> ] put
+    set-left
+    << /type /moved /seat mv-s /from mv-f /to mv-t /die A /die get /hit mv-hit >>
+    mv-t /off eq { mv-s mover-out? { mv-s win-kind end-game } if } if
+  }
+  /undo {
+    /mv-s S /turn get def /mv-sg mv-s 0 eq { 1 } { -1 } ifelse def
+    /ud-steps S /steps get def
+    /ud-x ud-steps ud-steps length 1 sub get def
+    /mv-f ud-x /from get def /mv-t ud-x /to get def /mv-hit ud-x /hit get def
+    /mv-b S /board get def
+    mv-t /off eq { S /off get mv-s 2 copy get 1 sub put } {
+      mv-b mv-t 2 copy get mv-sg sub put
+      mv-hit {
+        mv-b mv-t mv-sg neg put
+        S /bar get 1 mv-s sub 2 copy get 1 sub put
+      } if
+    } ifelse
+    mv-f /bar eq { S /bar get mv-s 2 copy get 1 add put }
+                 { mv-b mv-f 2 copy get mv-sg add put } ifelse
+    S /steps [ ud-steps 0 ud-steps length 1 sub getinterval aload pop ] put
+    set-left
+    << /type /undone /seat mv-s /from mv-f /to mv-t /die ud-x /die get /hit mv-hit >>
+  }
+  /end-turn {
+    << /type /turn-ended /seat S /turn get >>
+    S /turn 1 S /turn get sub put
+    S /phase /roll put
+    S /dice [ ] put S /left [ ] put S /steps [ ] put
+  }
+  /next-game {
+    S /board [ START aload pop ] put S /bar [ 0 0 ] put S /off [ 0 0 ] put
+    S /dice [ ] put S /left [ ] put S /steps [ ] put
+    S /cube << /value 1 /owner null >> put
+    S /winner null put S /result null put
+    S /game-number S /game-number get 1 add put
+    S /crawford get { S /crawford false put S /crawford-done true put } {
+      S /crawford-done get not S /match-length get 1 gt and {
+        S /score get 0 get S /match-length get 1 sub eq
+        S /score get 1 get S /match-length get 1 sub eq or { S /crawford true put } if
+      } if
+    } ifelse
+    S /phase /opening put S /turn 0 put
+    << /type /game-started /game-number S /game-number get /crawford S /crawford get >>
+  }
+>> def
+
+/k-apply { % state action -- [events]
+  /A exch def /S exch def
+  [ APPLY A /type get get exec ]
+} bind def
+
+/k-observe { % state viewer -- observation
+  pop bg-copy dup /public true put
+} bind def
+
+/k-from-observation { % observation -- state
+  bg-copy dup /public undef
+} bind def
+
+/k-pips { % state seat -- n
+  /pp-seat exch def /pp-s exch def
+  pp-s /bar get pp-seat get 25 mul
+  0 1 23 {
+    dup pp-s /board get exch get
+    pp-seat 0 eq
+      { dup 0 gt { exch 1 add mul add } { pop pop } ifelse }
+      { dup 0 lt { neg exch 24 exch sub mul add } { pop pop } ifelse } ifelse
+  } for
+} bind def
+
+/k-turn-list { % state -- [ [steps pos28] ... ]
+  dup /phase get /move eq { dup load-state /left get enum-turns } { pop [ ] } ifelse
+} bind def
+
+/k-turns { % state -- [[step ...] ...]
+  [ exch k-turn-list { 0 get } forall ]
+} bind def
+
+/k-turn-results { % state -- [ << /steps [...] /position [28 ints] >> ... ]
+  [ exch k-turn-list { aload pop 2 dict dup /position 4 -1 roll put dup /steps 4 -1 roll put } forall ]
+} bind def
+
+/WORDS << /roll (roll) /take (take) /drop (drop) /undo (undo)
+          /end-turn (end turn) /next-game (next game) >> def
+
+/k-describe-action { % state action -- string
+  /da-a exch def /da-s exch def
+  /da-t da-a /type get def
+  da-t /move eq {
+    /da-seat da-s /turn get def
+    da-a /from get dup /bar eq { pop (bar) } { da-seat pt n2s } ifelse
+    (/) s+
+    da-a /to get dup /off eq { pop (off) } { da-seat pt n2s } ifelse s+
+    da-a /to get /off ne {
+      da-s /board get da-a /to get get da-seat 0 eq { -1 } { 1 } ifelse eq { (*) s+ } if
+    } if
+    ( with the ) s+ da-a /die get n2s s+
+  } {
+    da-t /chance eq {
+      (rolls ) da-a /outcome get 0 get n2s s+ (-) s+ da-a /outcome get 1 get n2s s+
+    } {
+      da-t /double eq { (doubles to ) da-s /cube get /value get 2 mul n2s s+ } {
+        WORDS da-t known { WORDS da-t get dup length string copy } { da-t 32 string cvs } ifelse
+      } ifelse
+    } ifelse
+  } ifelse
+} bind def
+
+/side-line { % state seat -- string
+  /sl-seat exch def /sl-s exch def
+  (Seat ) sl-seat n2s s+
+  sl-seat 0 eq { ( \(home 6..1, board index 5..0\):) } { ( \(home 6..1, board index 18..23\):) } ifelse s+
+  24 -1 1 {
+    /sl-p exch def
+    /sl-v sl-s /board get sl-seat 0 eq { sl-p 1 sub } { 24 sl-p sub } ifelse get sl-seat 0 ne { neg } if def
+    sl-v 0 gt { ( ) s+ sl-p n2s s+ (:) s+ sl-v n2s s+ } if
+  } for
+  ( | bar ) s+ sl-s /bar get sl-seat get n2s s+
+  ( off ) s+ sl-s /off get sl-seat get n2s s+
+  ( pips ) s+ sl-s sl-seat k-pips n2s s+
+} bind def
+
+/k-describe { % observation -- string
+  /ds-s exch def
+  (Backgammon, game ) ds-s /game-number get n2s s+
+  ds-s /match-length get 0 eq { (, money game) s+ } {
+    (, match to ) s+ ds-s /match-length get n2s s+
+    ds-s /crawford get { ( \(Crawford game, no doubling\)) s+ } if
+  } ifelse
+  (, score ) s+ ds-s /score get 0 get n2s s+ (-) s+ ds-s /score get 1 get n2s s+
+  (. Cube ) s+ ds-s /cube get /value get n2s s+
+  ds-s /cube get /owner get dup null eq { pop ( centred) } { ( owned by seat ) exch n2s s+ } ifelse s+
+  (.\n) s+
+  /ds-p ds-s /phase get def
+  ds-p /opening eq { (Opening roll to come.) } {
+    ds-p /roll eq { (Seat ) ds-s /turn get n2s s+ ( is to roll or double.) s+ } {
+      ds-p /rolling eq { (Seat ) ds-s /turn get n2s s+ ( is rolling.) s+ } {
+        ds-p /move eq {
+          (Seat ) ds-s /turn get n2s s+ ( rolled ) s+
+          ds-s /dice get 0 get n2s s+ (-) s+ ds-s /dice get 1 get n2s s+
+          ds-s /left get length 0 eq { ( and has played every die.) s+ } {
+            (, still to play:) s+ ds-s /left get { n2s ( ) exch s+ s+ } forall (.) s+
+          } ifelse
+        } {
+          ds-p /double-offered eq {
+            (Seat ) 1 ds-s /turn get sub n2s s+ ( doubled to ) s+ ds-s /cube get /value get 2 mul n2s s+
+            (; seat ) s+ ds-s /turn get n2s s+ ( must take or drop.) s+
+          } {
+            (Seat ) ds-s /winner get n2s s+ ( won ) s+
+            ds-s /result get /points get n2s s+ ( point\(s\), a ) s+
+            ds-s /result get /kind get 16 string cvs s+
+            ds-p /match-over eq { (, and the match.) } { (.) } ifelse s+
+          } ifelse
+        } ifelse
+      } ifelse
+    } ifelse
+  } ifelse s+
+  (\n) s+ ds-s 0 side-line s+ (\n) s+ ds-s 1 side-line s+
+} bind def
+
+% Direct shots: an opposing checker 1..6 pips in front of the blot, or on the bar when
+% the blot stands in the mover's home board.
+/blot-shot? { % q -- bool     (loaded position; a checker of the mover stands alone on q)
+  /bs-q exch def
+  op 0 get 0 gt bs-q 6 le and
+  1 1 6 { bs-q exch sub dup 1 ge { op exch get 0 gt or } { pop } ifelse } for
+} bind def
+
+/k-evaluate { % observation seat -- dict
+  /ev-seat exch def /ev-s exch def
+  ev-s /board get ev-s /bar get ev-s /off get ev-seat load-pos
+  /ev-mine ev-s ev-seat k-pips def
+  /ev-theirs ev-s 1 ev-seat sub k-pips def
+  /ev-blots 0 def /ev-shots 0 def /ev-made 0 def /ev-home 0 def
+  /ev-back 0 def /ev-front 25 def
+  /ev-blot-points [
+    24 -1 1 {
+      /ev-q exch def
+      me ev-q get 1 eq {
+        /ev-blots ev-blots 1 add def ev-q
+        ev-q blot-shot? { /ev-shots ev-shots 1 add def } if
+      } if
+      me ev-q get 2 ge {
+        /ev-made ev-made 1 add def
+        ev-q 6 le { /ev-home ev-home 1 add def } if
+      } if
+      me ev-q get 0 gt ev-q ev-back gt and { /ev-back ev-q def } if
+      op ev-q get 0 gt ev-q ev-front lt and { /ev-front ev-q def } if
+    } for
+  ] def
+  me 25 get 0 gt { /ev-back 25 def } if
+  op 0 get 0 gt { /ev-front 0 def } if
+  /ev-contact ev-back ev-front gt def
+  /ev-lead ev-theirs ev-mine sub def
+  <<
+    /pips [ ev-s 0 k-pips ev-s 1 k-pips ]
+    /pip-lead ev-lead
+    /blots ev-blots /blot-points ev-blot-points /shots ev-shots
+    /points-made ev-made /home-points ev-home
+    /bar me 25 get /opponent-bar op 0 get
+    /off me 0 get /opponent-off op 25 get
+    /contact ev-contact /race ev-contact not
+    /summary
+      (Seat ) ev-seat n2s s+
+      ev-lead 0 eq { ( is level in the race) s+ } {
+        ev-lead 0 gt { ( leads the race by ) } { ( trails in the race by ) } ifelse s+
+        ev-lead abs n2s s+ ( pips) s+
+      } ifelse
+      ( \() s+ ev-mine n2s s+ ( to ) s+ ev-theirs n2s s+ (\). ) s+
+      ev-contact { (There is still contact. ) } { (It is a pure race. ) } ifelse s+
+      me 25 get 0 gt { me 25 get n2s ( on the bar. ) s+ s+ } if
+      ev-blots 0 eq { (No blots. ) s+ } {
+        ev-blots n2s s+ ev-blots 1 eq { ( blot, ) } { ( blots, ) } ifelse s+
+        ev-shots n2s s+ ( open to a direct shot. ) s+
+      } ifelse
+      ev-made n2s s+ ( points made, ) s+ ev-home n2s s+ ( in the home board.) s+
+  >>
+} bind def
+
+/META << /id /backgammon /name (Backgammon) /version (0.1.0) /seats [ 2 2 ]
+         /variants [ /standard ] /capabilities [ /chance /cube /match ]
+         /state-schema 1 >> def
+
+end % bkg
+
+% The definition: every message opens the engine dictionary and calls into it.
+/BackgammonDefinition Object << >> classbegin
+  /meta             { //bkg begin META bg-copy end } def
+  /new-state        { //bkg begin k-new-state end } def
+  /current          { //bkg begin k-current end } def
+  /actors           { //bkg begin k-actors end } def
+  /legal            { //bkg begin k-legal end } def
+  /chance-outcomes  { //bkg begin k-chance-outcomes end } def
+  /apply            { //bkg begin k-apply end } def
+  /clone            { bg-copy } def
+  /observe          { //bkg begin k-observe end } def
+  /terminal?        { /phase get /match-over eq } def
+  /returns          { /score get bg-copy } def
+  /describe-action  { //bkg begin k-describe-action end } def
+  /describe         { //bkg begin k-describe end } def
+  /evaluate         { //bkg begin k-evaluate end } def
+  /turns            { //bkg begin k-turns end } def
+  /turn-results     { //bkg begin k-turn-results end } def
+  /pips             { //bkg begin k-pips end } def
+  /from-observation { //bkg begin k-from-observation end } def
+classend def
+
+/GameDefinition << >> /new BackgammonDefinition send def

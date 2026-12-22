@@ -1,0 +1,114 @@
+%!PS
+(games/backgammon/tests/prelude.ps) run
+
+(meta) {
+  /meta Def send
+  dup /id get /backgammon (id) bg-assert-equal
+  dup /seats get [ 2 2 ] (seats) bg-assert-equal
+  dup /state-schema get 1 (schema) bg-assert-equal
+  /capabilities get /chance bg-member? (chance capability) bg-assert
+} bg-test
+
+(new state follows the schema) {
+  /s << /match-length 7 >> /new-state Def send def
+  s /schema get 1 (schema) bg-assert-equal
+  s /game get /backgammon (game) bg-assert-equal
+  s /variant get /standard (variant) bg-assert-equal
+  s /board get START (board) bg-assert-equal
+  s /bar get [ 0 0 ] (bar) bg-assert-equal
+  s /off get [ 0 0 ] (off) bg-assert-equal
+  s /phase get /opening (phase) bg-assert-equal
+  s /dice get [ ] (dice) bg-assert-equal
+  s /left get [ ] (left) bg-assert-equal
+  s /steps get [ ] (steps) bg-assert-equal
+  s /cube get << /value 1 /owner null >> (cube) bg-assert-equal
+  s /score get [ 0 0 ] (score) bg-assert-equal
+  s /match-length get 7 (match length) bg-assert-equal
+  s /crawford get false (crawford) bg-assert-equal
+  s /crawford-done get false (crawford-done) bg-assert-equal
+  s /game-number get 1 (game number) bg-assert-equal
+  s /winner get null (winner) bg-assert-equal
+  s /result get null (result) bg-assert-equal
+  s bg-plain? (state is plain data) bg-assert
+  << >> /new-state Def send /match-length get 5 (default match length) bg-assert-equal
+  s 0 /pips Def send 167 (pips seat 0) bg-assert-equal
+  s 1 /pips Def send 167 (pips seat 1) bg-assert-equal
+  s 0 checkers 15 (15 checkers seat 0) bg-assert-equal
+  s 1 checkers 15 (15 checkers seat 1) bg-assert-equal
+} bg-test
+
+(opening is a chance node with 30 outcomes) {
+  /s << >> /new-state Def send def
+  s /current Def send /chance (current) bg-assert-equal
+  s /actors Def send [ ] (actors) bg-assert-equal
+  s 0 /legal Def send [ ] (legal seat 0) bg-assert-equal
+  s 1 /legal Def send [ ] (legal seat 1) bg-assert-equal
+  s /terminal? Def send false (terminal) bg-assert-equal
+  /o s /chance-outcomes Def send def
+  o length 30 (30 outcomes) bg-assert-equal
+  o [ [ 3 3 ] 1 ] bg-member? not (no doubles) bg-assert
+  o [ [ 3 5 ] 1 ] bg-member? (3-5) bg-assert
+  o [ [ 5 3 ] 1 ] bg-member? (5-3) bg-assert
+} bg-test
+
+(opening roll: higher die moves first with both dice) {
+  /s << >> /new-state Def send def
+  /ev s << /type /chance /outcome [ 3 5 ] >> /apply Def send def
+  s /phase get /move (phase) bg-assert-equal
+  s /turn get 1 (seat 1 rolled the 5) bg-assert-equal
+  s /dice get [ 3 5 ] (dice) bg-assert-equal
+  s /left get [ 3 5 ] (left) bg-assert-equal
+  ev length 1 (one event) bg-assert-equal
+  ev 0 get << /type /opening-roll /dice [ 3 5 ] /seat 1 >> (event) bg-assert-equal
+  s /current Def send 1 (current) bg-assert-equal
+  s /actors Def send [ 1 ] (actors) bg-assert-equal
+  s 0 /legal Def send [ ] (other seat has nothing) bg-assert-equal
+  /s << >> /new-state Def send def
+  s << /type /chance /outcome [ 6 2 ] >> ap
+  s /turn get 0 (seat 0 rolled the 6) bg-assert-equal
+} bg-test
+
+(opening 3-1 for seat 0: first steps and 16 turns) {
+  /s << >> /new-state Def send def
+  s << /type /chance /outcome [ 3 1 ] >> ap
+  s 0 moves
+  [ [ 23 20 3 ] [ 12 9 3 ] [ 7 4 3 ] [ 5 2 3 ] [ 23 22 1 ] [ 7 6 1 ] [ 5 4 1 ] ] same-set?
+  (first steps) bg-assert
+  s 0 others [ ] (no undo, no end-turn) bg-assert-equal
+  s /turns Def send length 16 (16 distinct turns) bg-assert-equal
+  s /turns Def send { length 2 (two steps each) bg-assert-equal } forall
+} bg-test
+
+(opening 6-4 for seat 1 mirrors seat 0) {
+  /s << >> /new-state Def send def
+  s << /type /chance /outcome [ 4 6 ] >> ap
+  s 1 moves
+  [ [ 0 6 6 ] [ 11 17 6 ] [ 16 22 6 ] [ 0 4 4 ] [ 11 15 4 ] [ 16 20 4 ] [ 18 22 4 ] ] same-set?
+  (first steps) bg-assert
+  /t << >> /new-state Def send def
+  t << /type /chance /outcome [ 6 4 ] >> ap
+  t /turns Def send length s /turns Def send length (same number of turns for both seats) bg-assert-equal
+} bg-test
+
+(describe and evaluate) {
+  /s << >> /new-state Def send def
+  s << /type /chance /outcome [ 6 4 ] >> ap
+  /o s /spectator /observe Def send def
+  o /public get true (public) bg-assert-equal
+  o /from-observation Def send s (from-observation round trip) bg-assert-equal
+  o /describe Def send type /stringtype (describe is a string) bg-assert-equal
+  s 23 17 6 mv /describe-action Def send (24/18 with the 6) (describe-action) bg-assert-equal
+  s << /type /end-turn >> /describe-action Def send (end turn) (describe end-turn) bg-assert-equal
+  /e o 0 /evaluate Def send def
+  e /pips get [ 167 167 ] (pips) bg-assert-equal
+  e /summary get type /stringtype (summary) bg-assert-equal
+  e /contact get true (contact) bg-assert-equal
+  e /race get false (race) bg-assert-equal
+  e /points-made get 4 (points made) bg-assert-equal
+  e /blots get 0 (blots) bg-assert-equal
+  e bg-plain? (evaluate is plain data) bg-assert
+  s /clone Def send s (clone equal) bg-assert-equal
+  s /clone Def send /board get s /board get eq not (clone is deep) bg-assert
+} bg-test
+
+bg-test-summary

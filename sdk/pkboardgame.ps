@@ -1,0 +1,558 @@
+%!PS
+% sdk/pkboardgame.ps: games, matches and strategies (docs/contracts/pkboardgame.md v1).
+% Pure PostScript on lib/oop.ps; runs under plain `pscat --headless`. Safe to run twice.
+% Needs lib/oop.ps loaded first.
+%
+% Plain data
+%   bg-equal        ( a b -- bool )            deep structural equality, types compared first
+%   bg-copy         ( any -- copy )            deep copy of plain data
+%   bg-plain?       ( any -- bool )            runtime contract section 6, depth <= 16
+%   bg-member?      ( array any -- bool )      some element bg-equal to it
+%   bg-sort-strings ( array -- array' )        a new array, ascending byte order
+% Random numbers (kept as one int, so a snapshot holds the generator)
+%   bg-rng-seed     ( int -- state )           any int to a valid state 1..2147483646
+%   bg-rng-next     ( state -- state' )        Park-Miller: s' = 16807 s mod (2^31 - 1)
+%   bg-rng-below    ( state n -- state' k )    k in 0..n-1, k = state' mod n
+%   bg-chance-draw  ( state outcomes -- state' outcome )   outcomes: [[outcome weight] ...]
+% Match: class Match (contract section 3)
+%   << /definition d /config c /seed 42 /id (m-1) >> /new Match send
+%   /seat /submit /advance-chance /force-chance /observe /legal-for /state /version /log
+%   /snapshot /listen, class messages /restore and /replay (definition dict -- match),
+%   and two additions: /participant ( seat -- id-or-null ), /game ( -- definition ).
+%   `log` and `restore` are operator names, which lib/oop.ps refuses as method names, so
+%   Match answers /log and /restore (and the class message /replay) through
+%   /doesNotUnderstand; the plain procedures below do the same without that route:
+%   bg-match-restore ( definition dict -- match )
+%   bg-match-replay  ( definition dict -- match )   error /bg-replay-mismatch when the
+%                                                   replayed state differs from /state
+%   bg-match-log     ( match -- [entries] )
+% Strategy (contract section 4)
+%   Strategy                                   protocol: /choose (observation legal context -- action)
+%   bg-play-step    ( match strategies -- result )   one action: chance, or the acting
+%                                                    seat's strategy. strategies: array by seat
+%   bg-play         ( match strategies max -- n )    until terminal or max actions
+% Tests
+%   bg-test ( name proc -- )  bg-assert ( bool msg -- )  bg-assert-equal ( got want msg -- )
+%   bg-test-summary ( -- )    prints `PASS n/n`, or `FAIL k/n` and `RESULT: FAIL` and then
+%                             raises an error so that pscat exits with status 1.
+
+% ---------------------------------------------------------------- plain data
+
+/bg-equal { % a b -- bool
+  2 copy type exch type ne { pop pop false } {
+    dup type /arraytype eq {
+      2 copy length exch length ne { pop pop false } {
+        true 0 1 4 index length 1 sub {
+          dup 4 index exch get exch 3 index exch get bg-equal
+          not { pop false exit } if
+        } for
+        3 1 roll pop pop
+      } ifelse
+    } {
+      dup type /dicttype eq {
+        2 copy length exch length ne { pop pop false } {
+          true 2 index {
+            3 index 2 index known {
+              3 index 3 -1 roll get bg-equal not { pop false exit } if
+            } { pop pop pop false exit } ifelse
+          } forall
+          3 1 roll pop pop
+        } ifelse
+      } { eq } ifelse
+    } ifelse
+  } ifelse
+} bind def
+
+/bg-copy { % any -- copy
+  dup type /arraytype eq {
+    [ exch { bg-copy } forall ]
+  } {
+    dup type /dicttype eq {
+      dup length 1 add dict exch { bg-copy 2 index 3 1 roll put } forall
+    } {
+      dup type /stringtype eq { dup length string copy } if
+    } ifelse
+  } ifelse
+} bind def
+
+/bg--plain { % any depth -- bool
+  dup 16 gt { pop pop false } {
+    exch dup type
+    dup /integertype eq 1 index /realtype eq or 1 index /booleantype eq or
+    1 index /nulltype eq or 1 index /stringtype eq or { pop pop pop true } {
+      dup /nametype eq { pop xcheck not exch pop } {
+        dup /arraytype eq {
+          pop dup xcheck { pop pop false } {
+            true exch { 2 index 1 add bg--plain not { pop false exit } if } forall
+            exch pop
+          } ifelse
+        } {
+          /dicttype eq {
+            dup /oop--isa known 1 index /oop--class known or { pop pop false } {
+              true exch {
+                exch type /nametype ne { pop pop false exit } if
+                2 index 1 add bg--plain not { pop false exit } if
+              } forall
+              exch pop
+            } ifelse
+          } { pop pop false } ifelse
+        } ifelse
+      } ifelse
+    } ifelse
+  } ifelse
+} bind def
+
+/bg-plain? { 0 bg--plain } bind def
+
+/bg-member? { % array any -- bool
+  false 3 -1 roll { 2 index bg-equal { pop true exit } if } forall exch pop
+} bind def
+
+/bg--merge { % L R -- M
+  6 dict begin /R exch def /L exch def /i 0 def /j 0 def
+  /M L length R length add array def
+  0 1 M length 1 sub {
+    i L length lt {
+      j R length lt { R j get L i get lt not } { true } ifelse
+    } { false } ifelse
+    { M exch L i get put /i i 1 add def } { M exch R j get put /j j 1 add def } ifelse
+  } for
+  M end
+} bind def
+
+/bg-sort-strings { % array -- sorted
+  dup length 1 le { dup length array copy } {
+    dup length 2 idiv
+    2 copy 0 exch getinterval bg-sort-strings
+    3 1 roll
+    1 index length 1 index sub getinterval bg-sort-strings
+    bg--merge
+  } ifelse
+} bind def
+
+% ---------------------------------------------------------------- random numbers
+% Park-Miller minimal standard generator with Schrage's method: every intermediate
+% value fits in 32 bits, so the sequence is the same on any interpreter.
+
+/bg-rng-seed { % int -- state
+  dup 0 lt { neg } if 2147483646 mod 1 add
+  dup 2147483646 gt { pop 1 } if
+} bind def
+
+/bg-rng-next { % state -- state'
+  dup 127773 idiv exch 127773 mod 16807 mul exch 2836 mul sub
+  dup 0 le { 2147483647 add } if
+} bind def
+
+/bg-rng-below { % state n -- state' k
+  exch bg-rng-next dup 3 -1 roll mod
+} bind def
+
+/bg-chance-draw { % state outcomes -- state' outcome
+  0 1 index { 1 get add } forall          % state outcomes total
+  3 -1 roll exch bg-rng-below             % outcomes state' k
+  null 4 -1 roll {                        % state' k found pair
+    1 index null ne { pop } {
+      dup 1 get 3 index exch sub          % state' k found pair k-w
+      dup 0 lt { pop 0 get exch pop } { 4 -1 roll pop 3 1 roll pop } ifelse
+    } ifelse
+  } forall
+  exch pop
+} bind def
+
+% ---------------------------------------------------------------- calling out of a method
+% A listener is a plain procedure of the caller. Run inside a Match method it would see
+% the match's fields and methods before its own names, and a `def` in it would land in
+% the match. bg--outside runs it as if no method were running: the method's dictionaries
+% come off the dictionary stack and lib/oop.ps's record of the receiver is cleared, and
+% both are put back afterwards, on errors too.
+
+userdict /bg--outside-saved null put
+
+/bg--outside { % arg proc --
+  //oop--state /self get null eq { exec } {
+    [ countdictstack //oop--state /base get sub { currentdict end } repeat ]
+    //oop--state /self get //oop--state /base get
+    userdict /bg--outside-saved get 4 array astore
+    userdict /bg--outside-saved 3 -1 roll put
+    //oop--state /self null put
+    stopped
+    userdict /bg--outside-saved get aload pop
+    userdict /bg--outside-saved 3 -1 roll put
+    //oop--state /base 3 -1 roll put
+    //oop--state /self 3 -1 roll put
+    dup length 1 sub -1 0 { 1 index exch get begin } for pop
+    { stop } if
+  } ifelse
+} bind def
+
+% ---------------------------------------------------------------- Match
+
+/bg--result-fail { % error version -- result
+  3 dict dup /ok false put dup /version 4 -1 roll put dup /error 4 -1 roll put
+} bind def
+
+% /restore and /replay are class messages; lib/oop.ps lets a class answer only the names
+% in this table, and looks the selector up in the method table as for an instance.
+oop--classmsgs /restore true put
+oop--classmsgs /replay true put
+
+/Match Object << /definition null /config null /seed 1 /id (match)
+                 /st null /ver 0 /logbuf null /logn 0 /rng null
+                 /seats null /keys null /listeners null >> classbegin
+
+  /init {
+    config null eq { /config 1 dict store } if
+    st null eq {
+      /st config /new-state definition send store
+      /ver 0 store /logn 0 store
+    } if
+    logbuf null eq { /logbuf 64 array store } if
+    rng null eq { /rng seed bg-rng-seed store } if
+    seats null eq {
+      /seats
+        config /seats known { config /seats get } { /meta definition send /seats get 0 get } ifelse
+        array
+      store
+    } if
+    keys null eq { /keys 16 dict store } if
+    listeners null eq { /listeners 0 array store } if
+  } def
+
+  /game { definition } def
+  /state { st } def
+  /version { ver } def
+
+  /seat { % seat participant-id --
+    dup length string copy seats 3 1 roll put
+  } def
+
+  /participant { % seat -- id-or-null
+    seats exch get
+  } def
+
+  /seats-of { % id -- [seats]
+    1 dict begin /so-id exch def
+    [ 0 1 seats length 1 sub {
+      dup seats exch get dup null eq { pop pop } { so-id eq not { pop } if } ifelse
+    } for ]
+    end
+  } def
+
+  /log-append { % entry --
+    logn logbuf length eq {
+      logbuf length 2 mul array dup 0 logbuf putinterval /logbuf exch store
+    } if
+    logbuf logn 3 -1 roll put
+    /logn logn 1 add store
+  } def
+
+  /notify { % entry --
+    listeners { 1 index exch bg--outside } forall pop
+  } def
+
+  /apply-entry { % actor by action -- result
+    5 dict begin
+      /a-action exch def /a-by exch def /a-actor exch def
+      /a-events st a-action /apply definition send def
+      /a-entry 5 dict def
+      a-entry /seq ver put a-entry /actor a-actor put a-entry /by a-by put
+      a-entry /action a-action put a-entry /events a-events put
+      a-entry log-append
+      /ver ver 1 add store
+      a-entry notify
+      4 dict dup /ok true put dup /version ver put dup /events a-events put dup /entry a-entry put
+    end
+  } def
+
+  /fail { ver bg--result-fail } def   % error -- result
+
+  /key-result { % seq -- result
+    logbuf exch get
+    5 dict dup /ok true put dup /duplicate true put
+    dup /entry 3 index put dup /events 3 index /events get put
+    dup /version 3 index /seq get 1 add put
+    exch pop
+  } def
+
+  /submit { % command -- result
+    6 dict begin
+      /s-cmd exch def
+      /s-key s-cmd /key known { s-cmd /key get } { null } ifelse def
+      s-key null ne { keys s-key known } { false } ifelse {
+        keys s-key get key-result
+      } {
+        /s-seat null def
+        /s-err null def
+        % who
+        /s-mine s-cmd /by get dup null eq { pop 0 array } { seats-of } ifelse def
+        s-mine length 0 eq { /s-err /not-seated def } if
+        s-err null eq {
+          s-cmd /expect known {
+            s-cmd /expect get dup null eq { pop } { ver ne { /s-err /stale def } if } ifelse
+          } if
+        } if
+        s-err null eq { st /terminal? definition send { /s-err /terminal def } if } if
+        s-err null eq {
+          /s-err /not-your-turn def
+          st /actors definition send
+          s-mine {
+            s-seat null eq {
+              2 copy bg-member? { /s-seat exch def /s-err null def } { pop } ifelse
+            } { pop } ifelse
+          } forall
+          pop
+        } if
+        s-err null eq {
+          st s-seat /legal definition send s-cmd /action get bg-member? not { /s-err /illegal def } if
+        } if
+        s-err null ne { s-err fail } {
+          s-seat s-cmd /by get dup length string copy s-cmd /action get bg-copy apply-entry
+          s-key null ne { keys s-key 2 index /entry get /seq get put } if
+        } ifelse
+      } ifelse
+    end
+  } def
+
+  /chance-check { % -- error-or-null
+    st /terminal? definition send { /terminal } {
+      st /current definition send /chance eq { null } { /not-chance } ifelse
+    } ifelse
+  } def
+
+  /advance-chance { % -- result
+    chance-check dup null ne { fail } {
+      pop
+      rng st /chance-outcomes definition send bg-chance-draw
+      exch /rng exch store
+      bg-copy 2 dict dup /type /chance put dup /outcome 4 -1 roll put
+      /chance exch null exch apply-entry
+    } ifelse
+  } def
+
+  /force-chance { % outcome -- result
+    chance-check dup null ne { exch pop fail } {
+      pop
+      st /chance-outcomes definition send
+      false exch { 0 get 2 index bg-equal { pop true exit } if } forall
+      not { pop /illegal fail } {
+        bg-copy 2 dict dup /type /chance put dup /outcome 4 -1 roll put
+        /chance exch null exch apply-entry
+      } ifelse
+    } ifelse
+  } def
+
+  /viewer-of { % id -- seat-or-/spectator
+    dup null eq { pop /spectator } {
+      seats-of dup length 0 eq { pop /spectator } { 0 get } ifelse
+    } ifelse
+  } def
+
+  /observe { % id -- observation
+    viewer-of st exch /observe definition send
+  } def
+
+  /legal-for { % id -- [actions]
+    dup null eq { pop 0 array } {
+      seats-of st /actors definition send      % mine actors
+      null 3 -1 roll {                         % actors found seat
+        1 index null ne { pop } {
+          2 index 1 index bg-member? { exch pop } { pop } ifelse
+        } ifelse
+      } forall
+      exch pop
+      dup null eq { pop 0 array } { st exch /legal definition send } ifelse
+    } ifelse
+  } def
+
+  /log-view { logbuf 0 logn getinterval } def
+
+  /snapshot { % -- dict
+    12 dict
+    dup /schema 1 put
+    dup /id id dup length string copy put
+    dup /game /meta definition send /id get put
+    dup /game-version /meta definition send /version get put
+    dup /config config bg-copy put
+    dup /seed seed put
+    dup /rng rng put
+    dup /state st bg-copy put
+    dup /version ver put
+    dup /log log-view bg-copy put
+    dup /seats seats bg-copy put
+    dup /keys keys bg-copy put
+  } def
+
+  /listen { % proc --
+    [ listeners aload pop counttomark 2 add -1 roll ] /listeners exch store
+  } def
+
+  /adopt-snapshot { % dict --        (restore: take everything from the snapshot)
+    2 dict begin
+      /r-snap exch def
+      /st r-snap /state get bg-copy store
+      /ver r-snap /version get store
+      /rng r-snap /rng get store
+      /seats r-snap /seats get bg-copy store
+      /keys r-snap /keys get bg-copy store
+      /r-log r-snap /log get bg-copy def
+      /logbuf r-log length 64 add array store
+      logbuf 0 r-log putinterval
+      /logn r-log length store
+    end
+  } def
+
+  /replay-snapshot { % dict --       (replay: seats and log only, then check the state)
+    4 dict begin
+      /r-snap exch def
+      /seats r-snap /seats get bg-copy store
+      r-snap /log get {
+        /r-entry exch def
+        r-entry /actor get /chance eq {
+          r-entry /action get /outcome get force-chance
+        } {
+          st r-entry /actor get /legal definition send r-entry /action get bg-member? {
+            r-entry /actor get r-entry /by get bg-copy r-entry /action get bg-copy apply-entry
+          } { /illegal fail } ifelse
+        } ifelse
+        /ok get not { /bg-replay-mismatch cvx exec } if
+      } forall
+      st r-snap /state get bg-equal not { /bg-replay-mismatch cvx exec } if
+      /rng r-snap /rng get store
+      /keys r-snap /keys get bg-copy store
+    end
+  } def
+
+  % /log, and the class messages /restore and /replay.
+  /doesNotUnderstand { % ... selector -- ...
+    dup /log eq { pop log-view } {
+      dup /restore eq 1 index /replay eq or {
+        % definition dict selector
+        3 1 roll exch                               % selector dict definition
+        4 dict dup /definition 4 -1 roll put        % selector dict values
+        dup /config 3 index /config get bg-copy put
+        dup /seed 3 index /seed get put
+        dup /id 3 index /id get dup length string copy put
+        /new self send                              % selector dict match
+        3 -1 roll /restore eq { /adopt-snapshot } { /replay-snapshot } ifelse
+        2 index exch 2 index send                   % dict match          (dict /msg match send)
+        exch pop
+      } {
+        pop /bg-match-does-not-understand cvx exec
+      } ifelse
+    } ifelse
+  } def
+classend def
+
+/bg-match-restore { /restore Match send } bind def
+/bg-match-replay { /replay Match send } bind def
+/bg-match-log { /log exch send } bind def
+
+% ---------------------------------------------------------------- Strategy
+
+/Strategy << /choose (observation legal context -- action) >> oop-protocol def
+
+% One action of a match played by strategies: a chance node is drawn from the match's
+% generator; otherwise the first acting seat's strategy chooses. The strategy sees only
+% the observation, the legal actions and the context.
+/bg-play-step { % match strategies -- result
+  % The working dictionary is closed before the action is sent, so that a listener of
+  % the match runs with the caller's dictionary stack, not with this procedure's names.
+  8 dict begin
+    /p-strategies exch def /p-match exch def
+    /p-def /game p-match send def
+    /p-state /state p-match send def
+    p-state /terminal? p-def send { /terminal /version p-match send bg--result-fail null null } {
+      p-state /current p-def send /chance eq { /advance-chance p-match } {
+        /p-seat p-state /actors p-def send 0 get def
+        /p-id p-seat /participant p-match send def
+        /p-ctx 4 dict def
+        p-ctx /definition p-def put
+        p-ctx /seat p-seat put
+        p-ctx /budget-ms 50 put
+        p-ctx /rng-seed /version p-match send 7919 mul p-seat add 1 add bg-rng-seed bg-rng-next put
+        p-id /observe p-match send
+        p-id /legal-for p-match send
+        p-ctx
+        /choose p-strategies p-seat get send
+        /p-action exch def
+        3 dict dup /by p-id put dup /action p-action put dup /expect /version p-match send put
+        /submit p-match
+      } ifelse
+    } ifelse
+  end
+  dup null eq { pop pop } { send } ifelse
+} bind def
+
+/bg-play { % match strategies max -- n
+  0 exch {                                  % match strategies n
+    2 index 2 index bg-play-step
+    dup /ok get { pop 1 add } {
+      /error get /terminal eq { exit } { /bg-play-illegal-action cvx exec } ifelse
+    } ifelse
+  } repeat
+  3 1 roll pop pop
+} bind def
+
+% ---------------------------------------------------------------- tests
+
+/bg--t 8 dict def
+bg--t /tests 0 put  bg--t /failed 0 put  bg--t /ok true put  bg--t /asserts 0 put
+bg--t /name () put
+
+/bg--show { % any --     one line on stdout
+  dup type /stringtype eq { print } { 256 string cvs print } ifelse
+} bind def
+
+/bg--fail-line { % msg --
+  //bg--t /ok false put
+  (  FAIL ) print //bg--t /name get print (: ) print print (\n) print
+} bind def
+
+/bg-assert { % bool msg --
+  //bg--t /asserts //bg--t /asserts get 1 add put
+  exch { pop } { bg--fail-line } ifelse
+} bind def
+
+/bg-assert-equal { % got want msg --
+  //bg--t /asserts //bg--t /asserts get 1 add put
+  3 copy pop bg-equal { pop pop pop } {
+    bg--fail-line
+    (    want: ) print == (    got:  ) print ==
+  } ifelse
+} bind def
+
+/bg-test { % name proc --
+  //bg--t /tests //bg--t /tests get 1 add put
+  //bg--t /ok true put
+  exch //bg--t /name 3 -1 roll put
+  count 1 sub //bg--t /depth 3 -1 roll put
+  countdictstack //bg--t /dicts 3 -1 roll put
+  stopped {
+    //bg--t /ok false put
+    (  FAIL ) print //bg--t /name get print (: error ) print
+    $error /errorname get 64 string cvs print ( in ) print
+    $error /command get 128 string cvs print (\n) print
+  } if
+  countdictstack //bg--t /dicts get sub dup 0 gt { { end } repeat } { pop } ifelse
+  count //bg--t /depth get sub dup 0 gt { { pop } repeat } { pop } ifelse
+  //bg--t /ok get {
+    (  ok   ) print //bg--t /name get print (\n) print
+  } {
+    //bg--t /failed //bg--t /failed get 1 add put
+  } ifelse
+} bind def
+
+/bg-test-summary { % --
+  //bg--t /failed get 0 eq {
+    (PASS ) print //bg--t /tests get 16 string cvs print (/) print
+    //bg--t /tests get 16 string cvs print
+    ( \() print //bg--t /asserts get 16 string cvs print ( assertions\)\n) print
+  } {
+    (FAIL ) print //bg--t /failed get 16 string cvs print (/) print
+    //bg--t /tests get 16 string cvs print ( failed\n) print
+    (RESULT: FAIL\n) print
+    flush
+    /bg-tests-failed cvx exec
+  } ifelse
+} bind def

@@ -1,0 +1,242 @@
+%!PS
+% games/backgammon/strategy.ps: three computer players for backgammon
+% (docs/contracts/pkboardgame.md section 4). Needs rules.ps loaded (same package).
+% Leaves /Strategies in the current (package) dictionary: an array of
+%   << /id /name /games [ids] /levels [...] /make { config -- strategy } >>
+% config: /seed int (1), /risk number (1.0), /level 1..3 (3), /cube number (1.0).
+%
+%   /random      a random maximal turn; doubles now and then, usually takes. Seeded.
+%   /racer       fewest pips and safe play: bears off and brings checkers home, counts
+%                direct shots at its blots; cube by the pip count alone.
+%   /positional  scores every maximal turn's resulting position: pips, blots weighted
+%                by the rolls that hit them and by what a hit costs, points made, primes,
+%                anchors, the bar, bearing off. /risk scales the fear of being hit
+%                (0 = fearless, 2 = timid), /level 1 and 2 add noise to the scores,
+%                /cube scales how readily it doubles and takes.
+%
+% A strategy answers /choose with ONE action. For a move it plans a whole turn from
+% /turn-results, returns the first step and keeps the rest; each later call returns
+% the next planned step while it is still legal, and re-plans when it is not (after an
+% undo, say). It sees only the observation, the legal actions and the context.
+
+/bks 200 dict def
+bks begin
+
+/me 26 array def  /op 26 array def
+/SHOTS [ 0 11 12 14 15 15 17 6 6 5 3 2 3 ] def      % rolls of 36 that hit at distance d
+/PV [ 0  1.5 2 2.5 4 5 4.5   4 2.5 2 1.5 1.5 1   1.5 0.5 0.5 0.5 0.5 2.5   2 4 4 2.5 2 1.5  0 ] def
+
+/ev-load { % pos28 seat --      the seat's own coordinates, as in rules.ps
+  /ev-seat exch def /ev-p exch def
+  1 1 24 {
+    /ev-q exch def
+    /ev-v ev-p ev-seat 0 eq { ev-q 1 sub } { 24 ev-q sub } ifelse get ev-seat 0 ne { neg } if def
+    me ev-q ev-v 0 gt { ev-v } { 0 } ifelse put
+    op ev-q ev-v 0 lt { ev-v neg } { 0 } ifelse put
+  } for
+  me 25 ev-p 24 ev-seat add get put   me 0 ev-p 26 ev-seat add get put
+  op 0 ev-p 25 ev-seat sub get put    op 25 ev-p 27 ev-seat sub get put
+} bind def
+
+/ev-facts { % --     pips, rearmost own checker, foremost opposing checker, home points
+  /f-my me 25 get 25 mul def  /f-op op 0 get 25 mul def
+  /f-back me 25 get 0 gt { 25 } { 0 } ifelse def
+  /f-front op 0 get 0 gt { 0 } { 25 } ifelse def
+  /f-myhome 0 def /f-ophome 0 def /f-outside me 25 get def
+  1 1 24 {
+    /f-q exch def
+    me f-q get dup 0 gt {
+      dup f-q mul /f-my exch f-my add def
+      f-q f-back gt { /f-back f-q def } if
+      f-q 6 gt { dup /f-outside exch f-outside add def } if
+      2 ge f-q 6 le and { /f-myhome f-myhome 1 add def } if
+    } { pop } ifelse
+    op f-q get dup 0 gt {
+      dup 25 f-q sub mul /f-op exch f-op add def
+      f-q f-front lt { /f-front f-q def } if
+      2 ge f-q 19 ge and { /f-ophome f-ophome 1 add def } if
+    } { pop } ifelse
+  } for
+  /f-contact f-back f-front gt def
+} bind def
+
+/blot-rolls { % q -- n      rolls of 36 that hit a blot on q (blocks ignored)
+  /b-q exch def /b-max 0 def /b-sum 0 def
+  b-q 12 sub dup 0 lt { pop 0 } if 1 b-q 1 sub {
+    /b-x exch def
+    op b-x get 0 gt {
+      SHOTS b-q b-x sub get
+      dup b-max gt { dup /b-max exch def } if
+      /b-sum exch b-sum add def
+    } if
+  } for
+  b-max b-sum b-max sub 0.3 mul add dup 36 gt { pop 36 } if
+} bind def
+
+/race-score { % -- score     no contact left: bear off, then bring checkers home
+  f-op f-my sub me 0 get 2 mul add f-outside 0.7 mul sub
+} bind def
+
+/score-positional { % pos28 seat -- score
+  ev-load ev-facts
+  f-contact not { race-score } {
+    /sc f-op f-my sub 0.0 add def
+    /s-run 0 def /s-best 0 def /s-bestlo 0 def
+    1 1 24 {
+      /s-q exch def /s-n me s-q get def
+      s-n 1 eq {
+        /sc sc s-q blot-rolls 36 div 29 s-q sub mul 1 f-ophome 0.15 mul add mul risk mul sub def
+      } if
+      s-n 2 ge { /sc sc PV s-q get add def } if
+      s-n 4 gt { /sc sc s-n 4 sub 0.6 mul sub def } if
+      s-q 12 le {
+        s-n 2 ge {
+          /s-run s-run 1 add def
+          s-run s-best gt { /s-best s-run def /s-bestlo s-q s-run sub 1 add def } if
+        } { /s-run 0 def } ifelse
+      } if
+    } for
+    s-best 2 ge {
+      /sc sc f-front s-bestlo lt { s-best s-best mul 0.7 mul } { s-best 0.5 mul } ifelse add def
+    } if
+    /sc sc me 25 get f-ophome 3 mul mul sub def
+    /sc sc op 0 get f-myhome 2.5 mul 2 add mul add def
+    /sc sc me 0 get 2 mul add def
+    sc
+  } ifelse
+} bind def
+
+/score-racer { % pos28 seat -- score
+  ev-load ev-facts
+  f-contact not { race-score } {
+    /sc f-op f-my sub me 0 get 2 mul add 0.0 add def
+    1 1 24 {
+      /s-q exch def
+      me s-q get 1 eq { /sc sc s-q blot-rolls 36 div 10 mul risk mul sub def } if
+    } for
+    sc
+  } ifelse
+} bind def
+
+/noise { % -- x     per-candidate noise for levels 1 and 2
+  level 3 ge { 0 } {
+    /n-rs n-rs bg-rng-next def
+    n-rs 10000 mod 10000 div 0.5 sub level 1 le { 16 } { 5 } ifelse mul
+  } ifelse
+} bind def
+
+/obs-pos { % observation -- pos28
+  [ exch dup /board get aload pop 25 -1 roll dup /bar get aload pop 3 -1 roll /off get aload pop ]
+} bind def
+
+% The seat's advantage in pips, both sides scored. Leaves the seat's facts loaded.
+/advantage { % pos28 seat -- adv
+  /a-seat exch def /a-pos exch def
+  style /positional eq {
+    a-pos 1 a-seat sub score-positional
+    a-pos a-seat score-positional exch sub 2 div
+  } {
+    a-pos a-seat ev-load ev-facts f-op f-my sub
+  } ifelse
+} bind def
+
+/decide-double { % -- bool
+  style /random eq { rs 100 mod 8 cube mul lt } {
+    c-obs obs-pos c-seat advantage 4 add 100 mul f-my 1 lt { 1 } { f-my } ifelse div
+    /d-pct exch def
+    f-contact {
+      style /racer eq me 25 get 0 gt or { false } { d-pct cube mul 13 ge } ifelse
+    } { d-pct cube mul 8 ge } ifelse
+  } ifelse
+} bind def
+
+/decide-take { % -- bool     the seat has been doubled; the doubler is on roll
+  style /random eq { rs 100 mod 75 lt } {
+    c-obs obs-pos c-seat advantage neg 4 add 100 mul f-op 1 lt { 1 } { f-op } ifelse div
+    f-contact { 22 } { 12 } ifelse cube mul le
+  } ifelse
+} bind def
+
+/pick-type { % type -- action      the legal action of that type
+  c-legal { dup /type get 2 index eq { exch pop exit } { pop } ifelse } forall
+} bind def
+
+/make-plan { % --      choose a whole turn; plan = its steps as /move actions
+  /mp-res c-obs /from-observation c-def send /turn-results c-def send def
+  mp-res length 0 eq { /plan [ ] store } {
+    style /random eq { mp-res rs mp-res length mod get } {
+      /n-rs rs def
+      /mp-best null def /mp-score 0 def
+      mp-res {
+        /mp-r exch def
+        mp-r /position get c-seat style /racer eq { score-racer } { score-positional } ifelse
+        noise add /mp-s exch def
+        mp-best null eq { true } { mp-s mp-score gt } ifelse { /mp-best mp-r def /mp-score mp-s def } if
+      } forall
+      mp-best
+    } ifelse
+    /plan [ 3 -1 roll /steps get {
+      /mp-x exch def
+      4 dict dup /type /move put dup /from mp-x /from get put
+      dup /to mp-x /to get put dup /die mp-x /die get put
+    } forall ] store
+  } ifelse
+} bind def
+
+/next-move { % -- action
+  plan length 0 gt { c-legal plan 0 get bg-member? } { false } ifelse not { make-plan } if
+  plan length 0 eq { /move pick-type } {
+    plan 0 get
+    /plan [ plan aload length -1 roll pop ] store
+  } ifelse
+} bind def
+
+/k-choose { % observation legal context -- action
+  /c-ctx exch def /c-legal exch def /c-obs exch def
+  /c-def c-ctx /definition get def
+  /c-seat c-ctx /seat get def
+  /rs rs c-ctx /rng-seed known { c-ctx /rng-seed get add } if bg-rng-seed bg-rng-next store
+  c-legal length 1 eq { c-legal 0 get } {
+    /c-types 8 dict def
+    c-legal { /type get c-types exch true put } forall
+    c-types /next-game known { /next-game pick-type } {
+      c-types /take known { decide-take { /take } { /drop } ifelse pick-type } {
+        c-types /roll known {
+          c-types /double known { decide-double } { false } ifelse { /double } { /roll } ifelse pick-type
+        } {
+          c-types /move known { next-move } { /end-turn pick-type } ifelse
+        } ifelse
+      } ifelse
+    } ifelse
+  } ifelse
+} bind def
+
+end % bks
+
+/BackgammonStrategy Object << /style /positional /risk 1.0 /level 3 /cube 1.0
+                              /seed 1 /rs 1 /plan null >> classbegin
+  [ Strategy ] oop-implements
+  /init { /rs seed bg-rng-seed store /plan [ ] store } def
+  /choose { //bks begin k-choose end } def
+classend def
+
+/bk-make-strategy { % style config -- strategy
+  6 dict begin
+    /k-config exch def /k-values 5 dict def
+    k-values /style 3 -1 roll put
+    [ /seed /risk /level /cube ] {
+      dup k-config exch known { dup k-config exch get k-values 3 1 roll put } { pop } ifelse
+    } forall
+    k-values
+  end
+  /new //BackgammonStrategy send
+} bind def
+
+/Strategies [
+  << /id /random /name (Random) /games [ /backgammon ] /levels [ 1 ]
+     /make { /random exch //bk-make-strategy exec } >>
+  << /id /racer /name (Racer) /games [ /backgammon ] /levels [ 1 2 3 ]
+     /make { /racer exch //bk-make-strategy exec } >>
+  << /id /positional /name (Positional) /games [ /backgammon ] /levels [ 1 2 3 ]
+     /make { /positional exch //bk-make-strategy exec } >>
+] def

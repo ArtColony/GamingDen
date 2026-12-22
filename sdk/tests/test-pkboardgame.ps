@@ -1,0 +1,154 @@
+%!PS
+% sdk/tests/test-pkboardgame.ps: the game SDK on its own, with a game that is not
+% backgammon. Run from the repository root:
+%   .tools/bin/pscat --read-root . --headless sdk/tests/test-pkboardgame.ps
+(lib/oop.ps) run
+(sdk/base.ps) run
+(sdk/pkboardgame.ps) run
+
+% A tiny game: a coin decides who starts; players add 1 or 2 in turn; whoever brings
+% the total to 5 or more wins.
+/CountGame Object << >> classbegin
+  /meta { << /id /count /name (Count) /version (1.0.0) /seats [ 2 2 ] /variants [ /standard ]
+             /capabilities [ /chance ] /state-schema 1 >> } def
+  /new-state { pop << /schema 1 /game /count /total 0 /turn null /winner null >> } def
+  /current { dup /winner get null ne { pop /terminal } { /turn get dup null eq { pop /chance } if } ifelse } def
+  /actors { dup /winner get null ne { pop [ ] } { /turn get dup null eq { pop [ ] } { 1 array astore } ifelse } ifelse } def
+  /legal {
+    1 index /winner get null eq 2 index /turn get 2 index eq and
+    { pop pop [ << /type /add /n 1 >> << /type /add /n 2 >> ] } { pop pop [ ] } ifelse
+  } def
+  /chance-outcomes { pop [ [ 0 3 ] [ 1 1 ] ] } def
+  /apply {
+    dup /type get /chance eq {
+      /outcome get 1 index /turn 3 -1 roll put pop [ << /type /start >> ]
+    } {
+      /n get 1 index /total get add 1 index /total 3 -1 roll put
+      dup /total get 5 ge { dup /winner 1 index /turn get put pop [ << /type /won >> ] }
+                          { dup /turn 1 2 index /turn get sub put pop [ << /type /added >> ] } ifelse
+    } ifelse
+  } def
+  /clone { bg-copy } def
+  /observe { pop bg-copy dup /public true put } def
+  /terminal? { /winner get null ne } def
+  /returns { /winner get dup null eq { pop [ 0 0 ] } { 0 eq { [ 1 0 ] } { [ 0 1 ] } ifelse } ifelse } def
+classend def
+/Count << >> /new CountGame send def
+
+/First Object << >> classbegin
+  [ Strategy ] oop-implements
+  /choose { pop exch pop 0 get } def
+classend def
+
+(bg-equal) {
+  1 1 bg-equal (ints) bg-assert
+  1 1.0 bg-equal not (an int is not a real) bg-assert
+  (abc) (abc) bg-equal (strings) bg-assert
+  (abc) /abc bg-equal not (a string is not a name) bg-assert
+  /abc /abc bg-equal (names) bg-assert
+  null null bg-equal (null) bg-assert
+  null false bg-equal not (null is not false) bg-assert
+  [ 1 [ 2 (x) ] << /a [ 3 ] >> ] [ 1 [ 2 (x) ] << /a [ 3 ] >> ] bg-equal (nested) bg-assert
+  [ 1 [ 2 (x) ] << /a [ 3 ] >> ] [ 1 [ 2 (x) ] << /a [ 4 ] >> ] bg-equal not (nested difference) bg-assert
+  [ 1 2 ] [ 1 2 3 ] bg-equal not (length) bg-assert
+  << /a 1 /b 2 >> << /b 2 /a 1 >> bg-equal (key order) bg-assert
+  << /a 1 >> << /a 1 /b 2 >> bg-equal not (extra key) bg-assert
+  << /a 1 /c 2 >> << /a 1 /b 2 >> bg-equal not (different key) bg-assert
+  [ ] [ ] bg-equal (empty arrays) bg-assert
+  [ ] << >> bg-equal not (array against dict) bg-assert
+} bg-test
+
+(bg-copy) {
+  /a [ 1 (s) << /k [ 2 3 ] /n /name >> null true 1.5 ] def
+  /b a bg-copy def
+  b a (equal) bg-assert-equal
+  b 2 get /k get 0 99 put
+  a 2 get /k get 0 get 2 (deep: inner array not shared) bg-assert-equal
+  b 1 get 0 65 put
+  a 1 get (s) (deep: string not shared) bg-assert-equal
+} bg-test
+
+(bg-plain?) {
+  [ 1 2.5 true null (s) /n [ ] << /a << /b [ 1 ] >> >> ] bg-plain? (plain) bg-assert
+  { 1 } bg-plain? not (a procedure) bg-assert
+  [ { 1 } ] bg-plain? not (a procedure inside) bg-assert
+  << /a /b cvx >> bg-plain? not (an executable name) bg-assert
+  Count bg-plain? not (an object) bg-assert
+  << /o Count >> bg-plain? not (an object inside) bg-assert
+  mark bg-plain? not (a mark) bg-assert
+  << 1 2 >> bg-plain? not (a dictionary key that is not a name) bg-assert
+  << (k) 2 >> bg-plain? (a string key) bg-assert
+  /deep 1 def 20 { /deep [ deep ] def } repeat
+  deep bg-plain? not (deeper than 16) bg-assert
+  /ok 1 def 10 { /ok [ ok ] def } repeat
+  ok bg-plain? (depth 10) bg-assert
+} bg-test
+
+(the generator) {
+  1 bg-rng-seed 2 (seed n starts at state n+1) bg-assert-equal
+  1 bg-rng-next 16807 (first) bg-assert-equal
+  16807 bg-rng-next 282475249 (second) bg-assert-equal
+  282475249 bg-rng-next 1622650073 (third) bg-assert-equal
+  1 10000 { bg-rng-next } repeat 1043618065 (the 10000th value from 1, Park and Miller's check) bg-assert-equal
+  0 bg-rng-seed 0 gt (seed 0 is valid) bg-assert
+  -5 bg-rng-seed 0 gt (a negative seed is valid) bg-assert
+  2147483647 bg-rng-seed dup 0 gt exch 2147483647 lt and (a large seed is valid) bg-assert
+  /st 42 bg-rng-seed def /ok true def
+  /hist 6 array def 0 1 5 { hist exch 0 put } for
+  6000 { st 6 bg-rng-below /k exch def /st exch def
+         k 0 lt k 5 gt or { /ok false def } if hist k hist k get 1 add put } repeat
+  ok (0..5) bg-assert
+  hist { dup 850 gt exch 1150 lt and (roughly uniform) bg-assert } forall
+} bg-test
+
+(the weighted draw) {
+  /st 7 bg-rng-seed def /n0 0 def
+  4000 { st [ [ (a) 3 ] [ (b) 1 ] ] bg-chance-draw (a) eq { /n0 n0 1 add def } if /st exch def } repeat
+  n0 2850 gt n0 3150 lt and (3 to 1) bg-assert
+  5 bg-rng-seed [ [ /only 2 ] ] bg-chance-draw /only (single outcome) bg-assert-equal pop
+} bg-test
+
+(sorting strings) {
+  [ (b) (a,1) (a-1) (a0) (a) () (ab) ] bg-sort-strings [ () (a) (a,1) (a-1) (a0) (ab) (b) ] (byte order) bg-assert-equal
+  [ ] bg-sort-strings [ ] (empty) bg-assert-equal
+  [ 30 -1 1 { 3 string cvs dup length string copy } for ] bg-sort-strings dup 0 get (1) (first) bg-assert-equal
+  29 get (9) (last) bg-assert-equal
+} bg-test
+
+(a match of another game) {
+  /m << /definition Count /seed 3 /id (c-1) >> /new Match send def
+  0 (x) /seat m send  1 (y) /seat m send
+  << /by (x) /action << /type /add /n 1 >> >> /submit m send /error get /not-your-turn (chance first) bg-assert-equal
+  [ 2 ] /force-chance m send /error get /illegal (not an outcome) bg-assert-equal
+  1 /force-chance m send /ok get (y starts) bg-assert
+  << /by (x) /action << /type /add /n 1 >> >> /submit m send /error get /not-your-turn (x waits) bg-assert-equal
+  << /by (y) /action << /type /add /n 3 >> >> /submit m send /error get /illegal (3 is not allowed) bg-assert-equal
+  << /by (y) /action << /type /add /n 2 >> /key (m1) >> /submit m send /version get 2 (y adds 2) bg-assert-equal
+  << /by (y) /action << /type /add /n 2 >> /key (m1) >> /submit m send /duplicate get true (the retry is recognised) bg-assert-equal
+  /state m send /total get 2 (applied once) bg-assert-equal
+  << /by (x) /action << /type /add /n 2 >> >> /submit m send pop
+  << /by (y) /action << /type /add /n 1 >> >> /submit m send /events get 0 get /type get /won (y wins) bg-assert-equal
+  << /by (x) /action << /type /add /n 1 >> >> /submit m send /error get /terminal (finished) bg-assert-equal
+  /advance-chance m send /error get /terminal (finished, chance) bg-assert-equal
+  /state m send /returns Count send [ 0 1 ] (returns) bg-assert-equal
+  /snap /snapshot m send def
+  snap /game get /count (game id) bg-assert-equal
+  snap /keys get /m1 get 1 (the key remembers its entry) bg-assert-equal
+  /snapshot Count snap bg-match-replay send snap (replay) bg-assert-equal
+  /snapshot Count snap bg-match-restore send snap (restore) bg-assert-equal
+  % a restored match still knows its keys
+  << /by (y) /action << /type /add /n 2 >> /key (m1) >> /submit Count snap bg-match-restore send
+  /duplicate get true (key after restore) bg-assert-equal
+  { /frobnicate m send } stopped (an unknown message is an error) bg-assert
+} bg-test
+
+(strategies drive a match to the end) {
+  /m << /definition Count /seed 11 >> /new Match send def
+  0 (x) /seat m send  1 (y) /seat m send
+  /ss [ << >> /new First send dup ] def
+  m ss 100 bg-play 6 (a coin and five ones) bg-assert-equal
+  /state m send /total get 5 (total) bg-assert-equal
+  m ss bg-play-step /error get /terminal (terminal) bg-assert-equal
+} bg-test
+
+bg-test-summary

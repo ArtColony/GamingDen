@@ -1,0 +1,25 @@
+% Sample position file for dump.ps (format: ../DIFF-FORMAT.md).
+[
+<< /id (start-31) /board [ -2 0 0 0 0 5  0 3 0 0 0 -5  5 0 0 0 -3 0  -5 0 0 0 0 2 ]
+   /bar [0 0] /off [0 0] /turn 0 /dice [3 1] >>
+<< /id (start-66-seat1) /board [ -2 0 0 0 0 5  0 3 0 0 0 -5  5 0 0 0 -3 0  -5 0 0 0 0 2 ]
+   /bar [0 0] /off [0 0] /turn 1 /dice [6 6] >>
+% either die can be played but not both: the 6 must be (index 23 is blocked on both)
+<< /id (higher-only) /board [ 0 0 0 0 0 0  0 0 0 0 1 0  0 0 0 0 0 -2  -2 0 0 0 0 1 ]
+   /bar [0 0] /off [13 11] /turn 0 /dice [6 5] >>
+% one checker plays both dice, and only with the 1 first (index 1 is closed)
+<< /id (forced-order) /board [ 0 -2 0 0 0 0  0 1 -2 0 0 0  0 0 0 0 0 0  -2 -2 -2 -2 -2 -1 ]
+   /bar [0 0] /off [14 0] /turn 0 /dice [6 1] >>
+% on the bar against a closed board: no move
+<< /id (closed-out) /board [ 3 3 3 3 3 0  0 0 0 0 0 0  0 0 0 0 0 0  -2 -2 -2 -2 -2 -2 ]
+   /bar [1 0] /off [0 3] /turn 0 /dice [4 2] >>
+% bearing off: 6-5 with nothing on the 6 or 5 points
+<< /id (bearoff-high) /board [ 2 2 0 3 0 0  0 0 0 0 0 0  0 0 0 0 0 0  -3 -3 -3 -2 -2 -2 ]
+   /bar [0 0] /off [8 0] /turn 0 /dice [6 5] >>
+% doubles: two of the four 4s can be played (index 2 is closed)
+<< /id (doubles-partial) /board [ 0 0 -2 0 0 0  0 0 0 0 2 0  0 0 0 0 0 0  0 0 0 0 0 0 ]
+   /bar [0 0] /off [13 13] /turn 0 /dice [4 4] >>
+% doubles: no 4 can be played at all
+<< /id (doubles-none) /board [ 0 0 0 0 0 0  0 0 0 -2 0 0  0 2 0 0 0 -2  0 0 0 0 0 0 ]
+   /bar [0 0] /off [13 11] /turn 0 /dice [4 4] >>
+]

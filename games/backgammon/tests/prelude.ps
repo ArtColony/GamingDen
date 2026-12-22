@@ -1,0 +1,110 @@
+%!PS
+% games/backgammon/tests/prelude.ps: shared by the test-*.ps files. Run from the
+% repository root: .tools/bin/pscat --read-root . --headless games/backgammon/tests/test-X.ps
+(lib/oop.ps) run
+(sdk/base.ps) run
+(sdk/pkboardgame.ps) run
+/Pkg (games/backgammon/) (game.ps) gd-load-package def
+/Def Pkg /GameDefinition get def
+/Strats Pkg /Strategies get def
+
+/START [ -2 0 0 0 0 5  0 3 0 0 0 -5  5 0 0 0 -3 0  -5 0 0 0 0 2 ] def
+
+% [ index count index count ... ] -- board      (count < 0: seat 1)
+/brd {
+  2 dict begin /b-spec exch def /b-arr 24 array def
+  0 1 23 { b-arr exch 0 put } for
+  0 2 b-spec length 2 sub { dup b-spec exch get exch 1 add b-spec exch get b-arr 3 1 roll put } for
+  b-arr end
+} bind def
+
+% overrides -- state     a fresh state with the given keys replaced
+/st-with {
+  << /match-length 5 >> /new-state Def send
+  exch { 2 index 3 1 roll put } forall
+} bind def
+
+% board bar off turn dice -- state     in the /move phase, the roll not yet played
+/pos {
+  5 dict begin /p-dice exch def /p-turn exch def /p-off exch def /p-bar exch def /p-board exch def
+  << /board p-board /bar p-bar /off p-off /turn p-turn /dice p-dice /phase /move
+     /left p-dice 0 get p-dice 1 get eq { [ p-dice 0 get dup dup dup ] } { [ p-dice aload pop ] } ifelse
+  >> st-with
+  end
+} bind def
+
+% state seat -- [ [from to die] ... ]     the legal /move actions
+/moves {
+  /legal Def send [ exch { dup /type get /move eq { dup /from get exch dup /to get exch /die get 3 array astore } { pop } ifelse } forall ]
+} bind def
+
+% state seat -- [ type ... ]     the types of the legal actions that are not moves
+/others {
+  /legal Def send [ exch { /type get dup /move eq { pop } if } forall ]
+} bind def
+
+% a b -- bool     same elements, any order
+/same-set? {
+  2 copy length exch length ne { pop pop false } {
+    true 2 index { 2 index exch bg-member? not { pop false exit } if } forall
+    3 1 roll pop pop
+  } ifelse
+} bind def
+
+/mv { 4 dict dup /type /move put dup /die 4 -1 roll put dup /to 4 -1 roll put dup /from 4 -1 roll put } bind def  % from to die -- action
+/act { 1 dict dup /type 4 -1 roll put } bind def                                        % type -- action
+
+% state action --      apply, dropping the events
+/ap { /apply Def send pop } bind def
+
+% config seed -- match      seats (a) and (b)
+/new-match {
+  4 dict dup /seed 4 -1 roll put dup /config 4 -1 roll put dup /definition Def put dup /id (t-1) put
+  /new Match send
+  dup 0 (a) /seat 4 -1 roll send
+  dup 1 (b) /seat 4 -1 roll send
+} bind def
+
+% state -- match      a match whose state is the given one, seats (a) and (b)
+/match-at {
+  << /match-length 5 >> 1 new-match /snapshot exch send
+  dup /state 4 -1 roll put
+  dup /config get /match-length 2 index /state get /match-length get put
+  Def exch bg-match-restore
+} bind def
+
+% match by action -- result
+/do-submit {
+  2 dict dup /action 4 -1 roll put dup /by 4 -1 roll put /submit 3 -1 roll send
+} bind def
+
+% count the checkers of a seat everywhere: state seat -- n
+/checkers {
+  2 dict begin /c-seat exch def /c-s exch def
+  c-s /bar get c-seat get c-s /off get c-seat get add
+  c-s /board get { c-seat 0 eq { dup 0 gt { add } { pop } ifelse } { dup 0 lt { sub } { pop } ifelse } ifelse } forall
+  end
+} bind def
+
+% match -- id      the participant who acts now
+/actor-id {
+  dup /state exch send /actors Def send 0 get /participant 3 -1 roll send
+} bind def
+
+% match action -- result      submitted by the acting participant
+/step! { 1 index actor-id exch do-submit } bind def
+
+% match --      play the first legal step until none is left, then end the turn
+/finish-turn {
+  {
+    dup /state exch send dup /turn get /legal Def send 0 get
+    dup /type get /move eq { 1 index exch step! pop } { pop exit } ifelse
+  } loop
+  /end-turn act step! pop
+} bind def
+
+% id config -- strategy      from the package's registrations
+/strategy {
+  exch null Strats { dup /id get 3 index eq { exch pop } { pop } ifelse } forall exch pop
+  /make get exec
+} bind def

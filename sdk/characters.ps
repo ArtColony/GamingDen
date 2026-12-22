@@ -1,0 +1,261 @@
+%!PS
+% sdk/characters.ps: durable character instances (docs/contracts/social.md section 2).
+% Pure PostScript on sdk/base.ps and sdk/kernel.ps. Everything here is plain data
+% (docs/contracts/runtime.md section 6): an instance can be stored, snapshotted and
+% restored as it is. No classes, no procedures inside an instance.
+%
+%   ch-new          ( persona-def name-or-null -- instance )   id (char-<persona>-1)
+%   ch-new-n        ( persona-def name-or-null n -- instance ) id (char-<persona>-<n>)
+%   ch-normalise    ( instance -- instance )    fill keys an older record lacks
+%   ch-migrate      ( instance persona-def -- instance )
+%                   on a /persona-version change: takes the new version (and the new
+%                   persona name unless the user named the character). Keeps /id,
+%                   /memory-ns, /relationships, /stats, /created. Same dict returned.
+%   ch-save         ( instance -- )             storage ns (characters), key = id;
+%                                               also keeps the id list under key (index)
+%   ch-load-all     ( proc -- )                 proc: ( instances -- ), called once,
+%                                               later, from a service event; [ ] on error
+%   ch-rel          ( instance other-id -- reldict )   the live dict, made with defaults
+%   ch-note-match   ( instance other-id won? -- )      won? = the CHARACTER won
+%   ch-note-seen    ( instance other-id iso-or-null -- )
+%   ch-rel-summary  ( instance other-id other-name -- string )  one to four short
+%                                               sentences in the second person, for prompts
+%   ch-known?       ( instance other-id -- bool )      met before (for greet-new/known)
+%
+% Relationship numbers stay in 0..1. Familiarity only grows, towards 1, by a share of
+% what is left: +5% of the remainder per visit, +15% per match. Warmth starts at 0.3 and
+% grows the same way: +2% per visit, +4% per match the character won, +6% per match it
+% lost (a good loser warms to the winner; a persona's own /traits /warmth is a
+% different thing: how warm they are to everybody).
+
+/ch-ns (characters) def
+/ch-index-key (index) def
+/ch-known-ids 16 dict def          % ids this session has saved or loaded (index union)
+
+/ch-clamp01 { dup 0 lt { pop 0.0 } if dup 1 gt { pop 1.0 } if } bind def
+
+% towards 1 by share of the remainder:  v share -- v'
+/ch-grow { 1 index 1 exch sub mul add ch-clamp01 } bind def
+
+/ch-new-n { % persona name-or-null n -- instance
+  4 dict begin
+    /.n exch def /.nm exch def /.p exch def
+    /.id (char-) .p /id get gd-str gd-concat (-) gd-concat .n gd-str gd-concat def
+    8 dict 2 dict                       % relationships, stats
+    dup /matches 0 put
+    <<
+      /schema 1
+      /id .id
+      /persona .p /id get
+      /persona-version .p /version (0.0.0) gd-get
+      /name .nm null eq { .p /name .p /id get gd-str gd-get } { .nm } ifelse
+      /named .nm null ne
+      /created null
+      /memory-ns .id
+      /migrations [ ]
+    >>
+    dup /stats 4 -1 roll put
+    dup /relationships 4 -1 roll put
+  end
+} bind def
+
+/ch-new { 1 ch-new-n } bind def
+
+/ch-normalise { % instance -- instance
+  dup /schema known not { dup /schema 1 put } if
+  dup /relationships known not { dup /relationships 8 dict put } if
+  dup /stats known not { dup /stats 2 dict dup /matches 0 put put } if
+  dup /stats get /matches known not { dup /stats get /matches 0 put } if
+  dup /memory-ns known not { dup /memory-ns 1 index /id get put } if
+  dup /named known not { dup /named false put } if
+  dup /created known not { dup /created null put } if
+  dup /migrations known not { dup /migrations [ ] put } if
+  dup /persona-version known not { dup /persona-version (0.0.0) put } if
+} bind def
+
+/ch-migrate { % instance persona-def -- instance
+  exch ch-normalise exch
+  2 dict begin
+    /.p exch def /.i exch def
+    /.v .p /version (0.0.0) gd-get def
+    .i /persona-version get .v ne {
+      .i /migrations [ .i /migrations get aload pop
+                       << /from .i /persona-version get /to .v >> ] put
+      .i /persona-version .v put
+      .i /named get not { .p /name known { .i /name .p /name get put } if } if
+    } if
+    .i
+  end
+} bind def
+
+% ---- relationships -------------------------------------------------------
+
+/ch-rel { % instance other-id -- reldict
+  exch ch-normalise /relationships get exch
+  2 copy known not {
+    2 copy << /familiarity 0.0 /warmth 0.3 /matches 0 /wins 0 /losses 0 /last-seen null >> put
+  } if
+  get
+} bind def
+
+/ch-known? { % instance other-id -- bool
+  exch ch-normalise /relationships get exch
+  2 copy known {
+    get dup /matches 0 gd-get 0 gt
+    1 index /familiarity 0 gd-get 0.04 gt or
+    exch /last-seen null gd-get null ne or
+  } { pop pop false } ifelse
+} bind def
+
+/ch-bump { % reldict key --
+  2 copy 0 gd-get 1 add put
+} bind def
+
+/ch-note-match { % instance other-id won? --
+  3 dict begin
+    /.won exch def /.o exch def /.i exch def
+    .i .o ch-rel
+    dup /matches ch-bump
+    dup .won { /wins } { /losses } ifelse ch-bump
+    dup /familiarity 2 copy 0.0 gd-get 0.15 ch-grow put
+    dup /warmth 2 copy 0.3 gd-get .won { 0.04 } { 0.06 } ifelse ch-grow put
+    pop
+    .i /stats get /matches ch-bump
+  end
+} bind def
+
+/ch-note-seen { % instance other-id iso-or-null --
+  3 1 roll ch-rel
+  dup /familiarity 2 copy 0.0 gd-get 0.05 ch-grow put
+  dup /warmth 2 copy 0.3 gd-get 0.02 ch-grow put
+  exch dup null eq { pop pop } { /last-seen exch put } ifelse
+} bind def
+
+/ch-times { % n -- string     (1 time) (3 times)
+  dup gd-str exch 1 eq { ( time) } { ( times) } ifelse gd-concat
+} bind def
+
+/ch-date { % iso -- string    the date part
+  dup length 10 gt { 0 10 getinterval } if
+} bind def
+
+/ch-rel-summary { % instance other-id other-name -- string
+  4 dict begin
+    /.n exch def /.o exch def /.i exch def
+    /.known .i .o ch-known? def
+    /.r .i .o ch-rel def
+    .known not {
+      (You have not met ) .n gd-concat ( before.) gd-concat
+    } {
+      .r /matches get 0 eq {
+        (You have met ) .n gd-concat ( before, but you have not played a match together yet.) gd-concat
+      } {
+        (You have played ) .n gd-concat ( ) gd-concat .r /matches get ch-times gd-concat
+        (: you won ) gd-concat .r /wins get gd-str gd-concat
+        ( and lost ) gd-concat .r /losses get gd-str gd-concat (.) gd-concat
+      } ifelse
+      .r /last-seen get dup type /stringtype eq {
+        exch ( You last saw ) gd-concat .n gd-concat ( on ) gd-concat exch ch-date gd-concat (.) gd-concat
+      } { pop } ifelse
+      .r /familiarity get 0.6 ge { ( You know ) gd-concat .n gd-concat ( well.) gd-concat } if
+      .r /warmth get 0.6 ge { ( You are fond of ) gd-concat .n gd-concat (.) gd-concat } if
+    } ifelse
+  end
+} bind def
+
+% ---- storage -------------------------------------------------------------
+
+/ch-log-error { % event --
+  dup /ok get { pop } {
+    (characters: storage ) exch /error /failed gd-get gd-str gd-concat gd.log
+  } ifelse
+} bind def
+
+/ch-id-array { % -- [ids]   ch-known-ids as a sorted array (a stable index order)
+  3 dict begin
+    /.a [ ch-known-ids { pop gd-str } forall ] def
+    1 1 .a length 1 sub {
+      /.i exch def
+      {
+        .i 0 le { exit } if
+        .a .i 1 sub get .a .i get gt not { exit } if
+        /.t .a .i get def
+        .a .i .a .i 1 sub get put
+        .a .i 1 sub .t put
+        /.i .i 1 sub def
+      } loop
+    } for
+    .a
+  end
+} bind def
+
+/ch-index-merge { % event --       answer of the index read: union with ours, write back
+  dup /ok get {
+    /payload null gd-get dup type /arraytype eq {
+      { dup type /stringtype eq { ch-known-ids exch true put } { pop } ifelse } forall
+    } { pop } ifelse
+    ch-id-array 1 dict begin /.ids exch def
+      /storage /put << /ns ch-ns /key ch-index-key /value .ids >> 5000 { ch-log-error }
+    end gd-call pop
+  } { ch-log-error } ifelse
+} bind def
+
+/ch-save { % instance --
+  dup type /dicttype ne { pop (characters: ch-save needs an instance) gd.log } {
+    ch-normalise
+    dup /id get ch-known-ids exch true put
+    1 dict begin /.i exch def
+      /storage /put << /ns ch-ns /key .i /id get /value .i >> 5000 { ch-log-error }
+    end gd-call pop
+    /storage /get << /ns ch-ns /key ch-index-key >> 5000 { ch-index-merge } gd-call pop
+  } ifelse
+} bind def
+
+/ch-load-finish { % ctx --
+  dup /done get { pop } {
+    dup /done true put
+    dup /proc get exch /slots get
+    [ exch { dup null eq { pop } if } forall ]
+    exch exec
+  } ifelse
+} bind def
+
+/ch-load-one { % event ctx i --
+  3 -1 roll
+  dup /ok get {
+    /payload null gd-get dup type /dicttype eq {
+      dup /id known { ch-normalise dup /id get ch-known-ids exch true put } { pop null } ifelse
+    } { pop null } ifelse
+  } { ch-log-error null } ifelse
+  % ctx i value
+  2 index /slots get 3 1 roll put
+  dup /left 2 copy get 1 sub put
+  dup /left get 0 le { ch-load-finish } { pop } ifelse
+} bind def
+
+/ch-load-index { % event ctx --
+  3 dict begin
+    /.c exch def
+    dup /ok get {
+      /payload null gd-get dup type /arraytype ne { pop [ ] } if
+      [ exch { dup type /stringtype ne { pop } if } forall ]
+    } { ch-log-error [ ] } ifelse
+    /.ids exch def
+    .ids length 0 eq { .c end ch-load-finish } {
+      .c /slots .ids length array put
+      .c /left .ids length put
+      [ 0 1 .ids length 1 sub {
+          /.i exch def
+          [ /storage /get << /ns ch-ns /key .ids .i get >> 5000 [ .c .i /ch-load-one cvx ] cvx ]
+      } for ]
+      end
+      { aload pop gd-call pop } forall
+    } ifelse
+} bind def
+
+/ch-load-all { % proc --
+  1 dict begin
+    /.c << /proc 4 -1 roll /slots [ ] /left 0 /done false >> def
+    /storage /get << /ns ch-ns /key ch-index-key >> 5000 [ .c /ch-load-index cvx ] cvx
+  end gd-call pop
+} bind def

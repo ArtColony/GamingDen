@@ -1,0 +1,202 @@
+%!PS
+% The Match authority with backgammon: who may act, errors, keys, log, listeners,
+% snapshot, restore and replay.
+(games/backgammon/tests/prelude.ps) run
+
+(a new match) {
+  /m << /match-length 3 >> 42 new-match def
+  /version m send 0 (version 0) bg-assert-equal
+  /state m send /phase get /opening (opening) bg-assert-equal
+  /state m send /match-length get 3 (config reaches the state) bg-assert-equal
+  m bg-match-log [ ] (empty log) bg-assert-equal
+  /log m send [ ] (/log message) bg-assert-equal
+  0 /participant m send (a) (seat 0) bg-assert-equal
+  1 /participant m send (b) (seat 1) bg-assert-equal
+  (a) /observe m send /public get true (observation) bg-assert-equal
+  (nobody) /observe m send (a) /observe m send (spectator sees the same) bg-assert-equal
+  (a) /legal-for m send [ ] (nothing legal at a chance node) bg-assert-equal
+  (nobody) /legal-for m send [ ] (nothing legal for a stranger) bg-assert-equal
+} bg-test
+
+(submit errors) {
+  /m << /match-length 3 >> 42 new-match def
+  /r m (nobody) /roll act do-submit def
+  r << /ok false /error /not-seated /version 0 >> (not seated) bg-assert-equal
+  m (a) /roll act do-submit /error get /not-your-turn (chance node: nobody's turn) bg-assert-equal
+  [ 6 2 ] /force-chance m send /ok get (opening 6-2) bg-assert
+  /version m send 1 (version 1) bg-assert-equal
+  /advance-chance m send << /ok false /error /not-chance /version 1 >> (not a chance node) bg-assert-equal
+  [ 3 1 ] /force-chance m send /error get /not-chance (force: not a chance node) bg-assert-equal
+  m (b) 23 17 6 mv do-submit /error get /not-your-turn (seat 1 out of turn) bg-assert-equal
+  m (a) /roll act do-submit /error get /illegal (roll in the move phase) bg-assert-equal
+  m (a) 23 14 9 mv do-submit /error get /illegal (no such die) bg-assert-equal
+  m (a) 23 18 5 mv do-submit /error get /illegal (die not rolled) bg-assert-equal
+  m (a) 5 23 6 mv do-submit /error get /illegal (wrong direction) bg-assert-equal
+  m (a) /end-turn act do-submit /error get /illegal (end-turn with moves left) bg-assert-equal
+  m (a) /undo act do-submit /error get /illegal (undo with nothing played) bg-assert-equal
+  m (a) << /type /move /from 23 /to 17 /die 6 /extra 1 >> do-submit /error get /illegal (extra key) bg-assert-equal
+  /version m send 1 (nothing applied) bg-assert-equal
+  /submit-with { 4 dict begin /w-cmd exch def /w-m exch def w-cmd /submit w-m send end } def
+  m << /by (a) /action 23 17 6 mv /expect 0 >> submit-with
+  << /ok false /error /stale /version 1 >> (stale) bg-assert-equal
+  /r m << /by (a) /action 23 17 6 mv /expect 1 /key (k-1) >> submit-with def
+  r /ok get (applied) bg-assert
+  r /version get 2 (version 2) bg-assert-equal
+  r /events get 0 get /type get /moved (moved) bg-assert-equal
+  r /entry get << /seq 1 /actor 0 /by (a) /action 23 17 6 mv
+                  /events [ << /type /moved /seat 0 /from 23 /to 17 /die 6 /hit false >> ] >>
+  (log entry) bg-assert-equal
+  r /duplicate known not (first result is not a duplicate) bg-assert
+  % the same key again: the first result, nothing applied
+  /d m << /by (a) /action 12 10 2 mv /key (k-1) >> submit-with def
+  d /ok get (duplicate ok) bg-assert
+  d /duplicate get true (flagged) bg-assert-equal
+  d /version get 2 (same version) bg-assert-equal
+  d /entry get r /entry get (same entry) bg-assert-equal
+  d /events get r /events get (same events) bg-assert-equal
+  /version m send 2 (nothing applied) bg-assert-equal
+  /state m send /steps get length 1 (one step) bg-assert-equal
+  % a failed command does not use up its key
+  m << /by (a) /action 23 17 6 mv /expect 0 /key (k-2) >> submit-with /error get /stale (stale with key) bg-assert-equal
+  m << /by (a) /action 12 10 2 mv /expect 2 /key (k-2) >> submit-with /ok get (key free after a failure) bg-assert
+  /version m send 3 (version 3) bg-assert-equal
+} bg-test
+
+(force-chance checks the outcome) {
+  /m << >> 1 new-match def
+  [ 3 3 ] /force-chance m send << /ok false /error /illegal /version 0 >> (no doubles in the opening) bg-assert-equal
+  [ 7 1 ] /force-chance m send /error get /illegal (no 7) bg-assert-equal
+  /r [ 2 5 ] /force-chance m send def
+  r /ok get (5-2) bg-assert
+  r /entry get /actor get /chance (actor) bg-assert-equal
+  r /entry get /by get null (by) bg-assert-equal
+  r /entry get /action get << /type /chance /outcome [ 2 5 ] >> (action) bg-assert-equal
+  /state m send /turn get 1 (seat 1 starts) bg-assert-equal
+  (b) /legal-for m send length 0 gt (seat 1 has moves) bg-assert
+  (a) /legal-for m send [ ] (seat 0 has none) bg-assert-equal
+  m finish-turn
+  /state m send /phase get /roll (roll phase) bg-assert-equal
+  m /roll act step! /ok get (roll) bg-assert
+  /state m send /phase get /rolling (rolling) bg-assert-equal
+  [ 4 4 ] /force-chance m send /ok get (doubles allowed now) bg-assert
+  /state m send /left get [ 4 4 4 4 ] (four to play) bg-assert-equal
+} bg-test
+
+(advance-chance draws from the match generator) {
+  /m << >> 7 new-match def
+  /r /advance-chance m send def
+  r /ok get (ok) bg-assert
+  r /events get 0 get /type get /opening-roll (opening roll) bg-assert-equal
+  /m2 << >> 7 new-match def
+  /advance-chance m2 send /entry get r /entry get (same seed, same roll) bg-assert-equal
+} bg-test
+
+(log and listeners) {
+  /m << >> 5 new-match def
+  /seen 0 def /last null def
+  % the listener defines names of its own and sends to the match
+  { /last exch def /seen seen 1 add def /seen-version /version m send def } /listen m send
+  /advance-chance m send pop
+  seen 1 (called once) bg-assert-equal
+  last /seq get 0 (entry) bg-assert-equal
+  seen-version 1 (the listener sees the new version) bg-assert-equal
+  m finish-turn
+  /n /version m send def
+  seen n (called for every action) bg-assert-equal
+  /lg m bg-match-log def
+  lg length n (log length) bg-assert-equal
+  0 1 n 1 sub { dup lg exch get /seq get (seq counts from 0) bg-assert-equal } for
+  lg n 1 sub get /action get /end-turn act (last action) bg-assert-equal
+  lg n 1 sub get last (the listener got the entry) bg-assert-equal
+  lg bg-plain? (log is plain data) bg-assert
+  % a rejected command does not reach the listeners
+  m (nobody) /roll act do-submit pop
+  seen n (not called on failure) bg-assert-equal
+} bg-test
+
+(a finished match is terminal) {
+  /m << /phase /match-over /score [ 5 2 ] /winner 0 >> st-with match-at def
+  m (a) /next-game act do-submit /error get /terminal (submit) bg-assert-equal
+  /advance-chance m send /error get /terminal (advance-chance) bg-assert-equal
+  [ 3 1 ] /force-chance m send /error get /terminal (force-chance) bg-assert-equal
+  (a) /legal-for m send [ ] (nothing legal) bg-assert-equal
+} bg-test
+
+(snapshot and restore in the middle of a turn) {
+  /m << /match-length 3 >> 11 new-match def
+  /advance-chance m send pop
+  m finish-turn
+  m /roll act step! pop
+  /advance-chance m send pop
+  % one step of the turn, if there is one
+  /state m send dup /turn get /legal Def send 0 get
+  dup /type get /move eq { m exch step! pop } { pop } ifelse
+  /snap /snapshot m send def
+  snap bg-plain? (snapshot is plain data) bg-assert
+  [ /schema /id /game /game-version /config /seed /rng /state /version /log /seats /keys ]
+  { snap exch known (snapshot key) bg-assert } forall
+  snap /game get /backgammon (game) bg-assert-equal
+  snap /seed get 11 (seed) bg-assert-equal
+  snap /seats get [ (a) (b) ] (seats) bg-assert-equal
+  snap /version get /version m send (version) bg-assert-equal
+  snap /state get /state m send (state) bg-assert-equal
+  snap /state get /state m send eq not (a copy, not the state itself) bg-assert
+  /m2 Def snap bg-match-restore def
+  /state m2 send /state m send (restored state) bg-assert-equal
+  /version m2 send /version m send (restored version) bg-assert-equal
+  m2 bg-match-log m bg-match-log (restored log) bg-assert-equal
+  /snapshot m2 send snap (snapshot of the restored match) bg-assert-equal
+  % the class message does the same
+  /m3 Def snap /restore Match send def
+  /snapshot m3 send snap (/restore class message) bg-assert-equal
+  % both go on identically: same steps, same dice from the restored generator
+  [ m m2 ] {
+    /mm exch def
+    mm finish-turn
+    mm /roll act step! pop
+    /advance-chance mm send pop
+  } forall
+  /state m2 send /state m send (same continuation) bg-assert-equal
+  /snapshot m2 send /snapshot m send (same snapshots) bg-assert-equal
+  % undo still works after a restore in mid-turn
+  snap /state get /steps get length 0 gt {
+    /m4 Def snap bg-match-restore def
+    m4 /undo act step! /ok get (undo after restore) bg-assert
+    /state m4 send /steps get length snap /state get /steps get length 1 sub (one step undone) bg-assert-equal
+  } if
+} bg-test
+
+(replay rebuilds the state from the log) {
+  /m << /match-length 1 >> 23 new-match def
+  /advance-chance m send pop
+  6 { m finish-turn m /roll act step! pop /advance-chance m send pop } repeat
+  m << /by m actor-id /action /state m send dup /turn get /legal Def send 0 get /key (kk) >>
+  exch /submit exch send pop
+  /snap /snapshot m send def
+  /m2 Def snap bg-match-replay def
+  /state m2 send snap /state get (replayed state) bg-assert-equal
+  /version m2 send snap /version get (replayed version) bg-assert-equal
+  m2 bg-match-log snap /log get (replayed log) bg-assert-equal
+  /snapshot m2 send snap (replayed snapshot) bg-assert-equal
+  /snapshot Def snap /replay Match send send snap (/replay class message) bg-assert-equal
+  % a snapshot whose state does not follow from its log is refused
+  /bad snap bg-copy def
+  bad /state get /score get 0 3 put
+  { Def bad bg-match-replay } stopped (tampered state is refused) bg-assert
+  /bad snap bg-copy def
+  bad /log get 0 get /action get /outcome [ 6 6 ] put
+  { Def bad bg-match-replay } stopped (illegal recorded outcome is refused) bg-assert
+} bg-test
+
+(one participant in both seats) {
+  /m << >> 3 new-match def
+  1 (a) /seat m send
+  [ 6 2 ] /force-chance m send pop
+  m (a) 23 17 6 mv do-submit /ok get (seat 0's move) bg-assert
+  m finish-turn
+  /state m send /turn get 1 (seat 1 to act) bg-assert-equal
+  m (a) /roll act do-submit /ok get (the same participant acts for seat 1) bg-assert
+  m (b) /roll act do-submit /error get /not-seated (b lost the seat) bg-assert-equal
+} bg-test
+
+bg-test-summary

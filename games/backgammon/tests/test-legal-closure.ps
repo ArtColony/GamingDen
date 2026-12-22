@@ -1,0 +1,147 @@
+%!PS
+% /legal against /turns. The two are computed by different code: /turn-results lists
+% whole maximal turns (the path the differential oracle checks through dump.ps), /legal
+% decides step by step which moves may begin one. Here every way of playing /legal steps
+% until none is left is walked, in any order, and the set of positions reached must be
+% exactly the set /turn-results gives: /legal offers nothing that leaves the maximal
+% turns, and misses nothing that reaches one.
+(games/backgammon/tests/prelude.ps) run
+
+/key-buf 200 string def
+% board bar off -- name      the position as a dictionary key
+/pos-key {
+  3 dict begin /k-off exch def /k-bar exch def /k-board exch def
+  0 [ k-board aload pop k-bar aload pop k-off aload pop ] {
+    12 string cvs dup key-buf 3 index 3 -1 roll putinterval length add
+    key-buf 1 index 44 put 1 add
+  } forall
+  key-buf exch 0 exch getinterval cvn
+  end
+} bind def
+/state-key { dup /board get exch dup /bar get exch /off get pos-key } bind def
+
+/W null def /V null def
+% state --      walk every sequence of legal steps; W collects the final positions.
+% V remembers the (position, dice left) pairs already walked.
+/walk {
+  dup state-key 200 string cvs
+  1 index /left get length 48 add 1 string dup 0 4 -1 roll put gd-concat cvn
+  dup V exch known { pop pop } {
+    V exch true put
+    false
+    1 index dup /turn get /legal Def send {
+      dup /type get /move eq {
+        2 index /clone Def send
+        dup 3 -1 roll /apply Def send pop
+        dup /phase get /move eq { walk } { W exch state-key true put } ifelse
+        pop true
+      } { pop } ifelse
+    } forall
+    { pop } { W exch state-key true put } ifelse
+  } ifelse
+} def
+
+% state -- bool
+/closed? {
+  4 dict begin /c-s exch def
+  /W 64 dict store /V 64 dict store
+  c-s /clone Def send walk
+  /c-t c-s /turn-results Def send def
+  c-t length W length eq
+  c-t { /position get dup 0 24 getinterval exch dup 24 2 getinterval exch 26 2 getinterval pos-key
+        W exch known and } forall
+  end
+} def
+
+% a position dictionary of the DIFF-FORMAT kind -- state
+/as-state { dup /board get exch dup /bar get exch dup /off get exch dup /turn get exch /dice get pos } def
+
+(hand-built cases) {
+  [ [ 23 1 10 1 17 -2 18 -2 ] brd [ 0 0 ] [ 13 11 ] 0 [ 6 5 ] pos
+    [ 23 1 10 1 17 -2 18 -2 4 -2 ] brd [ 0 0 ] [ 13 9 ] 0 [ 6 5 ] pos
+    [ 23 1 12 1 6 1 8 -2 19 -2 20 -2 ] brd [ 0 0 ] [ 12 9 ] 0 [ 4 3 ] pos
+    [ 7 1 1 -2 ] brd [ 0 0 ] [ 14 13 ] 0 [ 6 1 ] pos
+    [ 5 2 20 -2 ] brd [ 2 0 ] [ 11 13 ] 0 [ 4 2 ] pos
+    [ 5 1 2 1 18 -2 ] brd [ 0 0 ] [ 13 13 ] 0 [ 4 3 ] pos
+    [ 14 1 10 1 2 -2 ] brd [ 0 0 ] [ 13 13 ] 0 [ 4 4 ] pos
+    [ 0 1 ] brd [ 0 0 ] [ 14 15 ] 0 [ 5 3 ] pos
+    START bg-copy [ 0 0 ] [ 0 0 ] 0 [ 3 1 ] pos
+    START bg-copy [ 0 0 ] [ 0 0 ] 1 [ 2 2 ] pos
+  ] { closed? (legal steps reach exactly the maximal turns) bg-assert } forall
+} bg-test
+
+(the sample positions of the differential format) {
+  (games/backgammon/tests/data/positions-sample.ps) run
+  { as-state closed? (sample position) bg-assert } forall
+} bg-test
+
+% Random positions: each seat gets some checkers off or on the bar and the rest on a
+% few points of its choice, never sharing a point with the other seat.
+/R 20261222 bg-rng-seed def
+/rnd { R exch bg-rng-below exch /R exch store } def          % n -- k in 0..n-1
+/random-position { % -- state
+  8 dict begin
+  /r-board 24 array def 0 1 23 { r-board exch 0 put } for
+  /r-bar [ 0 0 ] def /r-off [ 0 0 ] def
+  0 1 1 {
+    /r-s exch def /r-n 15 def /r-lo 0 def /r-span 24 def
+    3 rnd 0 eq {
+      r-off r-s 14 rnd put /r-n 15 r-off r-s get sub def
+      /r-span 6 def /r-lo r-s 0 eq { 0 } { 18 } ifelse def
+    } {
+      10 rnd 3 lt { r-bar r-s 3 rnd 1 add put /r-n 15 r-bar r-s get sub def } if
+    } ifelse
+    /r-pts [ 7 rnd 1 add { r-span rnd r-lo add dup r-board exch get 0 ne { pop } if } repeat ] def
+    r-pts length 0 eq { r-off r-s r-off r-s get r-n add put } {
+      r-n { r-pts r-pts length rnd get r-board exch 2 copy get r-s 0 eq { 1 add } { 1 sub } ifelse put } repeat
+    } ifelse
+  } for
+  r-board r-bar r-off 2 rnd
+  [ 6 rnd 1 add 6 rnd 1 add 4 rnd 0 eq { pop dup } if ] pos
+  end
+} def
+
+(600 random positions) {
+  /bad 0 def /doubles 0 def /stuck 0 def
+  600 {
+    /s random-position def
+    s /dice get aload pop eq { /doubles doubles 1 add def } if
+    s s /turn get moves length 0 eq { /stuck stuck 1 add def } if
+    s closed? not {
+      /bad bad 1 add def
+      bad 3 le { (    differs: ) print s /board get == s /bar get == s /off get == s /turn get == s /dice get == } if
+    } if
+  } repeat
+  bad 0 (positions where /legal and /turn-results disagree) bg-assert-equal
+  doubles 100 gt (doubles among them) bg-assert
+  stuck 10 gt (positions without a move among them) bg-assert
+} bg-test
+
+(positions met in play) {
+  /n 0 def
+  [ 11 12 ] {
+    /m << /match-length 1 >> 3 -1 roll new-match def
+    /ss [ << /seed 1 >> /positional exch strategy << /seed 2 >> /random exch strategy ] def
+    400 {
+      m ss bg-play-step /ok get not { exit } if
+      /st /state m send def
+      st /phase get /move eq st /steps get length 0 eq and {
+        st closed? (position met in play) bg-assert
+        /n n 1 add def
+      } if
+    } repeat
+  } forall
+  n 60 gt (more than 60 turns checked) bg-assert
+} bg-test
+
+% The oracle's corpus, when the repository has it (tests/oracle is another agent's).
+(the oracle corpus, if present) {
+  { (tests/oracle/positions.ps) run } stopped { (    tests/oracle/positions.ps not found, skipped\n) print } {
+    /corpus exch def /bad 0 def
+    corpus { as-state closed? not { /bad bad 1 add def } if } forall
+    bad 0 (corpus positions where /legal and /turn-results disagree) bg-assert-equal
+    (    ) print corpus length 12 string cvs print ( corpus positions checked\n) print
+  } ifelse
+} bg-test
+
+bg-test-summary

@@ -1,0 +1,242 @@
+%!PS
+% The doubling cube, scoring (single, gammon, backgammon), match play, the Crawford
+% rule and the money game.
+(games/backgammon/tests/prelude.ps) run
+
+% overrides -- state      seat 0 to roll
+/at-roll { << /phase /roll /turn 0 >> st-with exch { 2 index 3 1 roll put } forall } def
+% state seat -- bool      may the seat double now?
+/may-double? { /legal Def send /double act bg-member? } def
+% overrides -- state      seat 0 bears its last checker off index 0 with the next step
+/last-checker {
+  [ 0 1 20 -3 ] brd [ 0 0 ] [ 14 12 ] 0 [ 2 1 ] pos
+  exch { 2 index 3 1 roll put } forall
+} def
+/bear-last { 0 /off 2 mv /apply Def send } def      % state -- events
+
+(the roll phase: roll or double) {
+  /s << >> at-roll def
+  s 0 /legal Def send [ << /type /roll >> << /type /double >> ] (roll, double) bg-assert-equal
+  s 1 /legal Def send [ ] (the other seat waits) bg-assert-equal
+  s /current Def send 0 (current) bg-assert-equal
+  /ev s /roll act /apply Def send def
+  ev [ ] (no event for the request to roll) bg-assert-equal
+  s /phase get /rolling (rolling) bg-assert-equal
+  s /current Def send /chance (chance) bg-assert-equal
+  s /chance-outcomes Def send length 36 (36 ordered outcomes) bg-assert-equal
+  s /chance-outcomes Def send [ [ 4 4 ] 1 ] bg-member? (doubles) bg-assert
+  s << /type /chance /outcome [ 5 3 ] >> ap
+  s /dice get [ 5 3 ] (dice as rolled) bg-assert-equal
+  s /turn get 0 (same seat moves) bg-assert-equal
+  s /phase get /move (move) bg-assert-equal
+} bg-test
+
+(double, take: the taker owns the cube at 2 and the doubler rolls) {
+  /s << >> at-roll def
+  /ev s /double act /apply Def send def
+  ev [ << /type /doubled /seat 0 /value 2 >> ] (doubled) bg-assert-equal
+  s /phase get /double-offered (phase) bg-assert-equal
+  s /current Def send 1 (the opponent answers) bg-assert-equal
+  s /actors Def send [ 1 ] (actors) bg-assert-equal
+  s 1 /legal Def send [ << /type /take >> << /type /drop >> ] (take, drop) bg-assert-equal
+  s 0 /legal Def send [ ] (the doubler waits) bg-assert-equal
+  s /cube get << /value 1 /owner null >> (cube unchanged until taken) bg-assert-equal
+  /ev s /take act /apply Def send def
+  ev 0 get /type get /taken (taken) bg-assert-equal
+  s /cube get << /value 2 /owner 1 >> (cube) bg-assert-equal
+  s /phase get /rolling (the doubler's roll follows) bg-assert-equal
+  s /turn get 0 (turn back to the doubler) bg-assert-equal
+  s << /type /chance /outcome [ 6 5 ] >> ap
+  s /turn get 0 (the doubler moves) bg-assert-equal
+  s 23 17 6 mv ap s 17 12 5 mv ap s /end-turn act ap
+  s 1 may-double? (the owner may redouble) bg-assert
+  s /roll act ap s << /type /chance /outcome [ 6 5 ] >> ap
+  s 0 11 5 mv ap s 0 6 6 mv ap s /end-turn act ap
+  s /turn get 0 (seat 0 to roll) bg-assert-equal
+  s 0 may-double? not (the cube is not seat 0's) bg-assert
+  s 0 /legal Def send [ << /type /roll >> ] (roll only) bg-assert-equal
+} bg-test
+
+(drop: the doubler wins the cube's value before the double) {
+  /s << >> at-roll def
+  s /double act ap
+  /ev s /drop act /apply Def send def
+  ev length 2 (dropped, game-won) bg-assert-equal
+  ev 0 get /type get /dropped (dropped) bg-assert-equal
+  ev 1 get << /type /game-won /seat 0 /kind /single /points 1 /score [ 1 0 ] >> (game-won) bg-assert-equal
+  s /phase get /game-over (game over) bg-assert-equal
+  s /winner get 0 (winner) bg-assert-equal
+  s /result get << /kind /single /points 1 >> (result) bg-assert-equal
+  % a redouble dropped at 2
+  /s << /turn 1 /cube << /value 2 /owner 1 >> >> at-roll def
+  s 1 may-double? (owner redoubles) bg-assert
+  s /double act ap
+  s /current Def send 0 (seat 0 answers) bg-assert-equal
+  s /drop act ap
+  s /score get [ 0 2 ] (two points) bg-assert-equal
+  s /winner get 1 (winner) bg-assert-equal
+} bg-test
+
+(scoring: single, gammon, backgammon, times the cube) {
+  /s << >> last-checker def
+  /ev s bear-last def
+  s /result get << /kind /single /points 1 >> (single) bg-assert-equal
+  ev 0 get /type get /moved (moved first) bg-assert-equal
+  ev 1 get /type get /game-won (then game-won) bg-assert-equal
+  % gammon: the loser has borne off nothing
+  /s << /board [ 0 1 12 -15 ] brd /off [ 14 0 ] >> last-checker def
+  s bear-last pop
+  s /result get << /kind /gammon /points 2 >> (gammon) bg-assert-equal
+  s /score get [ 2 0 ] (score) bg-assert-equal
+  % gammon doubled
+  /s << /board [ 0 1 12 -15 ] brd /off [ 14 0 ] /cube << /value 2 /owner 0 >> >> last-checker def
+  s bear-last pop
+  s /result get << /kind /gammon /points 4 >> (gammon at 2) bg-assert-equal
+  % backgammon: a loser's checker in the winner's home board
+  /s << /board [ 0 1 3 -1 12 -14 ] brd /off [ 14 0 ] >> last-checker def
+  s bear-last pop
+  s /result get << /kind /backgammon /points 3 >> (backgammon, home board) bg-assert-equal
+  % backgammon: a loser's checker on the bar
+  /s << /board [ 0 1 12 -14 ] brd /off [ 14 0 ] /bar [ 0 1 ] >> last-checker def
+  s bear-last pop
+  s /result get << /kind /backgammon /points 3 >> (backgammon, bar) bg-assert-equal
+  % not a backgammon once the loser has borne one off
+  /s << /board [ 0 1 3 -1 12 -13 ] brd /off [ 14 1 ] >> last-checker def
+  s bear-last pop
+  s /result get << /kind /single /points 1 >> (single with a checker in the home board) bg-assert-equal
+  % seat 1 wins: its home is 18..23, seat 0's checkers there make a backgammon
+  /s << /board [ 23 -1 20 2 8 13 ] brd /off [ 0 14 ] /turn 1 /cube << /value 4 /owner 1 >> /match-length 0 >> last-checker def
+  s 23 /off 2 mv ap
+  s /winner get 1 (seat 1 wins) bg-assert-equal
+  s /result get << /kind /backgammon /points 12 >> (backgammon at 4) bg-assert-equal
+  s /score get [ 0 12 ] (score) bg-assert-equal
+  /s << /board [ 23 -1 8 15 ] brd /off [ 0 14 ] /turn 1 >> last-checker def
+  s 23 /off 2 mv ap
+  s /result get << /kind /gammon /points 2 >> (gammon for seat 1) bg-assert-equal
+} bg-test
+
+(the match ends at the match length) {
+  /s << /match-length 3 /score [ 2 1 ] >> last-checker def
+  /ev s bear-last def
+  s /phase get /match-over (match over) bg-assert-equal
+  s /score get [ 3 1 ] (score) bg-assert-equal
+  ev length 3 (moved, game-won, match-won) bg-assert-equal
+  ev 2 get << /type /match-won /seat 0 /score [ 3 1 ] >> (match-won) bg-assert-equal
+  s /terminal? Def send (terminal) bg-assert
+  s /current Def send /terminal (current) bg-assert-equal
+  s /actors Def send [ ] (actors) bg-assert-equal
+  s 0 /legal Def send [ ] (nothing legal) bg-assert-equal
+  s 1 /legal Def send [ ] (nothing legal) bg-assert-equal
+  s /returns Def send [ 3 1 ] (returns) bg-assert-equal
+  % a gammon may carry the score past the match length
+  /s << /match-length 3 /score [ 2 0 ] /board [ 0 1 12 -15 ] brd /off [ 14 0 ] >> last-checker def
+  s bear-last pop
+  s /score get [ 4 0 ] (score past the length) bg-assert-equal
+  s /phase get /match-over (match over) bg-assert-equal
+} bg-test
+
+(next-game) {
+  /s << /match-length 5 /cube << /value 2 /owner 1 >> >> last-checker def
+  s bear-last pop
+  s /phase get /game-over (game over) bg-assert-equal
+  s /terminal? Def send not (not terminal) bg-assert
+  /ev s /next-game act /apply Def send def
+  ev [ << /type /game-started /game-number 2 /crawford false >> ] (game-started) bg-assert-equal
+  s /board get START (board reset) bg-assert-equal
+  s /bar get [ 0 0 ] (bar) bg-assert-equal
+  s /off get [ 0 0 ] (off) bg-assert-equal
+  s /cube get << /value 1 /owner null >> (cube reset) bg-assert-equal
+  s /phase get /opening (opening) bg-assert-equal
+  s /score get [ 2 0 ] (score kept) bg-assert-equal
+  s /game-number get 2 (game 2) bg-assert-equal
+  s /winner get null (winner cleared) bg-assert-equal
+  s /result get null (result cleared) bg-assert-equal
+  s /dice get [ ] (dice) bg-assert-equal
+  s 0 checkers 15 (15 checkers) bg-assert-equal
+  % through the match: either seat may start the next game, once
+  /m << /match-length 5 >> last-checker match-at def
+  m (a) 0 /off 2 mv do-submit /ok get (last checker) bg-assert
+  m (a) 0 /off 2 mv do-submit /error get /illegal (the game is over) bg-assert-equal
+  m (b) /next-game act do-submit /ok get (the loser starts the next game) bg-assert
+  m (a) /next-game act do-submit /error get /not-your-turn (only once) bg-assert-equal
+} bg-test
+
+(the Crawford rule) {
+  % 1-0 in a match to 3: a single makes it 2-0, match point minus one
+  /s << /match-length 3 /score [ 1 0 ] >> last-checker def
+  s bear-last pop
+  s /score get [ 2 0 ] (2-0) bg-assert-equal
+  /ev s /next-game act /apply Def send def
+  ev 0 get /crawford get true (event says Crawford) bg-assert-equal
+  s /crawford get true (Crawford game) bg-assert-equal
+  s /crawford-done get false (not done yet) bg-assert-equal
+  s /phase /roll put s /turn 0 put
+  s 0 may-double? not (leader may not double) bg-assert
+  s /turn 1 put
+  s 1 may-double? not (trailer may not double) bg-assert
+  s 1 /legal Def send [ << /type /roll >> ] (roll only) bg-assert-equal
+  % the trailer wins the Crawford game: 2-1, doubling is back for the trailer
+  s /board [ 23 -1 3 3 ] brd put s /off [ 12 14 ] put
+  s /phase /move put s /turn 1 put s /dice [ 2 1 ] put s /left [ 2 1 ] put
+  s 23 /off 2 mv ap
+  s /score get [ 2 1 ] (2-1) bg-assert-equal
+  s /next-game act ap
+  s /crawford get false (Crawford game is over) bg-assert-equal
+  s /crawford-done get true (done) bg-assert-equal
+  s /phase /roll put s /turn 1 put
+  s 1 may-double? (the trailer may double after Crawford) bg-assert
+  s /turn 0 put
+  s 0 may-double? not (the leader needs one point: the cube is dead for it) bg-assert
+  % reaching match point minus one after the Crawford game does not bring it back
+  /s << /match-length 5 /score [ 4 2 ] /crawford-done true /turn 1 /off [ 12 14 ] /board [ 23 -1 3 3 ] brd >> last-checker def
+  s /cube << /value 2 /owner 1 >> put
+  s 23 /off 2 mv ap
+  s /score get [ 4 4 ] (4-4) bg-assert-equal
+  s /next-game act ap
+  s /crawford get false (no second Crawford game) bg-assert-equal
+  % a match to 1 has no Crawford game and no doubling
+  /s << /match-length 1 >> at-roll def
+  s /crawford get false (match to 1) bg-assert-equal
+  s 0 may-double? not (no doubling in a match to 1) bg-assert
+} bg-test
+
+(a cube that already wins the match may not be turned) {
+  /s << /match-length 5 /score [ 3 0 ] /cube << /value 2 /owner 0 >> >> at-roll def
+  s 0 may-double? not (3 + 2 reaches 5) bg-assert
+  /s << /match-length 5 /score [ 3 0 ] >> at-roll def
+  s 0 may-double? (3 + 1 does not) bg-assert
+  /s << /match-length 5 /score [ 0 3 ] /cube << /value 2 /owner 0 >> >> at-roll def
+  s 0 may-double? (the trailer may) bg-assert
+} bg-test
+
+(money game: no match end, no Crawford, cube unlimited) {
+  /s << /match-length 0 /score [ 30 4 ] /cube << /value 64 /owner 0 >> >> at-roll def
+  s 0 may-double? (64 may be turned) bg-assert
+  s /double act ap s /take act ap
+  s /cube get << /value 128 /owner 1 >> (128) bg-assert-equal
+  /s << /match-length 0 /score [ 30 4 ] >> last-checker def
+  s bear-last pop
+  s /phase get /game-over (never match-over) bg-assert-equal
+  s /terminal? Def send not (not terminal) bg-assert
+  s /next-game act ap
+  s /crawford get false (no Crawford) bg-assert-equal
+  s /score get [ 31 4 ] (running score) bg-assert-equal
+} bg-test
+
+(cube through the match) {
+  /m << /match-length 5 >> 9 new-match def
+  [ 6 2 ] /force-chance m send pop
+  m finish-turn
+  m (a) /double act do-submit /error get /not-your-turn (not seat 0's turn) bg-assert-equal
+  m (b) /take act do-submit /error get /illegal (nothing offered) bg-assert-equal
+  m (b) /double act do-submit /ok get (seat 1 doubles) bg-assert
+  m (b) /take act do-submit /error get /not-your-turn (the doubler cannot answer) bg-assert-equal
+  m (a) /roll act do-submit /error get /illegal (must take or drop) bg-assert-equal
+  m (a) /take act do-submit /ok get (taken) bg-assert
+  /state m send /current Def send /chance (the doubler's roll is a chance node) bg-assert-equal
+  [ 3 1 ] /force-chance m send /ok get (rolled) bg-assert
+  /state m send /turn get 1 (seat 1 moves) bg-assert-equal
+  /state m send /cube get << /value 2 /owner 0 >> (seat 0 owns the cube) bg-assert-equal
+} bg-test
+
+bg-test-summary

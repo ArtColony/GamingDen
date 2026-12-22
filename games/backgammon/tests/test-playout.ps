@@ -1,0 +1,184 @@
+%!PS
+% Whole games: invariants over random playouts, determinism, replay, restore, and a
+% full match between two strategies.
+(games/backgammon/tests/prelude.ps) run
+
+% state -- bool      every legal step leaves a position whose maximal turns are one
+% step shorter (so every legal step really begins a maximal turn)
+/steps-consistent? {
+  6 dict begin
+    /k-s exch def /k-ok true def
+    /k-len k-s /turns Def send 0 get length def
+    k-s /turns Def send { length k-len ne { /k-ok false def } if } forall
+    k-s k-s /turn get moves length 0 gt k-len 0 gt ne { /k-ok false def } if
+    k-s dup /turn get /legal Def send {
+      dup /type get /move eq {
+        /k-c k-s /clone Def send def
+        k-c exch /apply Def send pop
+        k-c /phase get /move eq {
+          k-c /turns Def send 0 get length k-len 1 sub ne { /k-ok false def } if
+        } if
+      } { pop } ifelse
+    } forall
+    k-ok
+  end
+} def
+
+% state -- bool      the things that must hold in every state
+/state-ok? {
+  4 dict begin
+    /i-s exch def /i-ok true def
+    i-s 0 checkers 15 ne { /i-ok false def } if
+    i-s 1 checkers 15 ne { /i-ok false def } if
+    i-s /bar get { 0 lt { /i-ok false def } if } forall
+    i-s /off get { 0 lt { /i-ok false def } if } forall
+    i-s /phase get /move eq {
+      /i-l i-s dup /turn get /legal Def send def
+      i-l length 0 eq { /i-ok false def } if
+      % a step to play, or the turn can be ended; never both
+      i-s i-s /turn get moves length 0 gt i-l /end-turn act bg-member? eq { /i-ok false def } if
+      i-s /steps get length 0 gt i-l /undo act bg-member? ne { /i-ok false def } if
+      i-s /left get length i-s /steps get length add
+      i-s /dice get dup 0 get exch 1 get eq { 4 } { 2 } ifelse ne { /i-ok false def } if
+    } if
+    i-s /current Def send dup type /integertype eq {
+      i-s /actors Def send 0 get ne { /i-ok false def } if
+    } { pop } ifelse
+    i-ok
+  end
+} def
+
+% seed0 seed1 -- [ strategy strategy ]
+/randoms { << /seed 4 -1 roll >> /random exch strategy exch << /seed 3 -1 roll >> /random exch strategy 2 array astore } def
+
+(the strategies follow the protocol) {
+  Strats length 3 ge (three strategies) bg-assert
+  [ /random /racer /positional ] {
+    /sid exch def
+    /reg null Strats { dup /id get sid eq { exch pop } { pop } ifelse } forall def
+    reg null ne (registered) bg-assert
+    reg /games get /backgammon bg-member? (for backgammon) bg-assert
+    reg /name get type /stringtype (name) bg-assert-equal
+    reg /levels get length 0 gt (levels) bg-assert
+    << /seed 5 /risk 1.5 /level 2 /cube 1.0 >> reg /make get exec Strategy oop-conforms? (answers /choose) bg-assert
+  } forall
+} bg-test
+
+(invariants over random playouts) {
+  /checked 0 def /deep 0 def /hits 0 def /nomoves 0 def /doubles 0 def /games 0 def
+  [ 101 202 303 ] {
+    /seed exch def
+    /m << /match-length 3 >> seed new-match def
+    /ss seed 303 eq { [ << /seed 1 >> /racer exch strategy << /seed 2 >> /random exch strategy ] } { seed seed 1 add randoms } ifelse def
+    { dup /events get {
+        /type get
+        dup /no-move eq { /nomoves nomoves 1 add def } if
+        dup /doubled eq { /doubles doubles 1 add def } if
+        /game-won eq { /games games 1 add def } if
+      } forall
+      pop
+    } /listen m send
+    1500 {
+      m ss bg-play-step
+      dup /ok get not { /error get /terminal eq (only a finished match stops play) bg-assert exit } if
+      pop
+      /st /state m send def
+      st state-ok? (state invariants) bg-assert
+      /checked checked 1 add def
+      st /phase get /move eq checked 9 mod 0 eq and {
+        st steps-consistent? (every legal step begins a maximal turn) bg-assert
+        /deep deep 1 add def
+      } if
+    } repeat
+    /snapshot m send bg-plain? (snapshot is plain data) bg-assert
+  } forall
+  checked 1000 gt (more than 1000 states checked) bg-assert
+  deep 50 gt (more than 50 states checked in depth) bg-assert
+  nomoves 0 gt (some rolls had no move) bg-assert
+  games 0 gt (some games finished) bg-assert
+} bg-test
+
+(same seed, same game; another seed, another game) {
+  /play { % seed -- match
+    /p-seed exch def
+    /p-m << /match-length 1 >> p-seed new-match def
+    p-m << /seed 7 >> /positional exch strategy << /seed 8 >> /racer exch strategy 2 array astore 150 bg-play pop
+    p-m
+  } def
+  /a 31 play def /b 31 play def /c 32 play def
+  /version a send 150 (150 actions) bg-assert-equal
+  a bg-match-log b bg-match-log (same log) bg-assert-equal
+  /snapshot a send /snapshot b send (same snapshot) bg-assert-equal
+  a bg-match-log c bg-match-log bg-equal not (a different seed gives a different game) bg-assert
+  % replaying the log reproduces the state, the version and the generator
+  /snap /snapshot a send def
+  /r Def snap bg-match-replay def
+  /snapshot r send snap (replay equals the original) bg-assert-equal
+  % and both go on the same way
+  [ a r ] { << /seed 1 >> /racer exch strategy << /seed 2 >> /racer exch strategy 2 array astore 40 bg-play pop } forall
+  /snapshot r send /snapshot a send (same continuation after replay) bg-assert-equal
+} bg-test
+
+(restore in mid-turn, then play on) {
+  /m << /match-length 1 >> 77 new-match def
+  /ss 5 6 randoms def
+  % play until a turn is under way
+  { m ss bg-play-step pop /state m send /steps get length 1 eq { exit } if } loop
+  /snap /snapshot m send def
+  snap /state get /phase get /move (in the move phase) bg-assert-equal
+  /m2 Def snap bg-match-restore def
+  [ m m2 ] { << /seed 1 >> /positional exch strategy << /seed 2 >> /positional exch strategy 2 array astore 60 bg-play pop } forall
+  /snapshot m2 send /snapshot m send (the restored match plays the same game) bg-assert-equal
+  /version m send snap /version get 60 add (60 more actions) bg-assert-equal
+} bg-test
+
+(a strategy only ever returns a legal action) {
+  % bg-play raises an error on a rejected action; here each choice is checked by hand
+  /m << /match-length 3 >> 5 new-match def
+  /ss [ << /seed 3 /level 1 >> /positional exch strategy << /seed 4 /risk 0.3 >> /racer exch strategy ] def
+  /n 0 def
+  300 {
+    /st /state m send def
+    st /terminal? Def send { exit } if
+    st /current Def send /chance eq { /advance-chance m send pop } {
+      /seat st /actors Def send 0 get def
+      /id seat /participant m send def
+      /lg id /legal-for m send def
+      /a id /observe m send lg << /definition Def /seat seat /rng-seed n /budget-ms 50 >> /choose ss seat get send def
+      lg a bg-member? (the choice is one of the legal actions) bg-assert
+      a /type get /undo ne (a strategy does not undo) bg-assert
+      m id a do-submit /ok get (accepted) bg-assert
+      /n n 1 add def
+    } ifelse
+  } repeat
+  n 100 gt (more than 100 choices) bg-assert
+} bg-test
+
+(a full match: positional against racer) {
+  /m << /match-length 3 >> 2026 new-match def
+  /ss [ << /seed 1 >> /positional exch strategy << /seed 2 >> /racer exch strategy ] def
+  /t0 realtime def
+  /n m ss 20000 bg-play def
+  /ms realtime t0 sub def
+  /st /state m send def
+  st /phase get /match-over (match over) bg-assert-equal
+  st /terminal? Def send (terminal) bg-assert
+  st /score get dup 0 get exch 1 get 2 copy lt { exch } if pop 3 ge (someone reached 3) bg-assert
+  st /score get st /winner get get 3 ge (the winner has the points) bg-assert
+  st /returns Def send st /score get (returns) bg-assert-equal
+  m ss bg-play-step /error get /terminal (no action after the end) bg-assert-equal
+  /snapshot m send bg-plain? (snapshot is plain data) bg-assert
+  Def /snapshot m send bg-match-replay /state exch send st (the whole match replays) bg-assert-equal
+  (    full match: ) print n 12 string cvs print ( actions, ) print st /game-number get 12 string cvs print
+  ( games, score ) print st /score get 0 get 12 string cvs print (-) print st /score get 1 get 12 string cvs print
+  (, ) print ms 12 string cvs print ( ms\n) print
+} bg-test
+
+(a full match: random against positional level 1, money-style cube) {
+  /m << /match-length 5 >> 4 new-match def
+  /ss [ << /seed 9 /cube 2.0 >> /random exch strategy << /seed 2 /level 1 /cube 1.5 >> /positional exch strategy ] def
+  m ss 30000 bg-play pop
+  /state m send /phase get /match-over (match over) bg-assert-equal
+} bg-test
+
+bg-test-summary

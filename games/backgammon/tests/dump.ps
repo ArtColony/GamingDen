@@ -1,0 +1,48 @@
+%!PS
+% games/backgammon/tests/dump.ps: differential-test hook. Format: DIFF-FORMAT.md.
+%   .tools/bin/pscat --read-root . --headless --call bkgdump \
+%       --define positions=PATH/TO/positions.ps games/backgammon/tests/dump.ps
+% For each position of the file it prints `id|pos;pos;...`: the positions reachable by
+% one complete maximal turn, deduplicated and sorted as strings.
+(lib/oop.ps) run
+(sdk/base.ps) run
+(sdk/pkboardgame.ps) run
+/bkg-dump-package (games/backgammon/) (game.ps) gd-load-package def
+/bkg-dump-def bkg-dump-package /GameDefinition get def
+
+/bkg-dump-buf 160 string def
+/bkg-dump-num 12 string def
+
+/bkg-dump-pos { % [28 ints] -- string
+  0 exch {                                   % n v
+    bkg-dump-num cvs                         % n s
+    1 index 0 gt { bkg-dump-buf 2 index (,) putinterval exch 1 add exch } if
+    bkg-dump-buf 2 index 2 index putinterval
+    length add
+  } forall
+  bkg-dump-buf exch 0 exch getinterval dup length string copy
+} bind def
+
+/bkg-dump-one { % dict --
+  10 dict begin
+    /d-pos exch def
+    /d-st 1 dict /new-state bkg-dump-def send def
+    d-st /board d-pos /board get put
+    d-st /bar d-pos /bar get put
+    d-st /off d-pos /off get put
+    d-st /turn d-pos /turn get put
+    d-st /dice d-pos /dice get put
+    d-st /left d-pos /dice get dup 0 get 1 index 1 get eq { 0 get [ exch dup dup dup ] } if put
+    d-st /phase /move put
+    /d-out [ d-st /turn-results bkg-dump-def send { /position get bkg-dump-pos } forall ] bg-sort-strings def
+    d-pos /id get print (|) print
+    0 1 d-out length 1 sub { dup 0 gt { (;) print } if d-out exch get print } for
+    (\n) print
+  end
+} bind def
+
+/bkg-dump-file { % path --
+  run { bkg-dump-one } forall flush
+} bind def
+
+/bkgdump { positions bkg-dump-file } def

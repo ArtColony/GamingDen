@@ -1,0 +1,73 @@
+%!PS
+% games/backgammon/tests/bench.ps: timings, not a test.
+%   .tools/bin/pscat --read-root . --headless games/backgammon/tests/bench.ps
+% /legal is measured uncached: the one-entry cache is displaced by asking about another
+% position before every call, and the cost of that other call is subtracted.
+(games/backgammon/tests/prelude.ps) run
+
+/other [ 0 2 ] brd [ 0 0 ] [ 13 15 ] 0 [ 2 1 ] pos def
+
+% state n -- microseconds per uncached /legal
+/time-legal {
+  4 dict begin /t-n exch def /t-s exch def
+  /t0 realtime def
+  t-n { other 0 /legal Def send pop t-s t-s /turn get /legal Def send pop } repeat
+  /t1 realtime def
+  t-n { other 0 /legal Def send pop other 1 /legal Def send pop } repeat
+  /t2 realtime def
+  t1 t0 sub t2 t1 sub sub 1000 mul t-n div
+  end
+} def
+
+/report { % label state --
+  exch print (: ) print
+  dup dup /turn get /legal Def send length 24 string cvs print ( legal actions, ) print
+  dup 300 time-legal 24 string cvs print ( us uncached, ) print
+  /t0 realtime def
+  dup 300 { dup dup /turn get /legal Def send pop } repeat pop
+  realtime t0 sub 1000 mul 300 div 24 string cvs print ( us cached, ) print
+  /t0 realtime def
+  dup 50 { dup /turns Def send pop } repeat pop
+  realtime t0 sub 1000 mul 50 div 24 string cvs print ( us /turns \() print
+  /turns Def send length 24 string cvs print ( turns\)\n) print
+} def
+
+(opening 3-1) START bg-copy [ 0 0 ] [ 0 0 ] 0 [ 3 1 ] pos report
+(opening 6-5) START bg-copy [ 0 0 ] [ 0 0 ] 0 [ 6 5 ] pos report
+(start 1-1) START bg-copy [ 0 0 ] [ 0 0 ] 0 [ 1 1 ] pos report
+(start 2-2) START bg-copy [ 0 0 ] [ 0 0 ] 0 [ 2 2 ] pos report
+(start 3-3) START bg-copy [ 0 0 ] [ 0 0 ] 0 [ 3 3 ] pos report
+(start 6-6) START bg-copy [ 0 0 ] [ 0 0 ] 0 [ 6 6 ] pos report
+% fifteen checkers spread over many points: the widest doubles
+(spread 1-1) [ 23 1 21 1 19 1 17 1 15 1 13 2 11 2 9 2 7 2 5 2 ] brd [ 0 0 ] [ 0 15 ] 0 [ 1 1 ] pos report
+(spread 2-2) [ 23 1 21 1 19 1 17 1 15 1 13 2 11 2 9 2 7 2 5 2 ] brd [ 0 0 ] [ 0 15 ] 0 [ 2 2 ] pos report
+% doubles that cannot all be played: the count has to search everything
+(blocked 3-3) [ 23 2 20 2 12 3 9 2 7 3 5 3 17 -2 14 -2 6 -2 4 -2 2 -2 ] brd [ 0 0 ] [ 0 5 ] 0 [ 3 3 ] pos report
+(bear-off 6-4) [ 5 3 4 3 3 3 2 2 1 2 0 2 ] brd [ 0 0 ] [ 0 15 ] 0 [ 6 4 ] pos report
+(bear-off 2-2) [ 5 3 4 3 3 3 2 2 1 2 0 2 ] brd [ 0 0 ] [ 0 15 ] 0 [ 2 2 ] pos report
+
+% A strategy's whole decision for a turn (plan + first step), by roll type.
+/time-choose { % label style state --
+  3 dict begin /c-s exch def /c-style exch def
+  print (: ) print
+  /t0 realtime def
+  20 {
+    c-s /spectator /observe Def send c-s c-s /turn get /legal Def send
+    << /definition Def /seat c-s /turn get /rng-seed 1 /budget-ms 50 >>
+    /choose c-style << /seed 1 >> strategy send pop
+  } repeat
+  realtime t0 sub 20 div 24 string cvs print ( ms per first /choose of a turn\n) print
+  end
+} def
+(positional, opening 3-1) /positional START bg-copy [ 0 0 ] [ 0 0 ] 0 [ 3 1 ] pos time-choose
+(positional, start 2-2) /positional START bg-copy [ 0 0 ] [ 0 0 ] 0 [ 2 2 ] pos time-choose
+(positional, spread 1-1) /positional [ 23 1 21 1 19 1 17 1 15 1 13 2 11 2 9 2 7 2 5 2 ] brd [ 0 0 ] [ 0 15 ] 0 [ 1 1 ] pos time-choose
+(racer, spread 1-1) /racer [ 23 1 21 1 19 1 17 1 15 1 13 2 11 2 9 2 7 2 5 2 ] brd [ 0 0 ] [ 0 15 ] 0 [ 1 1 ] pos time-choose
+
+% Whole matches.
+/t0 realtime def
+/m << /match-length 5 >> 1 new-match def
+m [ << /seed 1 >> /positional exch strategy << /seed 2 >> /positional exch strategy ] 100000 bg-play
+/n exch def
+(match to 5, positional against positional: ) print n 24 string cvs print ( actions in ) print
+realtime t0 sub 24 string cvs print ( ms\n) print

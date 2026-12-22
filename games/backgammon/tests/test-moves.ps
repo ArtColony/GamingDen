@@ -1,0 +1,224 @@
+%!PS
+% Rule edge cases on hand-built positions. Seat 0 moves from high index to low.
+(games/backgammon/tests/prelude.ps) run
+
+(only one die playable, either could be: the higher must be played) {
+  % 23 is blocked on both dice; 10 can play the 6 or the 5, never both.
+  /s [ 23 1 10 1 17 -2 18 -2 ] brd [ 0 0 ] [ 13 11 ] 0 [ 6 5 ] pos def
+  s 0 moves [ [ 10 4 6 ] ] (only the 6) bg-assert-equal
+  s /turns Def send length 1 (one turn) bg-assert-equal
+  s /turns Def send 0 get length 1 (of one step) bg-assert-equal
+  s 0 others [ ] (no end-turn yet) bg-assert-equal
+  s 10 4 6 mv ap
+  s 0 moves [ ] (nothing after the 6) bg-assert-equal
+  s 0 others [ /undo /end-turn ] (undo and end-turn) bg-assert-equal
+  s /left get [ 5 ] (the 5 is left unplayed) bg-assert-equal
+  % same roll given in the other order
+  /s [ 23 1 10 1 17 -2 18 -2 ] brd [ 0 0 ] [ 13 11 ] 0 [ 5 6 ] pos def
+  s 0 moves [ [ 10 4 6 ] ] (only the 6, dice as 5-6) bg-assert-equal
+} bg-test
+
+(only the lower die playable) {
+  /s [ 23 1 10 1 17 -2 18 -2 4 -2 ] brd [ 0 0 ] [ 13 9 ] 0 [ 6 5 ] pos def
+  s 0 moves [ [ 10 5 5 ] ] (only the 5) bg-assert-equal
+} bg-test
+
+(a die that would strand the other one may not be played first) {
+  % 12 with the 3 then anything with the 4 works; 6 with the 4 then 12 with the 3 works;
+  % 6 with the 3 leaves no 4 anywhere, so it is not legal.
+  /s [ 23 1 12 1 6 1 8 -2 19 -2 20 -2 ] brd [ 0 0 ] [ 12 9 ] 0 [ 4 3 ] pos def
+  s 0 moves [ [ 12 9 3 ] [ 6 2 4 ] ] same-set? (legal first steps) bg-assert
+  s 0 moves [ 6 3 3 ] bg-member? not (6/3 with the 3 is refused) bg-assert
+  s /turns Def send length 2 (two distinct turns) bg-assert-equal
+  s 12 9 3 mv ap
+  s 0 moves [ [ 9 5 4 ] [ 6 2 4 ] ] same-set? (second steps) bg-assert
+} bg-test
+
+(both dice with one checker, in the only order that works) {
+  /s [ 7 1 1 -2 ] brd [ 0 0 ] [ 14 13 ] 0 [ 6 1 ] pos def
+  s 0 moves [ [ 7 6 1 ] ] (the 1 first) bg-assert-equal
+  s 7 6 1 mv ap
+  s 0 moves [ [ 6 0 6 ] ] (then the 6) bg-assert-equal
+  s 0 others [ /undo ] (undo offered, end-turn not yet) bg-assert-equal
+  s 6 0 6 mv ap
+  s 0 moves [ ] (done) bg-assert-equal
+  s 0 others [ /undo /end-turn ] (end-turn now) bg-assert-equal
+} bg-test
+
+(blocked points and hits) {
+  /s [ 10 1 6 -1 7 -2 ] brd [ 0 0 ] [ 14 12 ] 0 [ 4 3 ] pos def
+  /before s bg-copy def
+  s 0 moves [ 10 7 3 ] bg-member? not (a point with two is closed) bg-assert
+  s 0 moves [ 10 6 4 ] bg-member? (a blot can be hit) bg-assert
+  /ev s 10 6 4 mv /apply Def send def
+  ev 0 get << /type /moved /seat 0 /from 10 /to 6 /die 4 /hit true >> (moved event) bg-assert-equal
+  s /board get 6 get 1 (the point is ours) bg-assert-equal
+  s /bar get [ 0 1 ] (the blot went to the bar) bg-assert-equal
+  s /steps get [ << /from 10 /to 6 /die 4 /hit true >> ] (step recorded) bg-assert-equal
+  s /left get [ 3 ] (left) bg-assert-equal
+  s 1 checkers 15 (15 checkers seat 1) bg-assert-equal
+  /ev s /undo act /apply Def send def
+  ev 0 get << /type /undone /seat 0 /from 10 /to 6 /die 4 /hit true >> (undone event) bg-assert-equal
+  s before (undo restores the state exactly) bg-assert-equal
+} bg-test
+
+(the bar comes first) {
+  /s [ 5 2 20 -2 ] brd [ 1 0 ] [ 12 13 ] 0 [ 4 2 ] pos def
+  s 0 moves [ [ /bar 22 2 ] ] (enter with the 2; the 4 is closed) bg-assert-equal
+  s /bar 22 2 mv ap
+  s /bar get [ 0 0 ] (entered) bg-assert-equal
+  s 0 moves [ [ 22 18 4 ] [ 5 1 4 ] ] same-set? (then anything with the 4) bg-assert
+} bg-test
+
+(two on the bar, one way in) {
+  /s [ 5 2 20 -2 ] brd [ 2 0 ] [ 11 13 ] 0 [ 4 2 ] pos def
+  s 0 moves [ [ /bar 22 2 ] ] (one enters) bg-assert-equal
+  s /bar 22 2 mv ap
+  s 0 moves [ ] (the other stays) bg-assert-equal
+  s 0 others [ /undo /end-turn ] (end-turn) bg-assert-equal
+} bg-test
+
+(closed out: no move, only end-turn) {
+  /s [ 18 -2 19 -2 20 -2 21 -2 22 -2 23 -2 5 2 ] brd [ 1 0 ] [ 12 3 ] 0 [ 4 2 ] pos def
+  s /phase /rolling put s /left [ ] put s /dice [ ] put
+  /ev s << /type /chance /outcome [ 4 2 ] >> /apply Def send def
+  ev length 2 (two events) bg-assert-equal
+  ev 0 get << /type /rolled /seat 0 /dice [ 4 2 ] >> (rolled) bg-assert-equal
+  ev 1 get << /type /no-move /seat 0 >> (no-move) bg-assert-equal
+  s 0 /legal Def send [ << /type /end-turn >> ] (only end-turn) bg-assert-equal
+  s /turns Def send [ [ ] ] (one empty turn) bg-assert-equal
+  /ev s /end-turn act /apply Def send def
+  ev [ << /type /turn-ended /seat 0 >> ] (turn-ended) bg-assert-equal
+  s /phase get /roll (roll phase) bg-assert-equal
+  s /turn get 1 (other seat) bg-assert-equal
+  s /dice get [ ] (dice cleared) bg-assert-equal
+} bg-test
+
+(seat 1 enters on index d-1, and hits there) {
+  /s [ 2 2 4 1 18 -2 ] brd [ 0 1 ] [ 12 12 ] 1 [ 3 5 ] pos def
+  s 1 moves [ [ /bar 4 5 ] ] (index 2 is closed, index 4 holds a blot) bg-assert-equal
+  s /bar 4 5 mv ap
+  s /board get 4 get -1 (seat 1 on index 4) bg-assert-equal
+  s /bar get [ 1 0 ] (seat 0 hit) bg-assert-equal
+  s 1 moves [ [ 4 7 3 ] [ 18 21 3 ] ] same-set? (then the 3) bg-assert
+} bg-test
+
+(bearing off exactly) {
+  /s [ 5 2 3 1 18 -2 ] brd [ 0 0 ] [ 12 13 ] 0 [ 6 4 ] pos def
+  s 0 moves [ [ 5 /off 6 ] [ 3 /off 4 ] [ 5 1 4 ] ] same-set? (first steps) bg-assert
+  s 5 /off 6 mv ap
+  s /off get [ 13 13 ] (off) bg-assert-equal
+  s /board get 5 get 1 (one left on the 6 point) bg-assert-equal
+  s /phase get /move (still moving) bg-assert-equal
+} bg-test
+
+(a higher die bears off from the highest point only) {
+  /s [ 3 2 1 1 18 -2 ] brd [ 0 0 ] [ 12 13 ] 0 [ 6 5 ] pos def
+  s 0 moves [ [ 3 /off 6 ] [ 3 /off 5 ] ] same-set? (both dice take the 4 point) bg-assert
+  s /turns Def send length 1 (one result) bg-assert-equal
+} bg-test
+
+(no bearing off over a checker further back) {
+  /s [ 5 1 2 1 18 -2 ] brd [ 0 0 ] [ 13 13 ] 0 [ 4 3 ] pos def
+  s 0 moves [ [ 5 1 4 ] [ 5 2 3 ] [ 2 /off 3 ] ] same-set? (first steps) bg-assert
+  s 0 moves [ 2 /off 4 ] bg-member? not (the 4 may not bear off the 3 point) bg-assert
+  s 5 2 3 mv ap
+  s 0 moves [ [ 2 /off 4 ] ] (now it may) bg-assert-equal
+  /s [ 5 1 2 1 18 -2 ] brd [ 0 0 ] [ 13 13 ] 0 [ 4 3 ] pos def
+  s 5 1 4 mv ap
+  s 0 moves [ [ 2 /off 3 ] ] (the 2 point cannot use the 3 while the 3 point is held) bg-assert-equal
+} bg-test
+
+(no bearing off from the bar or with a checker outside home) {
+  /s [ 0 2 1 2 ] brd [ 1 0 ] [ 10 15 ] 0 [ 6 5 ] pos def
+  s 0 moves [ [ /bar 18 6 ] [ /bar 19 5 ] ] same-set? (must enter) bg-assert
+  s /bar 18 6 mv ap
+  s 0 moves { 1 get /off ne (no bearing off with a checker outside) bg-assert } forall
+  s 0 moves [ [ 18 13 5 ] ] (only the outside checker moves 5) bg-assert-equal
+  /s [ 6 1 1 2 ] brd [ 0 0 ] [ 12 15 ] 0 [ 2 1 ] pos def
+  s 0 moves [ 1 /off 2 ] bg-member? not (index 6 is outside home) bg-assert
+} bg-test
+
+(seat 1 bears off above index 23) {
+  /s [ 20 -2 22 -1 0 2 ] brd [ 0 0 ] [ 13 12 ] 1 [ 6 3 ] pos def
+  s 1 moves [ [ 20 /off 6 ] [ 20 23 3 ] ] same-set? (first steps) bg-assert
+  s 20 /off 6 mv ap
+  s /off get [ 13 13 ] (off) bg-assert-equal
+  s /board get 20 get -1 (one left) bg-assert-equal
+} bg-test
+
+(doubles: four steps) {
+  /s START bg-copy [ 0 0 ] [ 0 0 ] 0 [ 2 2 ] pos def
+  s /left get [ 2 2 2 2 ] (four dice) bg-assert-equal
+  /t s /turns Def send def
+  t { length 4 (four steps) bg-assert-equal } forall
+  t length 1 gt (several turns) bg-assert
+  s 0 moves [ [ 23 21 2 ] [ 12 10 2 ] [ 7 5 2 ] [ 5 3 2 ] ] same-set? (first steps) bg-assert
+  s 23 21 2 mv ap s 23 21 2 mv ap s 12 10 2 mv ap
+  s /left get [ 2 ] (one left) bg-assert-equal
+  s 12 10 2 mv ap
+  s /left get [ ] (none left) bg-assert-equal
+  s 0 /legal Def send [ << /type /undo >> << /type /end-turn >> ] (undo, end-turn) bg-assert-equal
+  s /steps get length 4 (four steps recorded) bg-assert-equal
+} bg-test
+
+(doubles: only part of the roll can be played) {
+  /s [ 10 2 2 -2 ] brd [ 0 0 ] [ 13 13 ] 0 [ 4 4 ] pos def
+  s /turns Def send length 1 (one turn) bg-assert-equal
+  s /turns Def send 0 get length 2 (two of four) bg-assert-equal
+  s 0 moves [ [ 10 6 4 ] ] (first step) bg-assert-equal
+  s 10 6 4 mv ap s 10 6 4 mv ap
+  s 0 /legal Def send [ << /type /undo >> << /type /end-turn >> ] (stuck after two) bg-assert-equal
+  s /left get [ 4 4 ] (two unplayed) bg-assert-equal
+  /s [ 14 1 10 1 2 -2 ] brd [ 0 0 ] [ 13 13 ] 0 [ 4 4 ] pos def
+  s /turns Def send 0 get length 3 (three of four) bg-assert-equal
+  /s [ 10 2 6 -2 ] brd [ 0 0 ] [ 13 13 ] 0 [ 4 4 ] pos def
+  s 0 /legal Def send [ << /type /end-turn >> ] (none of four) bg-assert-equal
+} bg-test
+
+(doubles bearing off, then the game is over) {
+  /s [ 0 2 18 -2 ] brd [ 0 0 ] [ 13 13 ] 0 [ 5 5 ] pos def
+  s /turns Def send 0 get length 2 (two steps end it) bg-assert-equal
+  s 0 /off 5 mv ap
+  s /phase get /move (not over yet) bg-assert-equal
+  /ev s 0 /off 5 mv /apply Def send def
+  s /phase get /game-over (over) bg-assert-equal
+  s /winner get 0 (winner) bg-assert-equal
+  s /result get << /kind /single /points 1 >> (single game) bg-assert-equal
+  s /score get [ 1 0 ] (score) bg-assert-equal
+  ev length 2 (moved, game-won) bg-assert-equal
+  ev 1 get << /type /game-won /seat 0 /kind /single /points 1 /score [ 1 0 ] >> (game-won event) bg-assert-equal
+  s /current Def send /simultaneous (either seat may start the next game) bg-assert-equal
+  s /actors Def send [ 0 1 ] (actors) bg-assert-equal
+  s 0 /legal Def send [ << /type /next-game >> ] (next-game seat 0) bg-assert-equal
+  s 1 /legal Def send [ << /type /next-game >> ] (next-game seat 1) bg-assert-equal
+} bg-test
+
+(undo walks back through a whole turn) {
+  /s START bg-copy [ 0 0 ] [ 0 0 ] 0 [ 6 5 ] pos def
+  /before s bg-copy def
+  s 23 17 6 mv ap
+  /mid s bg-copy def
+  s 17 12 5 mv ap
+  s /left get [ ] (none left) bg-assert-equal
+  s /undo act ap
+  s mid (first undo) bg-assert-equal
+  s /left get [ 5 ] (the 5 is back) bg-assert-equal
+  s /undo act ap
+  s before (second undo) bg-assert-equal
+  s 0 others [ ] (nothing to undo now) bg-assert-equal
+  % the other order, and undo puts the dice back in rolled order
+  s 23 18 5 mv ap
+  s /left get [ 6 ] (the 6 is left) bg-assert-equal
+  s /undo act ap
+  s /left get [ 6 5 ] (rolled order) bg-assert-equal
+} bg-test
+
+(pips) {
+  /s [ 23 1 0 1 ] brd [ 2 0 ] [ 11 15 ] 0 [ 2 1 ] pos def
+  s 0 /pips Def send 75 (24 + 1 + 2 on the bar) bg-assert-equal
+  /s [ 23 -1 0 -1 ] brd [ 0 1 ] [ 15 12 ] 1 [ 2 1 ] pos def
+  s 1 /pips Def send 50 (1 + 24 + 25) bg-assert-equal
+} bg-test
+
+bg-test-summary
