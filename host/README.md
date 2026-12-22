@@ -204,7 +204,7 @@ user package). TOML strings stay strings.
 |---|---|
 | `GAMINGDEN_DATA` | Data directory (overridden by `--data`). |
 | `GAMINGDEN_STATS` | `1`: the same as `--print-fps`. |
-| `GAMINGDEN_LLM` | `anthropic`, `openai`, `claude-cli`, `fake`, `none`. |
+| `GAMINGDEN_LLM` | `none` (default: nothing leaves the machine), `auto` (detect: Anthropic key, local URL, then the `claude` CLI), `anthropic`, `openai`, `claude-cli`, `fake`. With it unset, a `GAMINGDEN_LLM_URL` alone selects `openai`. |
 | `GAMINGDEN_LLM_MODEL` | Model id. Default `claude-haiku-5-5` (anthropic), `haiku` (claude-cli), `default` (openai). |
 | `GAMINGDEN_LLM_URL`, `GAMINGDEN_LLM_KEY` | Base URL and optional bearer key of the OpenAI-compatible server. |
 | `GAMINGDEN_LLM_THINKING` | `off` sends `thinking: {"type":"disabled"}`, `default` sends nothing. Unset: off for Haiku models, default for the rest. |

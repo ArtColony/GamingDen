@@ -99,7 +99,9 @@ pub fn select(live: bool) -> Option<Arc<dyn ChatProvider>> {
     if !live {
         return Some(Arc::new(Fake));
     }
-    let choice = env("GAMINGDEN_LLM").map(|c| c.to_lowercase()).unwrap_or_else(|| {
+    // Local first: with nothing chosen, only a local endpoint is used. A cloud
+    // provider is never picked silently; `GAMINGDEN_LLM=auto` opts in to detection.
+    let auto = || -> String {
         if env("ANTHROPIC_API_KEY").is_some() || env("ANTHROPIC_AUTH_TOKEN").is_some() {
             "anthropic".into()
         } else if env("GAMINGDEN_LLM_URL").is_some() {
@@ -109,7 +111,13 @@ pub fn select(live: bool) -> Option<Arc<dyn ChatProvider>> {
         } else {
             "none".into()
         }
-    });
+    };
+    let choice = match env("GAMINGDEN_LLM").map(|c| c.to_lowercase()) {
+        Some(c) if c == "auto" => auto(),
+        Some(c) => c,
+        None if env("GAMINGDEN_LLM_URL").is_some() => "openai".into(),
+        None => "none".into(),
+    };
     match choice.as_str() {
         "anthropic" => Anthropic::from_env().map(|a| Arc::new(a) as Arc<dyn ChatProvider>),
         "openai" => OpenAi::from_env().map(|a| Arc::new(a) as Arc<dyn ChatProvider>),

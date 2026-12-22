@@ -427,7 +427,7 @@ fn anthropic_adapter_speaks_the_messages_api() {
         (200, r#"{"id":"msg_1","type":"message","role":"assistant","content":[{"type":"text","text":"A fine roll indeed."}],"stop_reason":"end_turn","usage":{"input_tokens":9,"output_tokens":6}}"#.into())
     });
     let base = format!("http://127.0.0.1:{port}");
-    let r = live_chat("anthropic-ok", &[("ANTHROPIC_API_KEY", "sk-test-secret-123"), ("ANTHROPIC_BASE_URL", &base)]);
+    let r = live_chat("anthropic-ok", &[("GAMINGDEN_LLM", "anthropic"), ("ANTHROPIC_API_KEY", "sk-test-secret-123"), ("ANTHROPIC_BASE_URL", &base)]);
     assert_eq!(r.code, 0, "{}\n{}", r.out, r.err);
     assert!(r.out.contains("/text (A fine roll indeed.)") && r.out.contains("/provider (anthropic)"), "{}", r.out);
     {
@@ -447,7 +447,7 @@ fn anthropic_adapter_speaks_the_messages_api() {
     assert!(!r.out.contains("sk-test-secret") && !r.err.contains("sk-test-secret"));
 
     // A rejected key is an error event with the server's reason, not the key.
-    let r = live_chat("anthropic-401", &[("ANTHROPIC_API_KEY", "sk-wrong-key-999"), ("ANTHROPIC_BASE_URL", &base), ("GAMINGDEN_LLM_MODEL", "claude-opus-5-6")]);
+    let r = live_chat("anthropic-401", &[("GAMINGDEN_LLM", "anthropic"), ("ANTHROPIC_API_KEY", "sk-wrong-key-999"), ("ANTHROPIC_BASE_URL", &base), ("GAMINGDEN_LLM_MODEL", "claude-opus-5-6")]);
     assert_eq!(r.code, 0, "{}\n{}", r.out, r.err);
     assert!(r.out.contains("service chat error /failed"), "{}", r.out);
     assert!(!r.out.contains("sk-wrong-key") && !r.err.contains("sk-wrong-key"));
@@ -457,7 +457,7 @@ fn anthropic_adapter_speaks_the_messages_api() {
     assert!(body.get("thinking").is_none(), "only Haiku models get thinking disabled: {body}");
 
     // No server at all: /unavailable.
-    let r = live_chat("anthropic-down", &[("ANTHROPIC_API_KEY", "k"), ("ANTHROPIC_BASE_URL", "http://127.0.0.1:9")]);
+    let r = live_chat("anthropic-down", &[("GAMINGDEN_LLM", "anthropic"), ("ANTHROPIC_API_KEY", "k"), ("ANTHROPIC_BASE_URL", "http://127.0.0.1:9")]);
     assert!(r.out.contains("service chat error /unavailable"), "{}", r.out);
 }
 

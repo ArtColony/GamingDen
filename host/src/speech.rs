@@ -13,9 +13,13 @@ use crate::proc::{self, Fail, RunError, Token};
 use crate::services::{Ctx, Msg};
 use crate::wav;
 
-const PSAVATAR_FLITE: &str = "/Volumes/T7/dev/psavatar/target/flite/bin/flite";
-const PSAVATAR_WHISPER: &str = "/Volumes/T7/dev/psavatar/target/whisper/build/bin/whisper-cli";
-const PSAVATAR_WHISPER_MODELS: &str = "/Volumes/T7/dev/psavatar/target/whisper/models";
+/// Optional tools built by a psavatar checkout: `GAMINGDEN_PSAVATAR` names the
+/// checkout (scripts/run.sh sets it when a sibling `../psavatar` exists). Unset, these
+/// paths do not exist and the engines fall through.
+fn psavatar(rel: &str) -> String {
+    let base = std::env::var("GAMINGDEN_PSAVATAR").unwrap_or_else(|_| "/nonexistent".into());
+    format!("{base}/target/{rel}")
+}
 
 /// Envelope values per second.
 pub const ENVELOPE_HZ: u32 = 30;
@@ -153,7 +157,7 @@ pub fn find_flite() -> Option<PathBuf> {
         }
     }
     proc::which("flite").or_else(|| {
-        let p = PathBuf::from(PSAVATAR_FLITE);
+        let p = PathBuf::from(psavatar("flite/bin/flite"));
         p.is_file().then_some(p)
     })
 }
@@ -324,13 +328,13 @@ pub fn find_whisper() -> Option<(PathBuf, PathBuf)> {
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
         .or_else(|| proc::which("whisper-cli"))
-        .or_else(|| Some(PathBuf::from(PSAVATAR_WHISPER)))
+        .or_else(|| Some(PathBuf::from(psavatar("whisper/build/bin/whisper-cli"))))
         .filter(|p| p.is_file())?;
     let model = match std::env::var("GAMINGDEN_WHISPER_MODEL").ok().filter(|v| !v.is_empty()) {
         Some(m) => Some(PathBuf::from(m)).filter(|p| p.is_file()),
         None => {
             // A real model, not whisper.cpp's tiny `for-tests-*` placeholders.
-            let mut models: Vec<PathBuf> = std::fs::read_dir(PSAVATAR_WHISPER_MODELS)
+            let mut models: Vec<PathBuf> = std::fs::read_dir(psavatar("whisper/models"))
                 .ok()?
                 .filter_map(|e| e.ok().map(|e| e.path()))
                 .filter(|p| {
