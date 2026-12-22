@@ -1,10 +1,6 @@
 # Work ledger
 
-INIT.md section 11 asks for GitHub issues as the authoritative work ledger. The
-repository PSCatLabs/GamingDen has **not been created** (it waits for the owner), so the
-ledger is this file. Each entry is written so it can be filed verbatim as a GitHub issue;
-when the repository exists, file them in order, record the issue number beside each id
-here, and from then on GitHub is authoritative (GD-24).
+The ledger is GitHub: every entry below was filed at [ArtColony/GamingDen](https://github.com/ArtColony/GamingDen/issues) on 2026-12-22 (GD-1 is issue #1 through GD-46 as #40, in the order of this file), and finished items were closed with their evidence. **GitHub is authoritative from here on**; this file is the text the issues were filed from.
 
 Status values: `open`, `in progress`, `done` (evidence in [../STATUS.md](../STATUS.md)),
 `blocked` (say by what). Statuses below were set on 2026-12-22 from the workstreams
@@ -17,7 +13,7 @@ human owner of PSCatLabs).
 
 | Id | Title | Milestone | Status |
 |---|---|---|---|
-| GD-1 | Upstream audit and compatibility matrix | M0 | open (matrix written; issues not filed) |
+| GD-1 | Upstream audit and compatibility matrix | M0 | done |
 | GD-2 | Contract drift check for runtime, pkboardgame and social contracts | M0 | open |
 | GD-3 | Game SDK: `sdk/pkboardgame.ps`, headless harness, fixtures | M1 | in progress |
 | GD-4 | Backgammon: complete rules, strategies, deterministic replay | M1 | in progress |
@@ -222,7 +218,7 @@ human owner of PSCatLabs).
 - **Status:** open, blocked on upstream.
 
 ### GD-24 Owner actions
-- **What:** Create PSCatLabs/GamingDen; file the drafted upstream issues (`docs/audit/upstream-issues.md`) and Agora issues (`docs/architecture/AGORA-REQUIREMENTS.md` section 7); file this ledger as issues.
+- **What:** Create ArtColony/GamingDen; file the drafted upstream issues (`docs/audit/upstream-issues.md`) and Agora issues (`docs/architecture/AGORA-REQUIREMENTS.md` section 7); file this ledger as issues.
 - **Acceptance:** each draft has an issue number recorded beside it or a note that the owner declined it; this file's index has issue numbers.
 - **Depends on:** the owner. **Owner role:** owner. **Repos:** GamingDen, pscat, psanim, psavatar, Agora.
 - **Test plan:** none.

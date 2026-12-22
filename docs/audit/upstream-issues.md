@@ -1,9 +1,17 @@
 # Upstream issues: drafts
 
-**Every entry here is a draft. None has been filed.** Filing in pscat, psanim and
-psavatar waits for the owner (work item GD-24 in
-[../roadmap/issues.md](../roadmap/issues.md)). Drafts for Agora are in
-[../architecture/AGORA-REQUIREMENTS.md](../architecture/AGORA-REQUIREMENTS.md) section 7.
+**Filed on 2026-12-22** with the owner's go-ahead. The text below is the draft each was filed from.
+N-1 (a note on psanim PR #716) was not posted: it asked for nothing.
+Agora issues are listed in [../architecture/AGORA-REQUIREMENTS.md](../architecture/AGORA-REQUIREMENTS.md) section 7.
+
+| Draft | Filed as |
+|---|---|
+| P-1 | https://github.com/PSCatLabs/pscat/issues/1845 |
+| V-1 | https://github.com/PSCatLabs/psavatar/issues/13 |
+| V-2 | https://github.com/PSCatLabs/psavatar/issues/14 |
+| V-3 | https://github.com/PSCatLabs/psavatar/issues/15 |
+| N-2 | https://github.com/PSCatLabs/psanim/issues/720 |
+| P-2..5 | https://github.com/PSCatLabs/pscat/issues/1813#issuecomment-7971847181 |
 
 Existing upstream issues were searched on 2026-12-22 (read-only, `gh issue list` and
 `gh search issues`). Where an open issue already covers a need, the draft is a **comment
@@ -35,7 +43,7 @@ upstream).
 
 ### P-1
 
-**(draft, not filed) Title:** Release the live-surface libraries (`oop`, `canvas`,
+**Title:** Release the live-surface libraries (`oop`, `canvas`,
 `events`, `timeline`): a downstream application is vendoring them from `main`
 
 **Repo:** PSCatLabs/pscat. **Kind:** new issue, milestone `0.9.0` (open, 46 issues at
@@ -43,7 +51,7 @@ the time of the search).
 
 **Body:**
 
-GamingDen (a PostScript application on a native host; repository not yet public) builds
+GamingDen (a PostScript application on a native host, github.com/ArtColony/GamingDen) builds
 its UI, input routing and animation on `lib/oop.ps`, `lib/canvas.ps`, `lib/events.ps`
 and `lib/timeline.ps`. These are on `main` (#1825, #1826, #1827, all closed; `oop.ps` earlier) and not in
 v0.8.0:
@@ -86,7 +94,7 @@ request, not as work an agent can merge.
 
 ### P-2
 
-**(draft, not filed) Comment on pscat #1813**, item 2.1 "Interactive programs: a call
+**Comment on pscat #1813**, item 2.1 "Interactive programs: a call
 that keeps what it changes":
 
 A data point from a downstream host. GamingDen's `gdhost` embeds the released
@@ -105,7 +113,7 @@ contributed as a worked example.
 
 ### P-3
 
-**(draft, not filed) Comment on pscat #1813**, item 1.4 "A small widget set and
+**Comment on pscat #1813**, item 1.4 "A small widget set and
 layout":
 
 GamingDen needed a button, a scrolling transcript, a one-line text input with focus and
@@ -118,7 +126,7 @@ no new issue is requested.
 
 ### P-4
 
-**(draft, not filed) Comment on pscat #1813**, item 2.5 "Measure repainting, then decide
+**Comment on pscat #1813**, item 2.5 "Measure repainting, then decide
 on remembered canvases":
 
 GamingDen avoided the question by caching one level up: the application declares named
@@ -129,7 +137,7 @@ are not taken yet). No new issue is requested.
 
 ### P-5
 
-**(draft, not filed) Comment on pscat #1813**, phase 4 (items 4.1, 4.2, 4.3):
+**Comment on pscat #1813**, phase 4 (items 4.1, 4.2, 4.3):
 
 A concrete requirement from a downstream application. GamingDen loads third-party
 packages (games, personas) into one interpreter. With #1790 and #1791 open (dictionary
@@ -159,7 +167,7 @@ playback".
 
 ### V-1
 
-**(draft, not filed) Title:** First tagged release with versioned character packages
+**Title:** First tagged release with versioned character packages
 
 **Repo:** PSCatLabs/psavatar. **Kind:** new issue. Relates to #5, #6, #8.
 
@@ -193,7 +201,7 @@ Publishing a release needs the owner's approval; this is a request.
 
 ### V-2
 
-**(draft, not filed) Title:** An embeddable pose evaluator in PostScript, so a host can
+**Title:** An embeddable pose evaluator in PostScript, so a host can
 run several actors without the Rust library (offer: GamingDen's `sdk/actor.ps`)
 
 **Repo:** PSCatLabs/psavatar. **Kind:** new issue. Relates to #5, #7.
@@ -223,7 +231,7 @@ recorded clip at fixed timestamps.
 
 ### V-3
 
-**(draft, not filed) Title:** Multiple independent actors in one host
+**Title:** Multiple independent actors in one host
 
 **Repo:** PSCatLabs/psavatar. **Kind:** new issue. Relates to #1 (milestones M5, M6).
 
@@ -255,7 +263,7 @@ push-to-talk). This issue records the requirement for psavatar's own host and li
 
 ### N-1
 
-**(draft, not filed) Comment on psanim PR #716** "release: 0.3.0, brought forward to
+**Comment on psanim PR #716** "release: 0.3.0, brought forward to
 main":
 
 GamingDen pins `psanim 0.3.0` (crates.io) as its film and replay host. `main` still
@@ -265,7 +273,7 @@ the dependency is visible.
 
 ### N-2
 
-**(draft, not filed) Title:** Structured events and host operators for a stateful movie,
+**Title:** Structured events and host operators for a stateful movie,
 so an interactive PostScript application can run as a psanim widget
 
 **Repo:** PSCatLabs/psanim. **Kind:** new issue. Relates to #655 item 2 ("a `hit.NAME`

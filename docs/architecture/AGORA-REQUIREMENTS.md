@@ -17,7 +17,7 @@ works with Agora".
 4. [Boundaries B1 to B7](#4-boundaries)
 5. [Capabilities with no Agora owner](#5-capabilities-with-no-agora-owner)
 6. [Requirement summary](#6-requirement-summary)
-7. [Drafted upstream issues for Agora (draft, not filed)](#7-drafted-upstream-issues-for-agora-draft-not-filed)
+7. [Drafted upstream issues for Agora](#7-drafted-upstream-issues-for-agora-draft-not-filed)
 
 ## 1. Sources and how to read the citations
 
@@ -336,13 +336,11 @@ on a reused key with a different payload (section 3); an explicit locality setti
 inference (B3); an
 asynchronous strategy path (B5); labels for semantic inspection (AG-12).
 
-## 7. Drafted upstream issues for Agora (draft, not filed)
+## 7. Upstream issues for Agora (filed 2026-12-22)
 
-**None of these has been filed.** Filing needs the owner's go-ahead (see the decision
-record in [../decisions/README.md](../decisions/README.md)). Each is written to be filed
-verbatim at PSCatLabs/Agora. Agora has no issues today and one open PR (#1).
+Filed at PSCatLabs/Agora on 2026-12-22 with the owner's go-ahead: [A-1](https://github.com/PSCatLabs/Agora/issues/2), [A-2](https://github.com/PSCatLabs/Agora/issues/3), [A-3](https://github.com/PSCatLabs/Agora/issues/4), [A-4](https://github.com/PSCatLabs/Agora/issues/5), [A-5](https://github.com/PSCatLabs/Agora/issues/6), [A-6](https://github.com/PSCatLabs/Agora/issues/7), [A-7](https://github.com/PSCatLabs/Agora/issues/8), [A-8](https://github.com/PSCatLabs/Agora/issues/9), [A-9](https://github.com/PSCatLabs/Agora/issues/10). The text below is what each was filed from.
 
-### A-1 (draft, not filed) Stage: adopt a stateful PostScript application contract; GamingDen's runtime contract as a worked example
+### A-1 Stage: adopt a stateful PostScript application contract; GamingDen's runtime contract as a worked example
 
 Stage C asks for "two isolated live surfaces, lifecycle operations, local focus" and
 pscat C budgets "needed stateful host hooks" (ROADMAP.md, C). GamingDen has a working
@@ -357,7 +355,7 @@ if not. Acceptance: a Stage design section that names the lifecycle calls, the e
 dictionary schema and the snapshot rule; one GamingDen package list running unchanged
 under a Stage prototype is the later test.
 
-### A-2 (draft, not filed) No document says how a program on a surface calls a provider
+### A-2 No document says how a program on a surface calls a provider
 
 The Agora SDK covers Rust and Python clients (agora-sdk/DESIGN.md). Stage's boundary says
 "no peer discovery in the renderer". A PostScript application that needs inference,
@@ -372,7 +370,7 @@ bridge to the provider contract (deadline, idempotency key, grant reference, err
 including `outcome_unknown`), and a fake provider reachable from a surface in the Stage C
 tests.
 
-### A-3 (draft, not filed) Commons: use a game room as a conformance fixture for the provider families
+### A-3 Commons: use a game room as a conformance fixture for the provider families
 
 Review #1 (F3) found that storage, inference and messaging fit none of the six families,
 and the response asks for "storage/message/streaming conformance fixtures before freezing
@@ -388,7 +386,7 @@ Acceptance: a written decision; if in scope, fixtures for duplicate command, sta
 version, reconnect with a lost cursor and a member who must not see another seat's hidden
 state.
 
-### A-4 (draft, not filed) No owner for memory
+### A-4 No owner for memory
 
 Vault "stores bytes". Agents and characters that persist across sessions need structured
 memory records with owner, subject, visibility, provenance, full-text recall, user
@@ -399,7 +397,7 @@ Ask: decide whether memory is (a) a new provider, (b) an application concern ove
 or (c) out of scope. Acceptance: a written decision and, for (a), a record schema and the
 permission rule for private, pairwise and shared namespaces.
 
-### A-5 (draft, not filed) No owner for speech and audio output
+### A-5 No owner for speech and audio output
 
 Oracle covers chat and embeddings. Muse owns "optional audio hardware" and starts with
 capture disabled. A talking character needs synthesis with phoneme or viseme timing,
@@ -410,7 +408,7 @@ Ask: state that speech and audio are device-local services of the Stage host (an
 the presentation contract says about them), or name an owner. Acceptance: one paragraph
 in stage/DESIGN.md or muse/DESIGN.md and a line in PROTOCOL.md's family table.
 
-### A-6 (draft, not filed) Stage: isolation between packages of one application
+### A-6 Stage: isolation between packages of one application
 
 Stage isolates surfaces; pscat is to "confine each surface to its own interpreter". An
 application that loads third-party packages (a game, a persona) into its own surface gets
@@ -424,7 +422,7 @@ bridge, or one surface per package composed by the application. Acceptance: the 
 recorded in stage/DESIGN.md with its cost (startup time, memory per interpreter, event
 latency across the bridge), measured on the pscat 0.8.0 embedding API.
 
-### A-7 (draft, not filed) Registry: sub-application package kinds, and search
+### A-7 Registry: sub-application package kinds, and search
 
 Registry resolves "application and provider" bundles. GamingDen installs games, personas,
 rooms, themes and policies **into** an application, each with a manifest
@@ -436,7 +434,7 @@ Ask: (1) allow a bundle kind that targets a host application and its contract ve
 is in scope. Acceptance: bundle schema with `kind` and `host` fields; a search call in
 the Registry design; a decision on (3).
 
-### A-8 (draft, not filed) Oracle: tool definitions and tool calls
+### A-8 Oracle: tool definitions and tool calls
 
 Oracle's interface is `infer(model, locality, max_output, reservation) → chunks → usage`.
 Chat with tool definitions and structured tool calls is not mentioned. GamingDen's
@@ -445,7 +443,7 @@ Chat with tool definitions and structured tool calls is not mentioned. GamingDen
 Ask: say whether tools pass through Oracle. Acceptance: request and result schema with
 tools, or an explicit statement that callers handle tools above Oracle.
 
-### A-9 (draft, not filed) Vault: an append operation, or a documented emulation
+### A-9 Vault: an append operation, or a documented emulation
 
 Game logs and room event logs are append-only with a sequence number assigned at commit.
 Vault's profile has conditional put but no append. Ask: add `append(log, record) → seq`

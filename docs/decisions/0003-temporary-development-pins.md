@@ -53,7 +53,7 @@ and `cast/...` paths. GamingDen's own libraries are in `sdk/`.
      `requires.pscat`;
   2. psavatar publishes versioned character packages → replace `cast/` and the psavatar
      part of `lib/` with a pinned released export.
-- Both upstream requests are drafted, not filed:
+- Both upstream requests are filed (pscat #1845, psavatar #13):
   [../audit/upstream-issues.md](../audit/upstream-issues.md).
 - INIT acceptance criterion "released builds use pinned released PSCat/psanim/psavatar
   versions" is **not met** while these pins exist. [../STATUS.md](../STATUS.md) says so.

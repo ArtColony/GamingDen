@@ -20,7 +20,7 @@ decision is changed by a new ADR that supersedes the old one, not by editing his
 | Decision | Where recorded |
 |---|---|
 | Repository layout departs from INIT section 15: `lib/` is vendored upstream PostScript only, GamingDen's libraries are in `sdk/`, avatar packages in `cast/` (psavatar's format fixes the `lib/...` and `cast/...` paths) | ADR 0003; `lib/VENDORED.md`; [../../AGENTS.md](../../AGENTS.md) |
-| Outward-facing actions are **not taken** and wait for the owner: creating the GitHub repository PSCatLabs/GamingDen, filing upstream issues, any release | This file; [../roadmap/issues.md](../roadmap/issues.md) GD-24 |
+| Outward-facing actions are **not taken** and wait for the owner: creating the GitHub repository ArtColony/GamingDen, filing upstream issues, any release | This file; [../roadmap/issues.md](../roadmap/issues.md) GD-24 |
 | Until the repository exists, the work ledger is [../roadmap/issues.md](../roadmap/issues.md), each entry written to be filed verbatim as a GitHub issue (INIT section 11 asks for GitHub issues as the ledger) | [../roadmap/issues.md](../roadmap/issues.md) |
 | The stage is 1280 x 800 units, ticks are 30 Hz, time is host monotonic milliseconds | [../contracts/runtime.md](../contracts/runtime.md) section 1 |
 

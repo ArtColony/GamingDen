@@ -18,7 +18,7 @@ given) · `not implemented` · `blocked` (say by what).
 | Temporary pins | pscat libraries at `cea3fdc0`, psavatar packages at `47eead1` (`lib/VENDORED.md`) |
 | Packages | Trusted local packages only ([security.md](security.md)) |
 | Agora | No integration. Plan only. |
-| GitHub repository, upstream issues, releases | Not created, not filed, none (waiting for the owner) |
+| GitHub repository, upstream issues, releases | Repository: github.com/ArtColony/GamingDen (public). Upstream issues filed 2026-12-22 (docs/audit/upstream-issues.md). Releases: none |
 
 ## Acceptance criteria (INIT section 14)
 
