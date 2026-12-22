@@ -1,0 +1,154 @@
+%!PS
+% tests/host/miniapp/app.ps: a tiny application for the host's own tests.
+% It implements the lifecycle of docs/contracts/runtime.md with two layers and
+% exercises every native operator. Keys (as /Key events with /Char) trigger
+% behaviours; every result is logged with gd.log so `gdhost script` can check it.
+
+/gd-layers [ /back /front ] def
+
+/state << /schema 1 /count 0 /x 640 /y 400 /note (none) /tags [ /a (b) 1.5 true null ] >> def
+/pending 40 dict def       % request id -> label
+/paint-broken false def
+/busy-back false def      % damage /back on every tick
+
+/cat { % s1 s2 -- s
+  exch dup length 2 index length add string
+  dup 0 4 -1 roll putinterval
+  dup 3 -1 roll
+  1 index length 1 index length sub
+  exch putinterval
+} bind def
+
+% any -- string : plain data as text
+/repr {
+  dup type
+  dup /integertype eq { pop 20 string cvs } {
+  dup /realtype eq { pop 20 string cvs } {
+  dup /booleantype eq { pop { (true) } { (false) } ifelse } {
+  dup /nulltype eq { pop pop (null) } {
+  dup /nametype eq { pop dup length string cvs (/) exch cat } {
+  dup /stringtype eq { pop (\() exch cat (\)) cat } {
+  dup /arraytype eq { pop ([) exch { repr ( ) exch cat cat } forall ( ]) cat } {
+  dup /dicttype eq { pop (<<) exch { repr exch repr ( ) exch cat ( ) cat exch cat cat } forall ( >>) cat } {
+  pop pop (?)
+  } ifelse } ifelse } ifelse } ifelse } ifelse } ifelse } ifelse } ifelse
+} bind def
+
+% [ parts ] -- : log the parts joined (strings as they are, the rest through repr)
+/say {
+  () exch { dup type /stringtype ne { repr } if cat } forall gd.log
+} bind def
+
+% the state with its keys in a fixed order, for comparing runs
+/state-text {
+  () [ /schema /count /x /y /note /tags ] { dup repr exch state exch get repr ( ) exch cat cat ( ) cat cat } forall
+} bind def
+
+% dict label -- : issue a request and remember what it was
+/ask { exch gd.request pending exch 3 -1 roll put } bind def
+
+/keys <<
+  (s) { << /service /storage /op /put /payload << /ns (mini) /key (k) /value state >> >> (put) ask
+        << /service /storage /op /get /payload << /ns (mini) /key (k) >> >> (get) ask
+        << /service /storage /op /get /payload << /ns (mini) /key (nothing) >> >> (get-missing) ask }
+  (a) { << /service /storage /op /append /payload << /log (mini-log) /record << /n state /count get >> >> >> (append) ask
+        << /service /storage /op /read /payload << /log (mini-log) /from 1 /limit 10 >> >> (read) ask }
+  (l) { (looping forever) gd.log { } loop }
+  (r) { { (/etc/hosts) (r) file closefile } stopped
+        { pop pop [ (read outside the roots: refused with ) $error /errorname get ] say } { (read outside the roots: ALLOWED) gd.log } ifelse
+        { (../../../INIT.md) run } stopped
+        { pop [ (run outside the roots: refused with ) $error /errorname get ] say } { (run outside the roots: ALLOWED) gd.log } ifelse
+        { (app.ps) (r) file closefile } stopped { (read inside the roots: FAILED) } { (read inside the roots: ok) } ifelse gd.log }
+  (d) { { << /service /inference /op /chat /payload << /messages [ << /role /user /content (hi) >> ] >> >> gd.request } stopped
+        { pop [ (denied service: ) $error /errorname get ] say } { pop (denied service: ALLOWED) gd.log } ifelse
+        { << /service /telepathy /op /send >> gd.request } stopped
+        { pop [ (unknown service: ) $error /errorname get ] say } { pop (unknown service: ALLOWED) gd.log } ifelse }
+  (b) { /made 0 def /ids [ 40 { { << /service /debug /op /sleep /payload << /ms 4000 >> >> gd.request } stopped
+                               { pop exit } if /made made 1 add def } repeat ] def
+        [ (backpressure: ) made ( requests accepted, then ) $error /errorname get ] say
+        ids { gd.cancel } forall }
+  (t) { << /service /debug /op /sleep /payload << /ms 5000 >> /timeout 40 >> (slow) ask }
+  (c) { << /service /debug /op /sleep /payload << /ms 5000 >> >> gd.request dup pending exch (cancelled-one) put gd.cancel
+        99999 gd.cancel }
+  (i) { << /service /inference /op /chat /payload << /system (You are a test.) /max-tokens 50
+           /messages [ << /role /user /content (Nice roll!) >> ] >> >> (chat) ask }
+  (p) { << /service /speech /op /speak /payload << /text (Hello there.) /voice (rms) /rate 1.0 /actor (quill) >> >> (speak) ask }
+  (m) { << /service /memory /op /remember /payload << /id null /owner (char-mini) /kind /episodic /subject (user-test)
+           /text (The tester rolled double sixes.) /importance 0.7 /data << /roll [ 6 6 ] >> >> >> (remember) ask
+        << /service /memory /op /recall /payload << /owner (char-mini) /query (double sixes) /kinds [ /episodic ] /limit 3 >> >> (recall) ask
+        << /service /memory /op /recall /payload << /owner (char-other) /query (double sixes) /limit 3 >> >> (recall-other) ask }
+  (w) { << /service /clock /op /wall >> (wall) ask }
+  (k) { << /service /catalog /op /rescan >> (rescan) ask }
+  (v) { << /service /storage /op /vacuum >> (bad-op) ask
+        << /service /storage /op /get /payload << /ns (mini) >> >> (bad-payload) ask }
+  (e) { (about to fail) gd.log 1 2 this-name-is-not-defined }
+  (x) { /paint-broken paint-broken not def /front gd.damage [ (paint-broken ) paint-broken ] say }
+  (y) { /busy-back busy-back not def [ (busy-back ) busy-back ] say }
+  (P) { (printed with print) print (\n) print 42 == }
+  (n) { state /note (changed) put state /count state /count get 1000 add put (note changed) gd.log }
+  (S) { [ (state ) state-text ] say }
+  (j) { 1 2 3 (left three operands) gd.log }
+  (q) { (quitting) gd.log gd.quit }
+>> def
+
+/on-service { % event --
+  dup /id get pending 1 index known { pending exch get } { pop (unknown) } ifelse   % event label
+  exch
+  dup /ok get {
+    [ (service ) 4 -1 roll ( ok ) 4 index /payload get ( final ) 6 index /final get ] say pop
+  } {
+    [ (service ) 4 -1 roll ( error ) 4 index /error get ] say pop
+  } ifelse
+} bind def
+
+/handlers <<
+  /Tick { busy-back { /back gd.damage } if
+          dup /ticks get state /count get add state exch /count exch put
+          /last-now exch /now get def }
+  /Down { /ev exch def state /x ev /X get put state /y ev /Y get put
+          /front gd.damage
+          [ (down ) ev /X get ( ) ev /Y get ( button ) ev /Button get ] say }
+  /Up { pop (up) gd.log }
+  /Move { pop }
+  /Key { dup /Key get /Char eq {
+           /Char get keys exch 2 copy known { get exec } { [ (key ) 3 -1 roll ] say pop } ifelse
+         } { [ (named key ) 3 -1 roll dup /Key get exch /Mods get ( mods ) exch ] say } ifelse }
+  /Service { on-service }
+  /Lifecycle { [ (lifecycle ) 3 -1 roll /What get ] say }
+>> def
+
+/gd-init { % config --
+  dup /snapshot get dup null eq
+    { pop (init: fresh) gd.log }
+    { /state exch def [ (init: restored ) state-text ] say } ifelse
+  [ (init: host ) 2 index /host get ( contract ) 4 index /contract get ( stage ) 6 index /stage get
+    ( now ) 8 index /now get ( seed ) 10 index /seed get ] say
+  [ (init: services ) 2 index /services get ] say
+  [ (init: args ) 2 index /args get ] say
+  dup /catalog get {
+    /pkg exch def
+    [ (init: package ) pkg /id get ( kind ) pkg /kind get ( root ) pkg /root get
+      ( contract ) pkg /requires get /contract get ( entry ) pkg /package get /entry get ] say
+  } forall
+  pop
+} def
+
+/gd-dispatch { % event --
+  dup /Name get handlers exch 2 copy known { get exec } { pop pop pop } ifelse
+} def
+
+/gd-paint {
+  paint-broken gd-layer /front eq and { this-paint-operator-does-not-exist } if
+  gd-layer /back eq {
+    0.1 0.3 0.2 setrgbcolor 0 0 1280 800 rectfill
+    0.9 0.9 0.8 setrgbcolor 4 setlinewidth 40 40 1200 720 rectstroke
+  } if
+  gd-layer /front eq {
+    0.9 0.2 0.1 setrgbcolor
+    newpath state /x get state /y get 60 0 360 arc fill
+  } if
+} def
+
+/gd-save { state } def
+
+/gd-unload { (unload) gd.log } def

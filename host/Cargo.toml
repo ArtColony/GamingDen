@@ -1,0 +1,33 @@
+[package]
+name = "gdhost"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Native host for GamingDen: one persistent PSCat interpreter, a window, storage and services"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+name = "gdhost"
+path = "src/lib.rs"
+
+[[bin]]
+name = "gdhost"
+path = "src/main.rs"
+
+[dependencies]
+pscat = { version = "=0.8.0", default-features = false }
+winit = "0.30.13"
+softbuffer = "0.4.8"
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde_json = "1"
+toml = "0.8"
+anyhow = "1"
+libc = "0.2"
+
+[profile.release]
+opt-level = 3
+debug = 1
+
+[profile.dev.package."*"]
+opt-level = 2

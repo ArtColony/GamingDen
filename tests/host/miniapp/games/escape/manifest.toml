@@ -1,0 +1,19 @@
+[package]
+id = "escape"
+kind = "game"
+version = "0.1.0"
+name = "Dice"
+summary = "Roll two dice; a fixture for the host tests."
+tags = ["dice", "fixture"]
+license = "MIT OR Apache-2.0"
+entry = "../dice/game.ps"
+
+[requires]
+contract = 1
+pscat = ">=0.8.0"
+extensions = []
+packages = { }
+services = []
+
+[state]
+schema = 1

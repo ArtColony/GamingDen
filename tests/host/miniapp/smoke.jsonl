@@ -1,0 +1,21 @@
+# a first smoke script
+{"Name":"Down","X":10,"Y":20}
+{"Name":"Tick","ticks":1}
+{"Name":"Key","Key":"Char","Char":"s"}
+{"Name":"Tick","ticks":1}
+{"Name":"Key","Key":"Char","Char":"S"}
+{"Name":"Key","Key":"Return","Mods":["shift"]}
+{"Name":"Key","Key":"Char","Char":"r"}
+{"Name":"Key","Key":"Char","Char":"e"}
+{"Name":"Key","Key":"Char","Char":"l"}
+{"Name":"Key","Key":"Char","Char":"S"}
+{"Name":"Key","Key":"Char","Char":"i"}
+{"Name":"Key","Key":"Char","Char":"m"}
+{"Name":"Key","Key":"Char","Char":"w"}
+{"Name":"Key","Key":"Char","Char":"k"}
+{"Name":"Key","Key":"Char","Char":"p"}
+{"Name":"Tick","ticks":30}
+{"Name":"Key","Key":"Char","Char":"v"}
+{"Name":"Key","Key":"Char","Char":"d"}
+{"Name":"Key","Key":"Char","Char":"j"}
+{"Name":"Lifecycle","What":"suspend"}
