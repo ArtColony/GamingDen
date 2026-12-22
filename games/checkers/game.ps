@@ -1,0 +1,12 @@
+%!PS
+% games/checkers/game.ps: package entry. Loaded with gd-load-package (sdk/base.ps or
+% sdk/kernel.ps), which sets gd-package-root; lib/oop.ps and sdk/pkboardgame.ps must be
+% loaded already. Leaves in the package dictionary:
+%   /GameDefinition   the definition object (docs/contracts/pkboardgame.md section 2)
+%   /Strategies       array of strategy registrations (section 4)
+%   /presentation     ( -- object ) the Presentation factory (section 5), when
+%                     lib/canvas.ps is loaded
+(rules.ps) gd-path run
+(strategy.ps) gd-path run
+% The presentation is optional: a headless run without lib/canvas.ps has none.
+/Canvas where { pop (board.ps) gd-path run } if

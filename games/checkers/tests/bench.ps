@@ -1,0 +1,107 @@
+%!PS
+% games/checkers/tests/bench.ps: timings, not a test. Single choices are made with
+% /budget-ms 300 (what the application gives a character); the whole games go through
+% bg-play-step, which gives 50, so level 3 mostly stays at its first, 4-turn search there.
+%   .tools/bin/pscat --read-root . --headless games/checkers/tests/bench.ps
+(games/checkers/tests/prelude.ps) run
+
+% A quiet middle game: a seeded game between two level 1 players, stopped at the first
+% position after 24 turns where nothing can be captured.
+/quiet-midgame { % -- state
+  4 dict begin
+  /q-m << >> 3 new-match def
+  /q-ss [ << /seed 5 /level 1 >> /minimax exch strategy << /seed 6 /level 1 >> /minimax exch strategy ] def
+  {
+    q-m q-ss bg-play-step pop
+    /q-s /state q-m send def
+    q-s /ply get 24 ge {
+      q-s /spectator /observe Def send q-s /turn get /evaluate Def send /must-capture get not { exit } if
+    } if
+  } loop
+  q-s /clone Def send
+  end
+} def
+
+/POSITIONS [
+  [ (opening) << >> /new-state Def send ]
+  [ (midgame) quiet-midgame ]
+  % a capture to make at once, with a choice of two multi-jumps
+  [ (capture) [ 1 1 2 1 5 1 10 1 12 1 14 -1 15 -1 22 -1 23 -1 27 -1 30 -1 31 -1 ] 0 pos ]
+  % kings on both sides: the widest positions
+  [ (kings) [ 2 2 7 2 15 2 20 2 9 1 18 -2 23 -2 26 -2 29 -2 24 -1 ] 0 pos ]
+  [ (endgame) [ 14 2 19 2 3 1 22 -2 31 -2 28 -1 ] 1 pos ]
+] def
+
+/time-choose { % label state level --
+  4 dict begin /c-level exch def /c-s exch def
+  print ( level ) print c-level 2 string cvs print (: ) print
+  /c-st << /seed 1 /level c-level >> /minimax exch strategy def
+  /c-obs c-s /spectator /observe Def send def
+  /c-legal c-s c-s /turn get /legal Def send def
+  /c-max 0 def /c-sum 0 def
+  5 {
+    /c-st << /seed 1 /level c-level >> /minimax exch strategy def
+    /t0 realtime def
+    c-obs c-legal << /definition Def /seat c-s /turn get /rng-seed 1 /budget-ms 300 >> /choose c-st send /c-a exch def
+    /c-dt realtime t0 sub def
+    c-dt c-max gt { /c-max c-dt def } if /c-sum c-sum c-dt add def
+  } repeat
+  c-s c-a /describe-action Def send print (, ) print
+  /nodes c-st send 12 string cvs print ( positions, depth ) print /deepest c-st send 2 string cvs print (, ) print
+  c-sum 5 div 12 string cvs print ( ms mean, ) print c-max 12 string cvs print ( ms worst of 5\n) print
+  end
+} def
+
+POSITIONS { aload pop 1 1 3 { 3 copy time-choose pop } for pop pop } forall
+
+% /legal and /apply
+/t0 realtime def
+/s << >> /new-state Def send def
+2000 { s 0 /legal Def send pop } repeat
+(/legal at the opening: ) print realtime t0 sub 1000 mul 2000 div 12 string cvs print ( us\n) print
+
+% Whole games.
+[ [ 1 1 ] [ 2 2 ] [ 3 2 ] [ 3 3 ] ] {
+  aload pop /l1 exch def /l0 exch def
+  /t0 realtime def
+  /m << >> 7 new-match def
+  /worst 0 def
+  /n 0 def
+  /ss [ << /seed 1 /level l0 >> /minimax exch strategy << /seed 2 /level l1 >> /minimax exch strategy ] def
+  {
+    /t1 realtime def
+    m ss bg-play-step /ok get not { exit } if
+    realtime t1 sub dup worst gt { /worst exch def } { pop } ifelse
+    /n n 1 add def
+  } loop
+  (game, minimax level ) print l0 2 string cvs print ( against level ) print l1 2 string cvs print (: ) print
+  n 12 string cvs print ( actions in ) print realtime t0 sub 12 string cvs print ( ms, slowest action ) print
+  worst 12 string cvs print ( ms, result ) print /state m send /result get /reason get 20 string cvs print
+  ( winner ) print /state m send /winner get dup null eq { pop (none) } { 8 string cvs } ifelse print (\n) print
+} forall
+
+% Level 3 through whole games with the budget an application gives (bg-play-step fixes
+% 50 ms, so these games are driven here): the slowest choice and how deep it searched.
+[ 300 200 null ] {
+  /budget exch def
+  /m << >> 7 new-match def
+  /ss [ << /seed 1 /level 3 >> /minimax exch strategy << /seed 2 /level 3 >> /minimax exch strategy ] def
+  /worst 0 def /n 0 def /deep [ 0 0 0 0 0 0 0 ] def /searched 0 def /t0 realtime def
+  {
+    /s /state m send def
+    s /terminal? Def send { exit } if
+    /who s /turn get def /id who /participant m send def
+    /ctx << /definition Def /seat who /rng-seed n >> def
+    budget null ne { ctx /budget-ms budget put } if
+    /t1 realtime def
+    /a id /observe m send id /legal-for m send ctx /choose ss who get send def
+    realtime t1 sub dup worst gt { /worst exch def } { pop } ifelse
+    /nodes ss who get send 0 gt { deep /deepest ss who get send 2 copy get 1 add put /searched searched 1 add def } if
+    m id a do-submit pop /n n 1 add def
+  } loop
+  (level 3 against level 3, budget ) print budget null eq { (none) } { budget 8 string cvs } ifelse print (: ) print
+  n 8 string cvs print ( actions in ) print realtime t0 sub 8 string cvs print ( ms, slowest ) print worst 8 string cvs print
+  ( ms; of ) print searched 6 string cvs print ( searches, depth 4/5/6: ) print
+  deep 4 get 6 string cvs print (/) print deep 5 get 6 string cvs print (/) print deep 6 get 6 string cvs print
+  (; result ) print /state m send /result get /reason get 16 string cvs print (\n) print
+} forall

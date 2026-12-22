@@ -1,0 +1,208 @@
+%!PS
+% The presentation, headless: what it submits, when it is busy, what it leaves behind.
+% (The pictures are checked by games/checkers/tests/gallery.sh.) Everything it is shown
+% comes from the rules, and every action it submits goes to a Match.
+(lib/oop.ps) run (lib/canvas.ps) run (lib/events.ps) run (lib/timeline.ps) run
+(games/checkers/tests/prelude.ps) run
+
+/Pres Pkg /presentation get def
+/Env Pkg /ckp-env get def
+
+% seat -- (builds /screen /ev /tl /area /board, empties /submitted)
+/stage {
+  /b-seat exch def
+  /screen << /w 1280 /h 800 /rate 30 >> /new Surface send def
+  /ev << /surface screen /strict true >> /new Events send def
+  /tl << /rate 30 /strict true >> /new Timeline send def
+  screen /attach tl send
+  /area << /x 40 /y 44 /w 760 /h 560 /clips false /pickable false >> /new Canvas send def
+  area /adopt screen send
+  /submitted [ ] def /damaged 0 def
+  /board Pres def
+  << /parent area /timeline tl /events ev /theme /walnut /seat b-seat
+     /submit { /sub-a exch def /submitted [ submitted aload pop sub-a ] def }
+     /damage { /damaged damaged 1 add def } >> /attach board send
+} def
+/ticks { { /advance screen send } repeat } def
+/sq-stage { Env begin { ckpst } board send begin sq-xy end end /root-canvas board send /toroot exch send } def   % square -- x y
+/post-sq { % name square --
+  sq-stage 3 dict begin /py exch def /px exch def /nm exch def
+  << /Name nm /X px /Y py /Button 0 >> end /post ev send 1 ticks
+} def
+/press { dup /Down exch post-sq /Up exch post-sq } def      % square --
+/key { 1 dict begin /ky exch def << /Name /Key /Key ky /Mods [ ] >> end /post ev send 1 ticks } def
+/st { { ckpst } board send exch get } def                    % /Key -- value of the presentation's state
+/local-id { b-seat null eq { (nobody) } { b-seat 0 eq { (a) } { (b) } ifelse } ifelse } def
+/show { local-id /observe 2 index send exch local-id /legal-for 3 -1 roll send /sync board send } def   % match --
+/wait { 0 { /busy? board send not { exit } if 1 ticks 1 add dup 400 gt { exit } if } loop } def      % -- ticks
+% match result --      animate the events of an accepted action
+/feed { /events get { 1 index local-id /observe 2 index send exch local-id /legal-for 3 -1 roll send /on-event board send wait pop } forall pop } def
+
+(the factory makes a presentation that answers the contract's messages) {
+  /p Pres def
+  [ /attach /sync /on-event /busy? /detach ] { /understands? p send (understands) bg-assert } forall
+  /busy? p send not (not busy before it is attached) bg-assert
+  /detach p send
+  Pkg /CheckersThemes get dup /walnut known exch /seaside known and (two themes at least) bg-assert
+} bg-test
+
+(press a piece, press a destination) {
+  0 stage
+  /m << >> 1 new-match def
+  /lg (a) /legal-for m send def
+  (a) /observe m send lg /sync board send
+  damaged 0 gt (a sync asks for a repaint) bg-assert
+  11 press
+  /Sel st 11 (11 is selected) bg-assert-equal
+  /SelDsts st [ 15 16 ] same-set? (its destinations come from legal) bg-assert
+  submitted length 0 (nothing submitted yet) bg-assert-equal
+  15 press
+  submitted length 1 (one action) bg-assert-equal
+  false lg { submitted 0 get eq { pop true } if } forall (it is an element of the legal array itself) bg-assert
+  submitted 0 get 11 15 mv (11-15) bg-assert-equal
+  /r m (a) submitted 0 get do-submit def
+  r /ok get (the match accepts it) bg-assert
+  r /events get 0 get (a) /observe m send (a) /legal-for m send /on-event board send
+  /busy? board send (the move is animated) bg-assert
+  /HideSq st 15 (the piece is hidden at its destination while it flies) bg-assert-equal
+  wait 4 ge (for a few ticks) bg-assert
+  /Anim st null (the overlay is cleared) bg-assert-equal
+  /HideSq st null (nothing hidden) bg-assert-equal
+  % not the local seat's turn: nothing can be selected or submitted
+  11 press 22 press 18 press /Tab key /Return key
+  /Sel st null (no selection out of turn) bg-assert-equal
+  submitted length 1 (nothing more submitted) bg-assert-equal
+  /errors ev send length 0 (no handler failed) bg-assert-equal
+  /failures tl send 0 (no timeline callback failed) bg-assert-equal
+} bg-test
+
+(only legal squares: captures are compulsory on the board too) {
+  0 stage
+  /m << >> 1 new-match def
+  m (a) 11 15 mv do-submit pop m (b) 22 18 mv do-submit pop
+  m show
+  /Srcs st [ 15 ] (only the capturing man can be picked up) bg-assert-equal
+  10 press
+  /Sel st null (another man cannot) bg-assert-equal
+  15 press 19 press
+  submitted length 0 (a quiet move is not offered) bg-assert-equal
+  15 press 22 press
+  submitted [ 15 22 mv ] (the capture) bg-assert-equal
+} bg-test
+
+(a multi-jump: the jumper is selected, and is the only piece) {
+  0 stage
+  /m [ 1 1 4 1 6 -1 14 -1 15 -1 32 -1 ] 0 pos match-at def m show
+  1 press 10 press
+  submitted [ 1 10 mv ] (the first jump) bg-assert-equal
+  m m (a) submitted 0 get do-submit feed
+  /Sel st 10 (the jumper is selected) bg-assert-equal
+  /SelDsts st [ 19 17 ] same-set? (with its two continuations) bg-assert
+  4 press
+  /Sel st 10 (pressing another piece does not let it go) bg-assert-equal
+  /Escape key
+  /Sel st 10 (nor does Escape) bg-assert-equal
+  /Right key /Return key
+  submitted length 2 (the continuation is played from the keyboard) bg-assert-equal
+  m (a) submitted 1 get do-submit /ok get (and the match accepts it) bg-assert
+} bg-test
+
+(the keyboard) {
+  0 stage
+  /m << >> 1 new-match def m show
+  /lg (a) /legal-for m send def
+  /Return key
+  submitted length 0 (Return alone does nothing) bg-assert-equal
+  /Tab key
+  /Sel st lg 0 get /from get (Tab selects the first piece that can move) bg-assert-equal
+  /Tab key
+  /Sel st lg 0 get /from get ne (Tab again, the next) bg-assert
+  /Left key /Left key /Return key
+  submitted length 1 (arrows choose, Return plays) bg-assert-equal
+  lg submitted 0 get bg-member? (a legal action) bg-assert
+  m show /Tab key /Escape key /Return key
+  submitted length 1 (Escape lets go) bg-assert-equal
+} bg-test
+
+(a drag, and a drop on a square that is not legal) {
+  0 stage
+  /m << >> 1 new-match def m show
+  /Down 11 post-sq /Move 15 post-sq /Move 16 post-sq
+  /Dragging st (dragging) bg-assert
+  /busy? board send not (a drag is not an animation) bg-assert
+  /Up 16 post-sq
+  submitted [ 11 16 mv ] (dropped on 16) bg-assert-equal
+  /grabbed ev send null (the grab is given back) bg-assert-equal
+  m show
+  /Down 11 post-sq /Move 15 post-sq /Move 19 post-sq /Up 19 post-sq
+  submitted length 1 (a drop elsewhere submits nothing) bg-assert-equal
+  /busy? board send (the piece goes back) bg-assert
+  wait pop
+  /Anim st null (and the overlay is cleared) bg-assert-equal
+} bg-test
+
+(a spectator submits nothing) {
+  null stage
+  /m << >> 1 new-match def m show
+  /Srcs st [ ] (nothing to pick up) bg-assert-equal
+  11 press 15 press /Tab key /Return key
+  /Down 11 post-sq /Move 15 post-sq /Up 15 post-sq
+  submitted length 0 (nothing) bg-assert-equal
+  m m (a) 11 15 mv do-submit feed
+  submitted length 0 (still nothing) bg-assert-equal
+} bg-test
+
+(sync cancels an animation; detach leaves nothing) {
+  0 stage
+  /m [ 1 1 4 1 6 -1 14 -1 15 -1 32 -1 ] 0 pos match-at def m show
+  /r m (a) 1 10 mv do-submit def
+  r /events get 0 get (a) /observe m send (a) /legal-for m send /on-event board send
+  3 ticks
+  /busy? board send (busy) bg-assert
+  /TrayHide st 0 (the captured man is on its way to the tray) bg-assert-equal
+  m show
+  /busy? board send not (a sync ends the animation) bg-assert
+  /Anim st null (overlay cleared) bg-assert-equal
+  r /events get 0 get (a) /observe m send (a) /legal-for m send /on-event board send 2 ticks
+  /detach board send
+  /busy? board send not (not busy after the detach) bg-assert
+  { kids length } area send 0 (no canvas left under the parent) bg-assert-equal
+  /pending tl send 0 (nothing left on the timeline) bg-assert-equal
+  11 press
+  submitted length 0 (a detached board hears nothing) bg-assert-equal
+  /errors ev send length 0 (no handler failed) bg-assert-equal
+} bg-test
+
+(a whole game through the presentation, the local seat playing by pressing squares) {
+  [ 0 1 ] {
+    stage
+    /m << >> 11 new-match def m show
+    /ss [ << /seed 3 /level 1 >> /minimax exch strategy << /seed 4 /level 2 >> /minimax exch strategy ] def
+    /clicks 0 def /n 0 def
+    1000 {
+      /s /state m send def
+      s /terminal? Def send { exit } if
+      /who s /turn get def /id who /participant m send def
+      /a id /observe m send id /legal-for m send << /definition Def /seat who /rng-seed n /budget-ms 50 >> /choose ss who get send def
+      who b-seat eq {
+        /n0 submitted length def
+        /Sel st a /from get ne { a /from get press } if
+        a /to get press
+        submitted length n0 1 add (pressing the two squares submits one action) bg-assert-equal
+        submitted n0 get a (the chosen one) bg-assert-equal
+        /clicks clicks 1 add def
+        m m id submitted n0 get do-submit dup /ok get (accepted) bg-assert feed
+      } { m m id a do-submit feed } ifelse
+      /n n 1 add def
+    } repeat
+    /state m send /terminal? Def send (the game was played to its end) bg-assert
+    clicks 20 gt (the local seat played many moves) bg-assert
+    /Anim st null (nothing left over) bg-assert-equal
+    /errors ev send length 0 (no handler failed) bg-assert-equal
+    /failures tl send 0 (no timeline callback failed) bg-assert-equal
+    (    seat ) print b-seat 2 string cvs print (: ) print n 6 string cvs print ( actions, ) print clicks 6 string cvs print ( by mouse, ) print
+    /state m send /result get /reason get 16 string cvs print (\n) print
+  } forall
+} bg-test
+
+bg-test-summary

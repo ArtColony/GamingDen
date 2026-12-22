@@ -1,0 +1,189 @@
+%!PS
+% games/checkers/strategy.ps: two computer players for English draughts
+% (docs/contracts/pkboardgame.md section 4). Needs rules.ps loaded (same package).
+% Leaves /Strategies in the current (package) dictionary: an array of
+%   << /id /name /games [ids] /levels [...] /make { config -- strategy } >>
+% config: /seed int (1), /level 1..3 (2).
+%
+%   /random    a random whole turn (captures are still compulsory: the rules leave it
+%              no choice there). Seeded.
+%   /minimax   alpha-beta over whole turns. The search runs /level * 2 turns deep (2, 4
+%              or 6) and goes on past that while the side to move has a capture, so it
+%              never stops in the middle of an exchange. Evaluation: material (man 100,
+%              king 160), advancement of the men, the guarded back row and the centre.
+%              /level 1 also plays a random turn one time in five. The order in which
+%              equal turns are tried comes from the seed, so the same seed plays the
+%              same game.
+%              /budget-ms of the context is honoured without a clock (a clock would make
+%              a replay differ): /level 3 searches 4 turns deep, then 5, then 6, each
+%              search trying the best turn of the one before first. It counts the
+%              positions searched and goes one deeper only while the next search,
+%              taken as 5 times the last, still fits in the budget at 45 positions a
+%              millisecond (the measured rate is in tests/bench.ps). With no
+%              /budget-ms it always goes to 6. /deepest answers how deep the last
+%              plan went.
+%
+% A strategy answers /choose with ONE action (one step). It plans a whole turn from the
+% position rebuilt from the observation, returns the first step and keeps the rest; a
+% later call returns the next planned step while it is still legal and plans again
+% when it is not. It sees only the observation, the legal actions and the context.
+
+ckr begin
+
+% ---- evaluation: EV[v+2][square], from seat 0's side -------------------------------
+/EV 5 array def
+0 1 4 { EV exch 32 array put } for
+0 1 31 {
+  /t-i exch def
+  t-i i2rc /t-c exch def /t-r exch def
+  /t-mid t-r 2 ge t-r 5 le and t-c 2 ge and t-c 5 le and def
+  EV 2 get t-i 0 put
+  EV 3 get t-i
+    100 t-r 4 mul add
+    t-r 0 eq { 10 add t-i 1 eq t-i 2 eq or { 4 add } if } if
+    t-mid { 3 add } if
+  put
+  EV 4 get t-i
+    160 t-mid { 8 add } { t-c 0 eq t-c 7 eq or { 4 sub } if } ifelse
+  put
+} for
+0 1 31 {
+  /t-i exch def
+  EV 1 get t-i EV 3 get 31 t-i sub get neg put
+  EV 0 get t-i EV 4 get 31 t-i sub get neg put
+} for
+
+/s-eval { % -- score      for the mover
+  0 0 1 31 { dup B exch get 2 add EV exch get exch get add } for sg mul
+} bind def
+
+/s-nodes 0 def  /s-depth 0 def
+
+% Negamax over whole turns. A side with no turn has lost; the sooner, the worse.
+/s-search { % depth alpha beta -- score
+  /s-nodes s-nodes 1 add def
+  2 index 0 le { any-jump? not 3 index -8 le or } { false } ifelse
+  { pop pop pop s-eval } {
+    -1 turn-list                                   % depth a b turns
+    dup length 0 eq { pop pop pop -30000 exch sub } {
+      {                                            % depth a b turn
+        B exch B 32 array copy /B exch def play-turn /sg sg neg def
+        3 index 1 sub 2 index neg 4 index neg s-search neg     % depth a b oldB score
+        /sg sg neg def exch /B exch def
+        dup 3 index gt { 3 -1 roll pop exch } { pop } ifelse
+        2 copy ge { exit } if
+      } forall
+      pop exch pop
+    } ifelse
+  } ifelse
+} bind def
+
+/s-shuffle { % array --      in place, from s-rs
+  /sh-a exch def
+  sh-a length 1 sub -1 1 {
+    /sh-i exch def
+    s-rs sh-i 1 add bg-rng-below /sh-j exch def /s-rs exch def
+    sh-a sh-i get sh-a sh-j get sh-a sh-i 3 -1 roll put sh-a sh-j 3 -1 roll put
+  } for
+} bind def
+
+/s-first null def      % the turn s-root tries first (the best of a shallower search), or null
+
+/s-root { % depth only -- path score      the best whole turn of the mover on B
+  turn-list /sr-turns exch def /sr-depth exch def
+  /sr-best null def /sr-score -100000 def
+  sr-turns length 1 eq { /sr-best sr-turns 0 get def /sr-score 0 def } {
+    sr-turns s-shuffle
+    s-first null ne {
+      0 1 sr-turns length 1 sub {
+        dup sr-turns exch get s-first bg-equal {
+          sr-turns exch sr-turns 0 get put sr-turns 0 s-first put exit
+        } { pop } ifelse
+      } for
+    } if
+    sr-turns {
+      /sr-t exch def
+      B sr-t B 32 array copy /B exch def play-turn /sg sg neg def
+      sr-depth 1 sub -100000 sr-score neg s-search neg
+      /sg sg neg def exch /B exch def
+      dup sr-score gt { /sr-score exch def /sr-best sr-t def } { pop } ifelse
+    } forall
+  } ifelse
+  sr-best sr-score
+} bind def
+
+/DEPTHS [ 2 2 4 6 ] def
+
+/c-plan { % --      choose a whole turn; plan = its steps as /move actions
+  c-obs set-pos /B B 32 array copy def
+  /c-only c-obs jumper-of def
+  /s-rs rs def /s-nodes 0 def  /s-depth 0 def
+  style /random eq level 1 le s-rs 5 mod 0 eq and or {
+    c-only turn-list dup length 0 eq { pop null } { dup length s-rs 7 idiv exch mod get } ifelse
+  } {
+    /s-first null def
+    level 3 ge {
+      /s-depth 4 def
+      4 c-only s-root pop                          % best
+      /c-last s-nodes def
+      {
+        dup null eq s-depth 6 ge or { exit } if
+        c-ctx /budget-ms known {
+          c-last 5 mul s-nodes add c-ctx /budget-ms get 45 mul gt { exit } if
+        } if
+        /s-first exch def /c-last s-nodes def /s-depth s-depth 1 add def
+        s-depth c-only s-root pop
+        /c-last s-nodes c-last sub def
+      } loop
+    } {
+      /s-depth DEPTHS level 1 lt { 1 } { level } ifelse get def
+      s-depth c-only s-root pop
+    } ifelse
+  } ifelse
+  dup null eq { pop [ ] } {
+    /c-path exch def
+    [ 0 1 c-path length 2 sub { dup c-path exch get exch 1 add c-path exch get mk-move } for ]
+  } ifelse
+  /plan exch store
+} bind def
+
+/k-choose { % observation legal context -- action
+  /c-ctx exch def /c-legal exch def /c-obs exch def
+  /rs rs c-ctx /rng-seed known { c-ctx /rng-seed get add } if bg-rng-seed bg-rng-next store
+  plan length 0 gt { c-legal plan 0 get bg-member? } { false } ifelse not { c-plan } if
+  plan length 0 gt { c-legal plan 0 get bg-member? } { false } ifelse {
+    plan 0 get
+    /plan [ plan aload length -1 roll pop ] store
+  } {
+    /plan [ ] store c-legal 0 get
+  } ifelse
+} bind def
+
+end % ckr
+
+/CheckersStrategy Object << /style /minimax /level 2 /seed 1 /rs 1 /plan null >> classbegin
+  [ Strategy ] oop-implements
+  /init { /rs seed bg-rng-seed store /plan [ ] store } def
+  /choose { //ckr begin k-choose end } def
+  /nodes { //ckr /s-nodes get } def          % positions searched by the last plan
+  /deepest { //ckr /s-depth get } def        % and how many turns deep it went
+classend def
+
+/ck-make-strategy { % style config -- strategy
+  6 dict begin
+    /k-config exch def /k-values 4 dict def
+    k-values /style 3 -1 roll put
+    [ /seed /level ] {
+      dup k-config exch known { dup k-config exch get k-values 3 1 roll put } { pop } ifelse
+    } forall
+    k-values
+  end
+  /new //CheckersStrategy send
+} bind def
+
+/Strategies [
+  << /id /random /name (Random) /games [ /checkers ] /levels [ 1 ]
+     /make { /random exch //ck-make-strategy exec } >>
+  << /id /minimax /name (Minimax) /games [ /checkers ] /levels [ 1 2 3 ]
+     /make { /minimax exch //ck-make-strategy exec } >>
+] def

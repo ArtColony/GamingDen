@@ -1,0 +1,265 @@
+%!PS
+% Whole games: invariants over random playouts, the strategies, determinism, replay,
+% restore, and full games between strategies down to a terminal state.
+(games/checkers/tests/prelude.ps) run
+
+% state -- bool      the things that must hold in every state
+/state-ok? {
+  8 dict begin
+    /i-s exch def /i-ok true def
+    /i-b i-s /board get def
+    i-b length 32 ne { /i-ok false def } if
+    i-b { dup -2 lt exch 2 gt or { /i-ok false def } if } forall
+    % no man stands on its own crowning row
+    28 1 31 { i-b exch get 1 eq { /i-ok false def } if } for
+    0 1 3 { i-b exch get -1 eq { /i-ok false def } if } for
+    i-s /phase get /play eq {
+      /i-l i-s dup /turn get /legal Def send def
+      i-l length 0 eq { /i-ok false def } if
+      i-s 1 i-s /turn get sub /legal Def send length 0 ne { /i-ok false def } if
+      % the legal steps are exactly the first steps of the whole turns
+      /i-first [ i-s /turns Def send { dup 0 get exch 1 get mv } forall ] def
+      i-l { i-first exch bg-member? not { /i-ok false def } if } forall
+      i-first { i-l exch bg-member? not { /i-ok false def } if } forall
+      % captures and quiet moves are never mixed
+      /i-x 0 def
+      i-l { i-s exch /describe-action Def send (x) search { pop pop pop /i-x i-x 1 add def } { pop } ifelse } forall
+      i-x 0 ne i-x i-l length ne and { /i-ok false def } if
+      i-s /jumper get null ne {
+        i-l { /from get i-s /jumper get ne { /i-ok false def } if } forall
+        i-x 0 eq { /i-ok false def } if
+      } if
+      i-s /current Def send i-s /turn get ne { /i-ok false def } if
+      i-s /winner get null ne { /i-ok false def } if
+    } {
+      i-s /current Def send /terminal ne { /i-ok false def } if
+      i-s /result get null eq { /i-ok false def } if
+      i-s 0 /legal Def send length 0 ne { /i-ok false def } if
+      i-s 1 /legal Def send length 0 ne { /i-ok false def } if
+    } ifelse
+    i-s /quiet get i-s /draw-moves get 2 mul gt { /i-ok false def } if
+    i-s /history get length i-s /quiet get 1 add gt { /i-ok false def } if
+    i-ok
+  end
+} def
+
+% seed0 seed1 -- [ strategy strategy ]
+/randoms { << /seed 4 -1 roll >> /random exch strategy exch << /seed 3 -1 roll >> /random exch strategy 2 array astore } def
+% level seed -- strategy
+/minimax { 2 dict dup /seed 4 -1 roll put dup /level 4 -1 roll put /minimax exch strategy } def
+
+(the strategies follow the protocol) {
+  Strats length 2 ge (two strategies) bg-assert
+  [ /random /minimax ] {
+    /sid exch def
+    /reg null Strats { dup /id get sid eq { exch pop } { pop } ifelse } forall def
+    reg null ne (registered) bg-assert
+    reg /games get /checkers bg-member? (for checkers) bg-assert
+    reg /name get type /stringtype (name) bg-assert-equal
+    reg /levels get length 0 gt (levels) bg-assert
+    << /seed 5 /level 2 >> reg /make get exec Strategy oop-conforms? (answers /choose) bg-assert
+  } forall
+  null Strats { dup /id get /minimax eq { exch pop } { pop } ifelse } forall /levels get [ 1 2 3 ] (minimax levels) bg-assert-equal
+} bg-test
+
+(invariants over random playouts) {
+  /checked 0 def /games 0 def /wins 0 def /draws 0 def /crowns 0 def /multi 0 def /captures 0 def
+  [ 101 202 303 404 505 606 ] {
+    /seed exch def
+    /m << >> seed new-match def
+    /ss seed seed 1 add randoms def
+    { /events get {
+        dup /type get /moved eq {
+          dup /crowned get { /crowns crowns 1 add def } if
+          dup /continues get { /multi multi 1 add def } if
+          dup /hit get { /captures captures 1 add def } if
+        } if
+        /type get dup /game-won eq { /wins wins 1 add def } if
+        /game-drawn eq { /draws draws 1 add def } if
+      } forall
+    } /listen m send
+    /before 24 def
+    2000 {
+      m ss bg-play-step
+      dup /ok get not { /error get /terminal (only a finished game stops play) bg-assert-equal exit } if
+      pop
+      /st /state m send def
+      st state-ok? (state invariants) bg-assert
+      /now st 0 pieces st 1 pieces add def
+      now before le (pieces never come back) bg-assert
+      /before now def
+      /checked checked 1 add def
+    } repeat
+    /state m send /terminal? Def send (the game finished) bg-assert
+    /games games 1 add def
+    /snapshot m send bg-plain? (snapshot is plain data) bg-assert
+    24 before sub captures le (every missing piece was captured) bg-assert
+  } forall
+  (    random playouts: ) print games 4 string cvs print ( games, ) print checked 8 string cvs print ( states, ) print
+  wins 4 string cvs print ( won, ) print draws 4 string cvs print ( drawn, ) print captures 6 string cvs print ( captures, ) print
+  multi 6 string cvs print ( multi-jump steps, ) print crowns 6 string cvs print ( crownings\n) print
+  wins draws add games (every game ended with one result) bg-assert-equal
+  checked 300 gt (more than 300 states checked) bg-assert
+  multi 0 gt (some multi-jumps) bg-assert
+  crowns 0 gt (some crownings) bg-assert
+} bg-test
+
+(a strategy only ever returns a legal action) {
+  /m << >> 5 new-match def
+  /ss [ 1 3 minimax << /seed 4 >> /random exch strategy ] def
+  /n 0 def
+  600 {
+    /st /state m send def
+    st /terminal? Def send { exit } if
+    /seat st /actors Def send 0 get def
+    /id seat /participant m send def
+    /lg id /legal-for m send def
+    /a id /observe m send lg << /definition Def /seat seat /rng-seed n /budget-ms 50 >> /choose ss seat get send def
+    lg a bg-member? (the choice is one of the legal actions) bg-assert
+    m id a do-submit /ok get (accepted) bg-assert
+    /n n 1 add def
+  } repeat
+  n 30 gt (more than 30 choices) bg-assert
+  /state m send /terminal? Def send (to the end) bg-assert
+} bg-test
+
+(the minimax player takes what is offered and sees a two-move shot) {
+  % a free man
+  /s [ 10 1 1 1 15 -1 32 -1 31 -1 ] 0 pos def
+  /a s /spectator /observe Def send s 0 /legal Def send << /definition Def /seat 0 /rng-seed 1 /budget-ms 50 >>
+     /choose 2 1 minimax send def
+  a 10 19 mv (the capture \(it is compulsory anyway\)) bg-assert-equal
+  % a choice of captures: one man with 12, or two with 1
+  /s [ 1 1 12 1 6 -1 15 -1 16 -1 32 -1 ] 0 pos def
+  /st 2 1 minimax def
+  /a s /spectator /observe Def send s 0 /legal Def send << /definition Def /seat 0 /rng-seed 1 /budget-ms 50 >> /choose st send def
+  a 1 10 mv (it starts the double jump) bg-assert-equal
+  s a ap pop
+  /a s /spectator /observe Def send s 0 /legal Def send << /definition Def /seat 0 /rng-seed 2 /budget-ms 50 >> /choose st send def
+  a 10 19 mv (and finishes it from its plan) bg-assert-equal
+  % it does not step into a capture when a safe move exists: dark 10 may go to 14 (safe,
+  % 14 is covered from behind by 9) or to 15, where light 19 takes it for nothing
+  /s [ 10 1 9 1 19 -1 32 -1 ] 0 pos def
+  [ 2 3 ] {
+    /lv exch def
+    /a s /spectator /observe Def send s 0 /legal Def send << /definition Def /seat 0 /rng-seed 1 /budget-ms 50 >>
+       /choose lv 1 minimax send def
+    a 10 15 mv bg-equal not (it does not give a man away) bg-assert
+  } forall
+  % with a win in one it plays it: light's last man is blocked after 12-16
+  /s [ 1 1 12 1 5 -1 ] 0 pos def
+  /a s /spectator /observe Def send s 0 /legal Def send << /definition Def /seat 0 /rng-seed 1 /budget-ms 50 >>
+     /choose 2 1 minimax send def
+  s a ap pop
+  s /terminal? Def send (it plays the winning move) bg-assert
+} bg-test
+
+(the budget of the context limits the deepest search, without a clock) {
+  /s << >> /new-state Def send def
+  /o s /spectator /observe Def send def /lg s 0 /legal Def send def
+  /count { % context level -- positions
+    1 minimax /b-st exch def o lg 3 -1 roll /choose b-st send lg exch bg-member? (legal) bg-assert /nodes b-st send
+  } def
+  /small << /definition Def /seat 0 /rng-seed 1 /budget-ms 50 >> 3 count def
+  /large << /definition Def /seat 0 /rng-seed 1 /budget-ms 1000 >> 3 count def
+  /free << /definition Def /seat 0 /rng-seed 1 >> 3 count def
+  /two << /definition Def /seat 0 /rng-seed 1 /budget-ms 50 >> 2 count def
+  small large lt (a small budget stops level 3 after its first search) bg-assert
+  large free (no budget is the same as a large one) bg-assert-equal
+  small two (and then it has searched what level 2 does) bg-assert-equal
+  << /definition Def /seat 0 /rng-seed 1 /budget-ms 50 >> 3 count small (the same budget, the same search) bg-assert-equal
+} bg-test
+
+(same seed, same game; another seed, another game) {
+  /play { % seed -- match
+    /p-seed exch def
+    /p-m << >> p-seed new-match def
+    p-m [ 1 p-seed minimax << /seed p-seed 1 add >> /random exch strategy ] 60 bg-play pop
+    p-m
+  } def
+  /a 31 play def /b 31 play def /c 32 play def
+  a bg-match-log b bg-match-log (same log) bg-assert-equal
+  /snapshot a send /snapshot b send (same snapshot) bg-assert-equal
+  a bg-match-log c bg-match-log bg-equal not (a different seed gives a different game) bg-assert
+  % replaying the log reproduces the state and the version
+  /snap /snapshot a send def
+  /r Def snap bg-match-replay def
+  /snapshot r send snap (replay equals the original) bg-assert-equal
+  % and both go on the same way
+  [ a r ] { [ 2 1 minimax 2 2 minimax ] 30 bg-play pop } forall
+  /snapshot r send /snapshot a send (same continuation after replay) bg-assert-equal
+} bg-test
+
+(restore in the middle of a multi-jump, then play on) {
+  % play random games until a turn is left with a jump to finish
+  /found false def
+  [ 11 12 13 14 15 16 17 18 ] {
+    found { pop } {
+      /m << >> 3 -1 roll new-match def
+      /ss 5 6 randoms def
+      400 { m ss bg-play-step /ok get not { exit } if /state m send /jumper get null ne { /found true def exit } if } repeat
+    } ifelse
+  } forall
+  found (a game reached the middle of a multi-jump) bg-assert
+  /snap /snapshot m send def
+  snap /state get /jumper get null ne (the snapshot is in mid-jump) bg-assert
+  /m2 Def snap bg-match-restore def
+  [ m m2 ] { [ 2 1 minimax 2 2 minimax ] 40 bg-play pop } forall
+  /snapshot m2 send /snapshot m send (the restored match plays the same game) bg-assert-equal
+  % the first action after the restore was the forced continuation by the same seat
+  /e m bg-match-log snap /version get get def
+  e /action get /from get snap /state get /jumper get (the jumper went on) bg-assert-equal
+  e /actor get snap /state get /turn get (same seat) bg-assert-equal
+} bg-test
+
+(full games between strategies) {
+  [ [ (minimax 2 v random) { 2 1 minimax } { << /seed 2 >> /random exch strategy } 0 ]
+    [ (random v minimax 2) { << /seed 3 >> /random exch strategy } { 2 4 minimax } 1 ]
+    [ (minimax 1 v minimax 2) { 1 5 minimax } { 2 6 minimax } null ]
+    [ (minimax 3 v minimax 2) { 3 7 minimax } { 2 8 minimax } null ]
+    [ (random v random) { << /seed 9 >> /random exch strategy } { << /seed 10 >> /random exch strategy } null ]
+  ] {
+    aload pop /expect exch def /mk1 exch def /mk0 exch def /label exch def
+    /m << >> 2026 new-match def
+    /ss [ mk0 mk1 ] def
+    /t0 realtime def
+    /n m ss 5000 bg-play def
+    /ms realtime t0 sub def
+    /st /state m send def
+    st /terminal? Def send (terminal) bg-assert
+    st /phase get /game-over (game over) bg-assert-equal
+    st /result get /kind get dup /win eq exch /draw eq or (won or drawn) bg-assert
+    st /returns Def send dup 0 get exch 1 get add 0 (zero sum) bg-assert-equal
+    expect null ne { st /winner get expect (the search beats the random player) bg-assert-equal } if
+    m ss bg-play-step /error get /terminal (no action after the end) bg-assert-equal
+    /snapshot m send bg-plain? (snapshot is plain data) bg-assert
+    Def /snapshot m send bg-match-replay /state exch send st (the whole game replays) bg-assert-equal
+    (    ) print label print (: ) print n 8 string cvs print ( actions, ) print st /ply get 8 string cvs print ( turns, ) print
+    st /result get /kind get 8 string cvs print ( \() print st /result get /reason get 16 string cvs print (\)) print
+    st /winner get null ne { (, seat ) print st /winner get 4 string cvs print } if
+    (, ) print ms 8 string cvs print ( ms\n) print
+  } forall
+} bg-test
+
+(king against king runs into a draw rule) {
+  /results [ ] def
+  [ 1 2 3 ] {
+    /seed exch def
+    % a set-up position given in the config, so that the match replays from its log
+    /m << /board [ 5 2 28 -2 ] brd /turn 0 >> seed new-match def
+    /n m [ 2 seed minimax 3 seed 50 add minimax ] 2000 bg-play def
+    /st /state m send def
+    st /terminal? Def send (terminal) bg-assert
+    st /quiet get st /draw-moves get 2 mul le (never past the limit) bg-assert
+    /results [ results aload pop st /result get /reason get ] def
+    st /result get /kind get /draw eq {
+      st /returns Def send [ 0 0 ] (a draw scores nothing) bg-assert-equal
+      st /winner get null (no winner) bg-assert-equal
+    } if
+    Def /snapshot m send bg-match-replay /state exch send st (the game replays, history and all) bg-assert-equal
+  } forall
+  (    king against king, minimax level 2 against level 3: ) print results { 16 string cvs print ( ) print } forall (\n) print
+  results { dup /no-progress eq exch /repetition eq or (drawn) bg-assert } forall
+} bg-test
+
+bg-test-summary

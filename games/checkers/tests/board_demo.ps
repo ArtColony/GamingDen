@@ -1,0 +1,378 @@
+%!PS
+% games/checkers/tests/board_demo.ps: the checkers presentation on its own.
+%
+% Run from the repository root:
+%   .tools/bin/pscat --read-root . --png out.png games/checkers/tests/board_demo.ps
+% or choose a theme and a scene first (games/checkers/tests/gallery.sh does this on stdin):
+%   echo '/DemoTheme /seaside def /DemoScene /jump def (games/checkers/tests/board_demo.ps) run' |
+%     .tools/bin/pscat --read-root . --png out.png -
+%
+% Names read if defined: /DemoTheme (a CheckersThemes name), /DemoScene, /DemoSeat
+% (0, 1 or null), /DemoRoom (a room id under rooms/, or null for a plain backdrop),
+% /DemoFinal (which event /final and /final-sync show), /DemoLiveSteps.
+% Scenes: /sync (a middle game, the local seat to move), /select (a piece pressed: its
+% destinations lit), /drag, /dropped, /illegal-drop, /keys, /keys-submit, /jump (the first
+% leg of a double jump in flight, the captured man on its way out), /multi (after that
+% leg: the jumper selected for the second), /crown (the crowning flourish), /final and
+% /final-sync (an animation run to its end, and the plain /sync of the same observation:
+% the two must be the same picture), /win, /won, /draw, /spectator, /seat1, /unknown,
+% /detach, /live (the real rules: a seeded game played through the presentation), /perf.
+%
+% It builds what the application would: a Surface, its Events and a Timeline, a parent
+% canvas where the room's layout puts the board, and a context for /attach. Every
+% observation, legal array and event comes from the rules (rules.ps), never written by
+% hand. Input is posted in the host's event shapes. The page prints `demo: ok` or
+% `demo: FAIL ...`.
+
+<< /PageSize [1280 800] >> setpagedevice
+(lib/oop.ps) run (lib/canvas.ps) run (lib/events.ps) run (lib/timeline.ps) run
+(sdk/base.ps) run (sdk/pkboardgame.ps) run
+
+/DemoTheme where { pop } { /DemoTheme /walnut def } ifelse
+/DemoScene where { pop } { /DemoScene /sync def } ifelse
+/DemoSeat where { pop } { /DemoSeat 0 def } ifelse
+/DemoLiveSteps where { pop } { /DemoLiveSteps 400 def } ifelse
+/DemoFinal where { pop } { /DemoFinal /moved def } ifelse
+/DemoRoom where { pop } {
+  /DemoRoom (rooms/den/room.ps) status { pop pop pop pop (den) } { null } ifelse def
+} ifelse
+
+% The packages, loaded the way the kernel loads them: each in a dictionary of its own
+% that is not on the dictionary stack afterwards.
+/demo-game (games/checkers/) (game.ps) gd-load-package def
+/demo-def demo-game /GameDefinition get def
+/demo-room DemoRoom null eq { null } {
+  (rooms/) DemoRoom gd-concat (/) gd-concat (room.ps) gd-load-package /RoomDefinition get
+} ifelse def
+/demo-box demo-room null eq { [ 40 150 760 560 ] } { demo-room /layout get /board get } ifelse def
+
+/demo-fails 0 def
+/demo-check { % bool string --
+  exch { pop } { (demo: FAIL ) print = /demo-fails demo-fails 1 add def } ifelse
+} def
+
+% ---- the application's side ---------------------------------------------------
+/demo-screen << /w 1280 /h 800 /rate 30
+  /draw { demo-room null eq {
+            0.13 0.10 0.09 setrgbcolor 0 0 1280 800 rectfill
+          } { demo-room /draw get exec } ifelse }
+>> /new Surface send def
+/demo-ev << /surface demo-screen /strict true >> /new Events send def
+/demo-tl << /rate 30 /strict true >> /new Timeline send def
+demo-screen /attach demo-tl send
+/demo-area << /x demo-box 0 get /y demo-box 1 get /w demo-box 2 get /h demo-box 3 get
+              /clips false /pickable false /tag (board-area) >> /new Canvas send def
+demo-area /adopt demo-screen send
+
+/refresh { /demo-refreshed demo-refreshed 1 add def } def
+/demo-refreshed 0 def
+/demo-submitted [ ] def
+/demo-damage 0 def
+/demo-board demo-game /presentation get exec def
+<< /parent demo-area /timeline demo-tl /events demo-ev /theme DemoTheme
+   /seat DemoSeat /names [ (Jerome) (Sophia) ]
+   % written as an application would write them: plain defs, and a call of a procedure
+   % whose name the presentation also uses inside its own dictionary
+   /submit { /demo-last exch def /demo-submitted [ demo-submitted aload pop demo-last ] def refresh }
+   /damage { /demo-damage demo-damage 1 add def }
+>> /attach demo-board send
+
+% ---- positions, from the rules ---------------------------------------------------
+/demo-state { % [ square value ... ] turn -- state
+  4 dict begin /turn exch def /spec exch def
+  /s << >> /new-state demo-def send def
+  /b s /board get def 0 1 31 { b exch 0 put } for
+  0 2 spec length 2 sub { dup spec exch get 1 sub exch 1 add spec exch get b 3 1 roll put } for
+  s /turn turn put s /ply 31 put
+  s end
+} def
+/demo-obs { /spectator /observe demo-def send } def                 % state -- observation
+/demo-legal { DemoSeat null eq { pop [ ] } { DemoSeat /legal demo-def send } ifelse } def   % state -- legal for the local seat
+/demo-mv { 3 dict begin /to exch def /from exch def << /type /move /from from /to to >> end } def
+/demo-show { dup demo-obs exch demo-legal /sync demo-board send } def     % state --
+% state action -- event     apply it, show the first event; the state is changed
+/demo-play {
+  1 index exch /apply demo-def send 0 get
+  exch dup demo-obs exch demo-legal /on-event demo-board send
+} def
+
+% A middle game, Dark (seat 0) to move, nothing to capture, a king each, three men taken on each side.
+/pos-a { [ 1 1 2 1 3 1 6 1 7 1 9 1 10 1 16 1 19 2   21 -1 22 -1 24 -1 25 -1 26 -1 28 -1 31 -1 32 -1 13 -2 ] 0 demo-state
+         dup /last << /seat 1 /path [ 27 24 ] /captured [ ] >> put } def
+% Dark must capture: 10 over 15 to 19, then 19 over 23 to 26.
+/pos-j { [ 1 1 2 1 3 1 6 1 7 1 9 1 10 1 12 1 20 2   15 -1 23 -1 21 -1 22 -1 25 -1 28 -1 30 -1 31 -1 32 -1 13 -2 ] 0 demo-state
+         dup /last << /seat 1 /path [ 18 15 ] /captured [ ] >> put } def
+% Dark man 26 is one step from the far row.
+/pos-c { [ 1 1 2 1 6 1 10 1 26 1 19 2   21 -1 22 -1 25 -1 28 -1 29 -1 32 -1 13 -2 ] 0 demo-state } def
+% Light to move (for a board seen from seat 1), with a capture: 18 over 14 to 9.
+/pos-s { [ 1 1 2 1 3 1 6 1 7 1 14 1 16 1 19 2   18 -1 21 -1 22 -1 24 -1 25 -1 26 -1 31 -1 32 -1 ] 1 demo-state } def
+% One move from the end: Light's last man will be blocked.
+/pos-w { [ 1 1 12 1 19 2 5 -1 ] 0 demo-state } def
+% One quiet turn from a draw.
+/pos-d { [ 2 2 31 -2 ] 0 demo-state dup /quiet 79 put } def
+
+% ---- helpers -----------------------------------------------------------------------
+/demo-ticks { { /advance demo-screen send } repeat } def        % n --
+/demo-stage { /root-canvas demo-board send /toroot exch send } def   % design x y -- stage x y
+/demo-post { % name designx designy --
+  demo-stage 3 dict begin /py exch def /px exch def /nm exch def
+  << /Name nm /X px /Y py /Button 0 >> end /post demo-ev send
+} def
+% name square --     the event at the centre of a square, as the presentation places it
+/demo-post-sq {
+  //demo-game /ckp-env get begin { ckpst } demo-board send begin sq-xy end end demo-post
+} def
+/demo-key { 1 dict begin /ky exch def << /Name /Key /Key ky /Mods [ ] >> end /post demo-ev send } def   % keyname --
+/demo-char { 1 dict begin /ch exch def << /Name /Key /Key /Char /Char ch /Mods [ ] >> end /post demo-ev send } def   % string --
+/demo-wait { % -- n      run until the presentation is no longer busy
+  0 { /busy? demo-board send not { exit } if 1 demo-ticks 1 add dup 300 gt { exit } if } loop
+} def
+
+% An event and the state it leads to, by name, for /final and /final-sync:
+% [ state-before action ]
+/demo-finals <<
+  /moved { pos-a 9 14 demo-mv }
+  /king-moved { pos-a 19 15 demo-mv }
+  /jump { pos-j 10 19 demo-mv }
+  /crowned { pos-c 26 31 demo-mv }
+  /game-won { pos-w 12 16 demo-mv }
+  /game-drawn { pos-d 2 6 demo-mv }
+>> def
+
+% ---- the scenes -----------------------------------------------------------------------
+/demo-scenes <<
+  /sync {
+    pos-a demo-show
+    demo-damage 0 gt (a sync asks for a repaint) demo-check
+    /demo-d0 demo-damage def 10 demo-ticks
+    demo-damage demo-d0 eq (no repaint is asked for while nothing changes) demo-check
+    pos-a dup 0 /evaluate demo-def send /must-capture get not exch pop (the demo position has no capture) demo-check
+  }
+  /select {
+    pos-a demo-show
+    /Down 10 demo-post-sq 1 demo-ticks /Up 10 demo-post-sq 1 demo-ticks
+    /Move 14 demo-post-sq 1 demo-ticks
+    demo-submitted length 0 eq (selecting submits nothing) demo-check
+    /busy? demo-board send not (a selection is not an animation) demo-check
+  }
+  % every animation ends on the picture /sync gives: gallery.sh compares the two
+  /final {
+    demo-finals DemoFinal get exec /f-act exch def /f-s exch def
+    f-s demo-show
+    f-s f-act /apply demo-def send /f-ev exch def
+    /demo-d0 demo-damage def /demo-n 0 def
+    f-ev {
+      f-s demo-obs f-s demo-legal /on-event demo-board send
+      /demo-n demo-n demo-wait add def
+    } forall
+    demo-n 4 ge demo-n 300 lt and (the animation runs for a while and ends) demo-check
+    demo-damage demo-d0 sub demo-n ge (a repaint is asked for on every tick of an animation) demo-check
+    5 demo-ticks
+  }
+  /final-sync {
+    demo-finals DemoFinal get exec /f-act exch def /f-s exch def
+    f-s f-act /apply demo-def send pop
+    f-s demo-show 5 demo-ticks
+  }
+  /spectator {       % run with /DemoSeat null
+    pos-a demo-show
+    /Down 10 demo-post-sq 1 demo-ticks /Move 14 demo-post-sq 1 demo-ticks /Up 14 demo-post-sq 1 demo-ticks
+    ( ) demo-char 1 demo-ticks /Tab demo-key 1 demo-ticks /Return demo-key 1 demo-ticks
+    pos-j dup 10 19 demo-mv demo-play 30 demo-ticks pop
+    demo-submitted length 0 eq (a spectator submits nothing) demo-check
+  }
+  /seat1 {           % run with /DemoSeat 1: the light pieces are at the bottom
+    pos-s demo-show
+    /Down 18 demo-post-sq 1 demo-ticks /Move 14 demo-post-sq 1 demo-ticks
+    /Move 9 demo-post-sq 1 demo-ticks /Up 9 demo-post-sq 1 demo-ticks
+    demo-submitted length 1 eq { demo-submitted 0 get 18 9 demo-mv bg-equal } { false } ifelse
+      (seat 1 drags its man over 14 to 9) demo-check
+  }
+  /drag {
+    pos-a demo-show
+    /Down 10 demo-post-sq 1 demo-ticks
+    /Move 300 250 demo-post 1 demo-ticks
+    /Move 14 demo-post-sq 1 demo-ticks
+    /busy? demo-board send not (a drag is not an animation) demo-check
+    demo-submitted length 0 eq (nothing is submitted while dragging) demo-check
+  }
+  /dropped {
+    /d-s pos-a def /d-legal d-s demo-legal def
+    d-s demo-obs d-legal /sync demo-board send
+    /Down 10 demo-post-sq 1 demo-ticks
+    /Move 300 250 demo-post 1 demo-ticks
+    /Move 14 demo-post-sq 1 demo-ticks
+    /Up 14 demo-post-sq 1 demo-ticks
+    demo-submitted length 1 eq (a drop on a legal square submits one action) demo-check
+    demo-refreshed 1 eq (the context's /submit ran with its own names, not the presentation's) demo-check
+    demo-submitted length 1 eq {
+      /d-i -1 def 0 1 d-legal length 1 sub { dup d-legal exch get demo-submitted 0 get eq { /d-i exch def } { pop } ifelse } for
+      d-i 0 ge (the action submitted is an element of legal itself) demo-check
+      demo-submitted 0 get 10 14 demo-mv bg-equal (it is 10-14) demo-check
+      d-s demo-submitted 0 get demo-play
+      /busy? demo-board send (a move is an animation) demo-check
+      40 demo-ticks
+      /busy? demo-board send not (the animation ends) demo-check
+    } if
+  }
+  /click-click {
+    /d-s pos-a def d-s demo-show
+    /Down 10 demo-post-sq 1 demo-ticks /Up 10 demo-post-sq 1 demo-ticks
+    /Down 15 demo-post-sq 1 demo-ticks /Up 15 demo-post-sq 1 demo-ticks
+    demo-submitted length 1 eq { demo-submitted 0 get 10 15 demo-mv bg-equal } { false } ifelse
+      (press a piece, then a destination: 10-15) demo-check
+    % a press on a square that is not a destination submits nothing and lets go
+    d-s demo-show
+    /Down 10 demo-post-sq 1 demo-ticks /Up 10 demo-post-sq 1 demo-ticks
+    /Down 18 demo-post-sq 1 demo-ticks /Up 18 demo-post-sq 1 demo-ticks
+    /Down 32 demo-post-sq 1 demo-ticks /Up 32 demo-post-sq 1 demo-ticks
+    demo-submitted length 1 eq (no other action) demo-check
+    /grabbed demo-ev send null eq (the grab is given back) demo-check
+  }
+  /illegal-drop {
+    pos-a demo-show
+    /Down 10 demo-post-sq 1 demo-ticks
+    /Move 300 300 demo-post 1 demo-ticks
+    /Up 18 demo-post-sq 1 demo-ticks
+    demo-submitted length 0 eq (an illegal drop submits nothing) demo-check
+    /busy? demo-board send (the piece is on its way back) demo-check
+    30 demo-ticks
+    /busy? demo-board send not (and arrives) demo-check
+  }
+  /keys {
+    pos-a demo-show
+    /Tab demo-key 1 demo-ticks /Tab demo-key 1 demo-ticks /Tab demo-key 1 demo-ticks /Right demo-key 1 demo-ticks
+  }
+  /keys-submit {
+    /d-s pos-a def /d-legal d-s demo-legal def
+    d-s demo-obs d-legal /sync demo-board send
+    /Return demo-key 1 demo-ticks
+    demo-submitted length 0 eq (Return with nothing selected does nothing) demo-check
+    /Tab demo-key 1 demo-ticks /Return demo-key 1 demo-ticks
+    demo-submitted length 1 eq { demo-submitted 0 get d-legal 0 get eq } { false } ifelse
+      (Tab Return plays the first legal move) demo-check
+    d-s demo-obs d-legal /sync demo-board send
+    /Tab demo-key 1 demo-ticks /Tab demo-key 1 demo-ticks /Right demo-key 1 demo-ticks /Right demo-key 1 demo-ticks
+    ( ) demo-char 1 demo-ticks
+    demo-submitted length 2 eq { d-legal demo-submitted 1 get bg-member? } { false } ifelse
+      (Tab Tab Right Right Space plays a legal move) demo-check
+    demo-submitted length 2 eq {
+      demo-submitted 1 get /from get d-legal 0 get /from get ne (of the second piece) demo-check
+    } if
+    d-s demo-obs d-legal /sync demo-board send
+    /Tab demo-key 1 demo-ticks /Escape demo-key 1 demo-ticks /Return demo-key 1 demo-ticks
+    demo-submitted length 2 eq (Escape lets go) demo-check
+  }
+  /jump { pos-j demo-show pos-j 10 19 demo-mv demo-play 6 demo-ticks
+          /busy? demo-board send (a jump is an animation) demo-check }
+  /multi {
+    /d-s pos-j def d-s demo-show
+    d-s 10 19 demo-mv demo-play demo-wait pop
+    % the jumper is selected: Return plays the only continuation
+    /Return demo-key 1 demo-ticks
+    demo-submitted length 1 eq { demo-submitted 0 get 19 26 demo-mv bg-equal } { false } ifelse
+      (in a multi-jump Return plays the continuation) demo-check
+    % pressing another piece does not let the jumper go
+    /Down 9 demo-post-sq 1 demo-ticks /Up 9 demo-post-sq 1 demo-ticks
+    /Down 26 demo-post-sq 1 demo-ticks /Up 26 demo-post-sq 1 demo-ticks
+    demo-submitted length 2 eq { demo-submitted 1 get 19 26 demo-mv bg-equal } { false } ifelse
+      (nor does a press elsewhere stop it) demo-check
+  }
+  /crown { pos-c demo-show pos-c 26 31 demo-mv demo-play 15 demo-ticks
+           /busy? demo-board send (a crowning is an animation) demo-check }
+  /win {
+    /d-s pos-w def d-s demo-show
+    /d-ev d-s 12 16 demo-mv /apply demo-def send def
+    d-ev 2 get d-s demo-obs d-s demo-legal /on-event demo-board send 9 demo-ticks
+  }
+  /won { /d-s pos-w def d-s 12 16 demo-mv /apply demo-def send pop d-s demo-show }
+  /draw { /d-s pos-d def d-s 2 6 demo-mv /apply demo-def send pop d-s 31 27 demo-mv /apply demo-def send pop d-s demo-show }
+  /unknown {
+    << /type /something-new >> pos-a demo-obs pos-a demo-legal /on-event demo-board send
+    /busy? demo-board send not (an unknown event is not an animation) demo-check
+    << /type /turn-ended /seat 1 >> pos-a demo-obs pos-a demo-legal /on-event demo-board send
+    /busy? demo-board send not (nor is the end of a turn) demo-check
+    null pos-a demo-obs null /on-event demo-board send
+  }
+  /detach {
+    pos-j demo-show pos-j 10 19 demo-mv demo-play 4 demo-ticks
+    /busy? demo-board send (busy before the detach) demo-check
+    /detach demo-board send
+    /busy? demo-board send not (not busy after the detach) demo-check
+    { kids length } demo-area send 0 eq (no canvas left under the parent) demo-check
+    /pending demo-tl send 0 eq (nothing left on the timeline) demo-check
+    5 demo-ticks
+    /Down 400 400 demo-post 1 demo-ticks
+  }
+  % the real rules: a seeded game played through the presentation. The local seat plays
+  % by pressing squares (its strategy chooses, the mouse plays it); the other seat's
+  % actions go straight to the match. Every event is animated to its end.
+  /live {
+    /live-m << /definition demo-def /config << /variant /english /seats 2 >> /seed 11 /id (demo) >> /new Match send def
+    0 (a) /seat live-m send 1 (b) /seat live-m send
+    /live-ss demo-game /Strategies get def
+    /live-mk { 2 dict begin /cfg exch def /id exch def null live-ss { dup /id get id eq { exch pop } { pop } ifelse } forall /make get cfg exch exec end } def
+    /live-st [ /minimax << /seed 3 /level 1 >> live-mk /minimax << /seed 4 /level 2 >> live-mk ] def
+    /live-me DemoSeat null eq { (nobody) } { DemoSeat 0 eq { (a) } { (b) } ifelse } ifelse def
+    live-me /observe live-m send live-me /legal-for live-m send /sync demo-board send
+    /live-events 0 def /live-stop false def /live-clicked 0 def
+    /live-feed { % result --
+      dup /ok get {
+        /events get {
+          live-me /observe live-m send live-me /legal-for live-m send /on-event demo-board send
+          /live-events live-events 1 add def
+          demo-wait pop
+        } forall
+      } { pop /live-stop true def } ifelse
+    } def
+    DemoLiveSteps {
+      live-stop { exit } if
+      /live-who /state live-m send /current demo-def send def
+      live-who /terminal eq { exit } if
+      /live-id live-who 0 eq { (a) } { (b) } ifelse def
+      /live-a live-id /observe live-m send live-id /legal-for live-m send
+        << /definition demo-def /seat live-who /rng-seed live-events /budget-ms 50 >> /choose live-st live-who get send def
+      live-id live-me eq {
+        /live-n0 demo-submitted length def
+        /Down live-a /from get demo-post-sq 1 demo-ticks /Up live-a /from get demo-post-sq 1 demo-ticks
+        /Down live-a /to get demo-post-sq 1 demo-ticks /Up live-a /to get demo-post-sq 1 demo-ticks
+        demo-submitted length live-n0 1 add eq {
+          /live-clicked live-clicked 1 add def
+          demo-submitted live-n0 get live-a bg-equal not { /live-stop true def (demo: FAIL the pressed move is not the chosen one) = } if
+          << /by live-id /action demo-submitted live-n0 get >> /submit live-m send live-feed
+        } { /live-stop true def (demo: FAIL pressing the squares submitted nothing) = live-a == } ifelse
+      } {
+        << /by live-id /action live-a >> /submit live-m send live-feed
+      } ifelse
+    } repeat
+    live-stop not (the match accepts every action) demo-check
+    live-events 20 gt (events were played) demo-check
+    DemoSeat null ne { live-clicked 10 gt (the local seat played with the mouse) demo-check } if
+    (live: ) print live-events 8 string cvs print ( events, ) print live-clicked 8 string cvs print ( moves by mouse, ) print
+    /state live-m send /phase get 16 string cvs print ( after ) print /state live-m send /ply get 8 string cvs print ( turns\n) print
+    live-me /observe live-m send live-me /legal-for live-m send /sync demo-board send
+  }
+  /perf {
+    pos-a demo-show
+    /Down 10 demo-post-sq 1 demo-ticks /Move 300 250 demo-post 1 demo-ticks
+    /demo-time { % proc n -- ms-per-run
+      2 dict begin /n exch def /p exch def
+      realtime n { gsave p grestore } repeat realtime exch sub n div end
+    } def
+    /paint demo-screen send
+    (perf: full board (static + dynamic), ms: ) print { /paint demo-area send } 40 demo-time =
+    (perf: static art only, ms: ) print { /paint-static demo-board send } 40 demo-time =
+    (perf: dynamic only, ms: ) print { /paint-dynamic demo-board send } 40 demo-time =
+    (perf: a tick with a drag in progress (input + time, no paint), ms: ) print
+      { /Move 310 260 demo-post /advance demo-screen send } 40 demo-time =
+  }
+>> def
+
+demo-scenes DemoScene get exec
+
+/paint demo-screen send
+/errors demo-ev send length 0 eq (an event handler failed) demo-check
+/failures demo-tl send 0 eq (a timeline callback failed) demo-check
+count 0 eq (the operand stack is not empty) demo-check
+demo-fails 0 eq { (demo: ok ) print DemoScene = } if
+showpage

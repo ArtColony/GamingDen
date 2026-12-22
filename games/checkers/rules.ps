@@ -1,0 +1,483 @@
+%!PS
+% games/checkers/rules.ps: English draughts (checkers) as a GameDefinition
+% (docs/contracts/pkboardgame.md section 2; the state, actions and events are in
+% games/checkers/SCHEMA.md). Needs lib/oop.ps and sdk/pkboardgame.ps.
+% Leaves /GameDefinition in the current (package) dictionary.
+%
+% The engine is a set of plain procedures in the dictionary `ckr`; each method of the
+% definition opens `ckr` and calls one. The engine keeps its working names in `ckr`, so
+% it is not reentrant across messages and never calls out. The procedures that recurse
+% (jdfs, perft-r, and the search in strategy.ps) keep what belongs to one level on the
+% operand stack.
+%
+% Squares are the standard 1..32 in actions, events and text; inside the engine a square
+% is its board index 0..31. Row r = index / 4 (row 0 holds squares 1-4), and the dark
+% square k of a row is in column 2k+1 on even rows and 2k on odd rows. Seat 0 (Dark)
+% starts on 1-12, moves first and moves toward higher numbers; seat 1 (Light) starts on
+% 21-32. Board values: 1 man, 2 king for seat 0; -1, -2 for seat 1.
+% Directions: 0 row+1 col-1, 1 row+1 col+1, 2 row-1 col-1, 3 row-1 col+1.
+
+/ckr 240 dict def
+ckr begin
+
+/NB 128 array def      % NB[sq*4+d]   the neighbour in direction d, or -1
+/JP 128 array def      % JP[sq*4+d]   the square two away in direction d, or -1
+/MIDT 1024 array def   % MIDT[a*32+b] the square jumped over going a -> b, or -1
+0 1 127 { dup NB exch -1 put JP exch -1 put } for
+0 1 1023 { MIDT exch -1 put } for
+/DR [ 1 1 -1 -1 ] def  /DC [ -1 1 -1 1 ] def
+
+/rc2i { % r c -- index | -1
+  2 copy 0 lt exch 0 lt or 2 index 7 gt or 1 index 7 gt or { pop pop -1 } {
+    2 copy add 2 mod 1 eq { 2 idiv exch 4 mul add } { pop pop -1 } ifelse
+  } ifelse
+} bind def
+/i2rc { dup 4 idiv exch 4 mod 2 mul 1 index 2 mod 0 eq { 1 add } if } bind def   % index -- r c
+
+0 1 31 {
+  /t-i exch def
+  t-i i2rc /t-c exch def /t-r exch def
+  0 1 3 {
+    /t-d exch def
+    /t-n t-r DR t-d get add t-c DC t-d get add rc2i def
+    NB t-i 4 mul t-d add t-n put
+    t-n 0 ge {
+      /t-j t-r DR t-d get 2 mul add t-c DC t-d get 2 mul add rc2i def
+      JP t-i 4 mul t-d add t-j put
+      t-j 0 ge { MIDT t-i 32 mul t-j add t-n put } if
+    } if
+  } for
+} for
+
+/START [ 1 1 1 1  1 1 1 1  1 1 1 1  0 0 0 0  0 0 0 0  -1 -1 -1 -1  -1 -1 -1 -1  -1 -1 -1 -1 ] def
+
+% The position being worked on: B the board array, sg +1 when seat 0 is the mover, -1
+% for seat 1 (so `B i get sg mul` is positive for the mover's pieces).
+/B START def  /sg 1 def
+
+/set-pos { % state --
+  dup /board get /B exch def /turn get 0 eq { 1 } { -1 } ifelse /sg exch def
+} bind def
+
+/dir-range { % sq -- d0 d1      the directions the mover's piece on sq may take
+  B exch get sg mul 2 eq { 0 3 } { sg 0 gt { 0 1 } { 2 3 } ifelse } ifelse
+} bind def
+
+% Single steps, left on the stack. A man moves and captures forward only, a king one
+% square in any direction; a capture jumps an adjacent opposing piece onto the empty
+% square behind it.
+/jumps-from { % sq -- to ...
+  dup dir-range 1 exch {
+    1 index 4 mul add
+    dup NB exch get
+    dup 0 lt { pop pop } {
+      B exch get sg mul 0 ge { pop } {
+        JP exch get dup 0 lt { pop } {
+          dup B exch get 0 ne { pop } { exch } ifelse
+        } ifelse
+      } ifelse
+    } ifelse
+  } for
+  pop
+} bind def
+
+/steps-from { % sq -- to ...
+  dup dir-range 1 exch {
+    1 index 4 mul add NB exch get
+    dup 0 lt { pop } { dup B exch get 0 ne { pop } { exch } ifelse } ifelse
+  } for
+  pop
+} bind def
+
+/any-jump? { % -- bool      the mover has a capture
+  false 0 1 31 {
+    dup B exch get sg mul 0 gt {
+      mark exch jumps-from counttomark 0 gt { cleartomark pop true exit } if pop
+    } { pop } ifelse
+  } for
+} bind def
+
+/any-move? { % -- bool      the mover has a capture or a move
+  false 0 1 31 {
+    dup B exch get sg mul 0 gt {
+      dup mark exch jumps-from counttomark 0 gt { cleartomark pop pop true exit } if pop
+      mark exch steps-from counttomark 0 gt { cleartomark pop true exit } if pop
+    } { pop } ifelse
+  } for
+} bind def
+
+% ---- whole turns: [ from to to ... ] in board indices ---------------------------------
+% Captures are compulsory; a multi-jump goes on until the piece has no further capture,
+% except that a man reaching the far row is crowned and stops. Every way of jumping is
+% a turn (there is no rule to take the most pieces).
+
+/PATH 16 array def  /RES 128 array def  /RN 0 def
+/jp-v 0 def /jp-man false def /jp-d0 0 def /jp-d1 0 def
+
+/record-path { % n --      PATH[0..n] is a turn
+  1 add PATH 0 3 -1 roll getinterval dup length array copy
+  RN RES length eq { RES length 2 mul array dup 0 RES putinterval /RES exch def } if
+  RES RN 3 -1 roll put /RN RN 1 add def
+} bind def
+
+/jdfs { % sq depth --      the piece jp-v stands on sq after `depth` jumps
+  false jp-d0 1 jp-d1 {                  % sq depth found d
+    3 index 4 mul add
+    dup NB exch get                      % sq depth found idx n
+    dup 0 lt { pop pop } {
+      dup B exch get sg mul 0 ge { pop pop } {
+        exch JP exch get                 % sq depth found n t
+        dup 0 lt { pop pop } {
+          dup B exch get 0 ne { pop pop } {
+            1 index B exch get           % sq depth found n t cv
+            B 3 index 0 put  B 6 index 0 put  B 2 index jp-v put
+            PATH 5 index 1 add 3 index put
+            jp-man { 1 index sg 0 gt { 28 ge } { 4 lt } ifelse } { false } ifelse
+              { 4 index 1 add record-path } { 1 index 5 index 1 add jdfs } ifelse
+            B 2 index 0 put  B 6 index jp-v put  B 3 index 2 index put
+            pop pop pop pop true
+          } ifelse
+        } ifelse
+      } ifelse
+    } ifelse
+  } for
+  { pop pop } { dup 0 gt { record-path } { pop } ifelse pop } ifelse
+} bind def
+
+/jd-root { % sq --
+  dup B exch get /jp-v exch def
+  /jp-man jp-v sg mul 1 eq def
+  jp-man { sg 0 gt { 0 1 } { 2 3 } ifelse } { 0 3 } ifelse /jp-d1 exch def /jp-d0 exch def
+  PATH 0 2 index put 0 jdfs
+} bind def
+
+/turn-list { % only -- [ path ... ]     only: -1, or the square that must go on jumping
+  /RN 0 def
+  dup 0 ge { jd-root } {
+    pop
+    0 1 31 { dup B exch get sg mul 0 gt { jd-root } { pop } ifelse } for
+    RN 0 eq {
+      0 1 31 {
+        dup B exch get sg mul 0 gt {
+          dup [ exch steps-from ] { PATH 0 3 index put PATH 1 3 -1 roll put 1 record-path } forall pop
+        } { pop } ifelse
+      } for
+    } if
+  } ifelse
+  RES 0 RN getinterval dup length array copy
+} bind def
+
+/play-turn { % path --      on B, for the mover
+  dup 0 get B exch get                   % path v
+  B 2 index 0 get 0 put
+  1 1 3 index length 1 sub {
+    2 index exch 2 copy 1 sub get 32 mul 3 1 roll get add MIDT exch get
+    dup 0 ge { B exch 0 put } { pop } ifelse
+  } for
+  exch dup length 1 sub get              % v last
+  1 index abs 1 eq { dup sg 0 gt { 28 ge } { 4 lt } ifelse { exch 2 mul exch } if } if
+  B exch 3 -1 roll put
+} bind def
+
+/perft-r { % depth only -- n      positions after `depth` whole turns
+  1 index 0 le { pop pop 1 } {
+    turn-list                            % depth turns
+    1 index 1 eq { length exch pop } {
+      0 exch {                           % depth n turn
+        B exch
+        B 32 array copy /B exch def play-turn
+        /sg sg neg def
+        2 index 1 sub -1 perft-r         % depth n oldB count
+        /sg sg neg def
+        exch /B exch def add
+      } forall
+      exch pop
+    } ifelse
+  } ifelse
+} bind def
+
+% ---- strings ----------------------------------------------------------------------
+/s+ { % a b -- ab
+  2 copy length exch length add string
+  dup 0 4 index putinterval
+  dup 3 index length 3 index putinterval
+  3 1 roll pop pop
+} bind def
+/n2s { 12 string cvs } bind def
+/SIDE [ (Dark) (Light) ] def
+
+/pos-key { % -- string      the position and the side to move (B, sg)
+  33 string 0 1 31 { dup B exch get 67 add 2 index 3 1 roll put } for
+  dup 32 sg 0 gt { 48 } { 49 } ifelse put
+} bind def
+
+/jumper-of { /jumper get dup null eq { pop -1 } { 1 sub } ifelse } bind def   % state -- only
+
+% ---- the contract messages ----------------------------------------------------------
+/k-new-state { % config -- state
+  /ns-c exch def
+  <<
+    /schema 1 /game /checkers
+    /variant ns-c /variant known { ns-c /variant get } { /english } ifelse
+    /board ns-c /board known { [ ns-c /board get aload pop ] } { [ START aload pop ] } ifelse
+    /turn ns-c /turn known { ns-c /turn get } { 0 } ifelse
+    /phase /play /jumper null
+    /ply 0 /quiet 0
+    /draw-moves ns-c /draw-moves known { ns-c /draw-moves get } { 40 } ifelse
+    /history [ ]
+    /last null /winner null /result null
+  >>
+} bind def
+
+/k-current { dup /phase get /play eq { /turn get } { pop /terminal } ifelse } bind def
+/k-actors { dup /phase get /play eq { [ exch /turn get ] } { pop [ ] } ifelse } bind def
+
+/mk-move { % from to -- action      (indices in, square numbers out)
+  3 dict dup /type /move put dup /to 4 -1 roll 1 add put dup /from 4 -1 roll 1 add put
+} bind def
+/mk-acts { % [to ...] from -- action ...
+  exch { 1 index exch mk-move exch } forall pop
+} bind def
+
+/k-legal { % state seat -- [actions]
+  /lg-seat exch def /lg-s exch def
+  lg-s /phase get /play ne lg-seat lg-s /turn get ne or { [ ] } {
+    lg-s set-pos
+    [ lg-s /jumper get dup null ne {
+        1 sub dup [ exch jumps-from ] exch mk-acts
+      } {
+        pop
+        0 1 31 { dup B exch get sg mul 0 gt { dup [ exch jumps-from ] exch mk-acts } { pop } ifelse } for
+        counttomark 0 eq {
+          0 1 31 { dup B exch get sg mul 0 gt { dup [ exch steps-from ] exch mk-acts } { pop } ifelse } for
+        } if
+      } ifelse
+    ]
+  } ifelse
+} bind def
+
+/end-game { % winner-or-null reason -- event
+  /eg-r exch def /eg-w exch def
+  S /phase /game-over put
+  S /winner eg-w put
+  S /result 2 dict dup /kind eg-w null eq { /draw } { /win } ifelse put dup /reason eg-r put put
+  eg-w null eq {
+    << /type /game-drawn /reason eg-r >>
+  } {
+    << /type /game-won /seat eg-w /reason eg-r /points 1 >>
+  } ifelse
+} bind def
+
+/k-apply { % state action -- [events]
+  /A exch def /S exch def
+  S set-pos
+  /ap-seat S /turn get def
+  /ap-f A /from get 1 sub def /ap-t A /to get 1 sub def
+  /ap-v B ap-f get def
+  /ap-king ap-v abs 2 eq def
+  /ap-mid MIDT ap-f 32 mul ap-t add get def
+  /ap-capv ap-mid 0 ge { B ap-mid get } { 0 } ifelse def
+  B ap-f 0 put
+  ap-mid 0 ge { B ap-mid 0 put } if
+  /ap-crown ap-king not ap-t sg 0 gt { 28 ge } { 4 lt } ifelse and def
+  B ap-t ap-crown { ap-v 2 mul } { ap-v } ifelse put
+  /ap-more ap-mid 0 ge ap-crown not and {
+    mark ap-t jumps-from counttomark 0 gt { cleartomark true } { pop false } ifelse
+  } { false } ifelse def
+  % the turn so far
+  S /jumper get null eq S /last get null eq or {
+    S /last << /seat ap-seat /path [ ap-f 1 add ap-t 1 add ] /captured [ ap-mid 0 ge { ap-mid 1 add } if ] >> put
+  } {
+    S /last get dup /path [ 2 index /path get aload pop ap-t 1 add ] put
+    dup /captured [ 2 index /captured get aload pop ap-mid 0 ge { ap-mid 1 add } if ] put pop
+  } ifelse
+  [
+    << /type /moved /seat ap-seat /from ap-f 1 add /to ap-t 1 add /king ap-king
+       /capture ap-mid 0 ge { ap-mid 1 add } { null } ifelse
+       /capture-king ap-capv abs 2 eq /hit ap-mid 0 ge
+       /crowned ap-crown /continues ap-more >>
+    ap-more { S /jumper ap-t 1 add put } {
+      S /jumper null put
+      S /ply S /ply get 1 add put
+      ap-mid 0 ge ap-king not or {
+        S /quiet 0 put S /history [ ] put
+      } {
+        S /quiet S /quiet get 1 add put
+      } ifelse
+      S /turn 1 ap-seat sub put
+      /sg sg neg def
+      << /type /turn-ended /seat ap-seat >>
+      any-move? not {
+        ap-seat
+        false B { sg mul 0 gt { pop true exit } if } forall { /no-moves } { /no-pieces } ifelse
+        end-game
+      } {
+        /ap-key pos-key def
+        /ap-n 1 def
+        S /history get { ap-key eq { /ap-n ap-n 1 add def } if } forall
+        S /history [ S /history get aload pop ap-key ] put
+        ap-n 3 ge { null /repetition end-game } {
+          S /quiet get S /draw-moves get 2 mul ge { null /no-progress end-game } if
+        } ifelse
+      } ifelse
+    } ifelse
+  ]
+} bind def
+
+/k-observe { pop bg-copy dup /public true put } bind def              % state viewer -- observation
+/k-from-observation { bg-copy dup /public undef } bind def             % observation -- state
+
+/k-returns { % state -- [a b]
+  /winner get dup null eq { pop [ 0 0 ] } { 0 eq { [ 1 -1 ] } { [ -1 1 ] } ifelse } ifelse
+} bind def
+
+/k-turns { % state -- [ [sq sq ...] ... ]      every whole turn of the mover, in squares
+  dup /phase get /play ne { pop [ ] } {
+    dup set-pos /B B 32 array copy def
+    jumper-of turn-list [ exch { [ exch { 1 add } forall ] } forall ]
+  } ifelse
+} bind def
+
+/k-perft { % state depth -- n
+  exch dup /phase get /play ne { pop pop 0 } {
+    dup set-pos /B B 32 array copy def
+    jumper-of perft-r
+  } ifelse
+} bind def
+
+/k-describe-action { % state action -- string
+  exch pop
+  dup /type get /move eq {
+    dup /from get n2s
+    1 index /from get 1 sub 32 mul 2 index /to get 1 sub add MIDT exch get 0 ge { (x) } { (-) } ifelse s+
+    exch /to get n2s s+
+  } { /type get 32 string cvs } ifelse
+} bind def
+
+/path-text { % last -- string      11-15, 22x15x8
+  dup /captured get length 0 gt { (x) } { (-) } ifelse /pt-sep exch def
+  () exch /path get { n2s 1 index length 0 gt { pt-sep exch s+ } if s+ } forall
+} bind def
+
+/sq-list { % value -- string      the squares of DB holding that value
+  /sl-v exch def
+  () 0 1 31 { dup DB exch get sl-v eq { 1 add n2s ( ) exch s+ s+ } { pop } ifelse } for
+  dup length 0 eq { pop ( none) } if
+} bind def
+
+/seat-text { dup n2s (seat ) exch s+ ( \() s+ exch SIDE exch get s+ (\)) s+ } bind def   % seat -- (seat 0 (Dark))
+
+/REASONS << /no-pieces (has no pieces left) /no-moves (has no legal move)
+            /repetition (the same position came up three times)
+            /no-progress (too many moves without a capture or a man move) >> def
+
+/k-describe { % observation -- string
+  /ds-s exch def /DB ds-s /board get def
+  (English draughts \(checkers\) on squares 1-32. Seat 0 is Dark, started on 1-12 and moves toward 32; seat 1 is Light, started on 21-32 and moves toward 1.\n)
+  (Dark men:) s+ 1 sq-list s+ (; kings:) s+ 2 sq-list s+ (.\n) s+
+  (Light men:) s+ -1 sq-list s+ (; kings:) s+ -2 sq-list s+ (.\n) s+
+  ds-s /last get null ne {
+    (Last move: ) s+ ds-s /last get path-text s+ ( by ) s+ ds-s /last get /seat get seat-text s+ (.\n) s+
+  } if
+  ds-s /phase get /play eq {
+    (It is ) ds-s /turn get seat-text s+ ('s turn) s+
+    ds-s /jumper get null ne {
+      (; it must go on jumping with the piece on ) s+ ds-s /jumper get n2s s+
+    } {
+      ds-s set-pos any-jump? { (; a capture is available and must be taken) s+ } if
+    } ifelse
+    (.) s+
+    ds-s /quiet get 20 ge {
+      ( ) s+ ds-s /quiet get n2s s+ ( turns without a capture or a man move; the game is drawn at ) s+
+      ds-s /draw-moves get 2 mul n2s s+ (.) s+
+    } if
+  } {
+    ds-s /winner get null eq {
+      (The game is drawn: ) REASONS ds-s /result get /reason get get s+ (.) s+
+    } {
+      (The game is over: ) ds-s /winner get seat-text s+ ( won, because ) s+
+      1 ds-s /winner get sub seat-text s+ ( ) s+ REASONS ds-s /result get /reason get get s+ (.) s+
+    } ifelse
+  } ifelse
+  s+
+} bind def
+
+/count-turns { % seat -- n       how many whole turns the seat would have on DB
+  /B DB 32 array copy def 0 eq { 1 } { -1 } ifelse /sg exch def
+  -1 turn-list length
+} bind def
+
+/k-evaluate { % observation seat -- dict
+  /ev-seat exch def /ev-s exch def /DB ev-s /board get def
+  /ev-men [ 0 0 ] def /ev-kings [ 0 0 ] def /ev-adv [ 0 0 ] def /ev-back [ 0 0 ] def
+  0 1 31 {
+    /ev-i exch def /ev-v DB ev-i get def
+    ev-v 0 ne {
+      /ev-o ev-v 0 gt { 0 } { 1 } ifelse def
+      ev-v abs 2 eq { ev-kings ev-o 2 copy get 1 add put } {
+        ev-men ev-o 2 copy get 1 add put
+        ev-adv ev-o 2 copy get ev-i 4 idiv ev-o 1 eq { 7 exch sub } if add put
+        ev-o 0 eq { ev-i 4 lt } { ev-i 28 ge } ifelse { ev-back ev-o 2 copy get 1 add put } if
+      } ifelse
+    } if
+  } for
+  /ev-opp 1 ev-seat sub def
+  /ev-mine ev-men ev-seat get ev-kings ev-seat get add def
+  /ev-theirs ev-men ev-opp get ev-kings ev-opp get add def
+  /ev-lead ev-men ev-seat get ev-men ev-opp get sub 2 mul
+           ev-kings ev-seat get ev-kings ev-opp get sub 3 mul add 2 div def      % in men; a king counts 1.5
+  /ev-mob [ 0 count-turns 1 count-turns ] def
+  /ev-must false def
+  ev-s /phase get /play eq { ev-s /turn get ev-seat eq { ev-s set-pos /ev-must any-jump? def } if } if
+  <<
+    /men ev-men /kings ev-kings /pieces [ ev-men 0 get ev-kings 0 get add ev-men 1 get ev-kings 1 get add ]
+    /material-lead ev-lead
+    /advancement ev-adv /back-rank ev-back /mobility ev-mob
+    /must-capture ev-must /quiet ev-s /quiet get
+    /summary
+      ev-seat seat-text dup 0 get 32 sub 1 index 0 3 -1 roll put
+      ev-lead 0 eq { ( is level in material) s+ } {
+        ev-lead 0 gt { ( is ahead by ) } { ( is behind by ) } ifelse s+
+        ev-lead abs dup dup cvi eq { cvi } if n2s s+ ( in men \(a king counts 1.5\)) s+
+      } ifelse
+      (: ) s+ ev-men ev-seat get n2s s+ ( men and ) s+ ev-kings ev-seat get n2s s+ ( kings against ) s+
+      ev-men ev-opp get n2s s+ ( men and ) s+ ev-kings ev-opp get n2s s+ ( kings. ) s+
+      ev-back ev-seat get n2s s+ ( of its men still guard its back row. ) s+
+      ev-must { (It must capture now. ) s+ } if
+      ev-s /phase get /play ne {
+        ev-s /winner get null eq { (The game was drawn.) } {
+          ev-s /winner get ev-seat eq { (It won the game.) } { (It lost the game.) } ifelse
+        } ifelse s+
+      } {
+        (It has ) s+ ev-mob ev-seat get n2s s+ ( possible turns, the opponent ) s+ ev-mob ev-opp get n2s s+ (.) s+
+      } ifelse
+  >>
+} bind def
+
+/META << /id /checkers /name (Checkers) /version (0.1.0) /seats [ 2 2 ]
+         /variants [ /english ] /capabilities [ ] /state-schema 1 >> def
+
+end % ckr
+
+% The definition: every message opens the engine dictionary and calls into it.
+/CheckersDefinition Object << >> classbegin
+  /meta             { //ckr begin META bg-copy end } def
+  /new-state        { //ckr begin k-new-state end } def
+  /current          { //ckr begin k-current end } def
+  /actors           { //ckr begin k-actors end } def
+  /legal            { //ckr begin k-legal end } def
+  /chance-outcomes  { pop [ ] } def
+  /apply            { //ckr begin k-apply end } def
+  /clone            { bg-copy } def
+  /observe          { //ckr begin k-observe end } def
+  /terminal?        { /phase get /game-over eq } def
+  /returns          { //ckr begin k-returns end } def
+  /describe-action  { //ckr begin k-describe-action end } def
+  /describe         { //ckr begin k-describe end } def
+  /evaluate         { //ckr begin k-evaluate end } def
+  /turns            { //ckr begin k-turns end } def
+  /perft            { //ckr begin k-perft end } def
+  /from-observation { //ckr begin k-from-observation end } def
+classend def
+
+/GameDefinition << >> /new CheckersDefinition send def

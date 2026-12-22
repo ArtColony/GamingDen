@@ -1,0 +1,132 @@
+%!PS
+% The Match authority with a game that has no chance nodes: who may act, illegal actions,
+% keys, the log, snapshot, restore in the middle of a multi-jump, and replay.
+(games/checkers/tests/prelude.ps) run
+
+(a new match of a game without chance) {
+  /m << >> 42 new-match def
+  /version m send 0 (version 0) bg-assert-equal
+  /state m send /phase get /play (in play at once: no opening chance node) bg-assert-equal
+  m bg-match-log [ ] (empty log) bg-assert-equal
+  (a) /observe m send /public get true (observation) bg-assert-equal
+  (nobody) /observe m send (a) /observe m send (a spectator sees the same) bg-assert-equal
+  (a) /legal-for m send length 7 (seven moves for seat 0) bg-assert-equal
+  (b) /legal-for m send [ ] (none for seat 1) bg-assert-equal
+  (nobody) /legal-for m send [ ] (none for a stranger) bg-assert-equal
+  /advance-chance m send << /ok false /error /not-chance /version 0 >> (there is never a chance node) bg-assert-equal
+  [ 1 2 ] /force-chance m send /error get /not-chance (nor a forced one) bg-assert-equal
+  /version m send 0 (nothing applied) bg-assert-equal
+} bg-test
+
+(illegal actions are rejected) {
+  /m << >> 42 new-match def
+  m (nobody) 11 15 mv do-submit << /ok false /error /not-seated /version 0 >> (not seated) bg-assert-equal
+  m (b) 22 18 mv do-submit /error get /not-your-turn (seat 1 out of turn) bg-assert-equal
+  m (a) 22 18 mv do-submit /error get /illegal (the other side's man) bg-assert-equal
+  m (a) 11 14 mv do-submit /error get /illegal (not a diagonal neighbour) bg-assert-equal
+  m (a) 11 18 mv do-submit /error get /illegal (two squares without a capture) bg-assert-equal
+  m (a) 5 9 mv do-submit /error get /illegal (onto one's own man) bg-assert-equal
+  m (a) 11 7 mv do-submit /error get /illegal (backward) bg-assert-equal
+  m (a) 15 19 mv do-submit /error get /illegal (from an empty square) bg-assert-equal
+  m (a) 0 5 mv do-submit /error get /illegal (square 0) bg-assert-equal
+  m (a) 12 33 mv do-submit /error get /illegal (square 33) bg-assert-equal
+  m (a) << /type /move /from 11 /to 15 /extra 1 >> do-submit /error get /illegal (extra key) bg-assert-equal
+  m (a) << /type /pass >> do-submit /error get /illegal (no such action) bg-assert-equal
+  m (a) << /type /chance /outcome [ 1 ] >> do-submit /error get /illegal (a chance action from a seat) bg-assert-equal
+  /version m send 0 (nothing applied) bg-assert-equal
+  /state m send << >> /new-state Def send (the state is untouched) bg-assert-equal
+  m (a) 11 15 mv do-submit /ok get (11-15) bg-assert
+  m (a) 10 14 mv do-submit /error get /not-your-turn (one move a turn) bg-assert-equal
+  /r m (b) 22 18 mv do-submit def
+  r /ok get (22-18) bg-assert
+  r /entry get << /seq 1 /actor 1 /by (b) /action 22 18 mv
+                  /events [ << /type /moved /seat 1 /from 22 /to 18 /king false /capture null /capture-king false
+                               /hit false /crowned false /continues false >>
+                            << /type /turn-ended /seat 1 >> ] >> (log entry) bg-assert-equal
+  % a capture is on: every other move is refused
+  m (a) 10 14 mv do-submit /error get /illegal (a quiet move when a capture is compulsory) bg-assert-equal
+  m (a) 15 19 mv do-submit /error get /illegal (another quiet move) bg-assert-equal
+  m (a) 15 22 mv do-submit /ok get (the capture) bg-assert
+  /version m send 3 (three actions) bg-assert-equal
+  % stale and idempotent commands
+  /submit-with { 4 dict begin /w-cmd exch def /w-m exch def w-cmd /submit w-m send end } def
+  m << /by (b) /action 25 18 mv /expect 2 >> submit-with << /ok false /error /stale /version 3 >> (stale) bg-assert-equal
+  /r m << /by (b) /action 25 18 mv /expect 3 /key (k-1) >> submit-with def
+  r /ok get (applied) bg-assert
+  /d m << /by (b) /action 25 18 mv /key (k-1) >> submit-with def
+  d /duplicate get true (the same key again is a duplicate) bg-assert-equal
+  d /entry get r /entry get (same entry) bg-assert-equal
+  /version m send 4 (applied once) bg-assert-equal
+} bg-test
+
+(in the middle of a multi-jump) {
+  /m [ 1 1 4 1 6 -1 14 -1 15 -1 32 -1 ] 0 pos match-at def
+  m (a) 4 8 mv do-submit /error get /illegal (a quiet move is refused) bg-assert-equal
+  m (a) 1 10 mv do-submit /ok get (the first jump) bg-assert
+  m (b) 32 27 mv do-submit /error get /not-your-turn (the other seat must wait) bg-assert-equal
+  m (a) 4 8 mv do-submit /error get /illegal (another piece may not move) bg-assert-equal
+  m (a) 10 6 mv do-submit /error get /illegal (not back where it came from) bg-assert-equal
+  m (a) 10 15 mv do-submit /error get /illegal (the jump must be completed, not a step) bg-assert-equal
+  (a) /legal-for m send [ 10 19 mv 10 17 mv ] same-set? (the two continuations) bg-assert
+  % snapshot here, restore, and finish in both
+  /snap /snapshot m send def
+  snap bg-plain? (the snapshot is plain data) bg-assert
+  snap /state get /jumper get 10 (the snapshot holds the jumper) bg-assert-equal
+  snap /game get /checkers (game id) bg-assert-equal
+  /m2 Def snap bg-match-restore def
+  /state m2 send /state m send (the restored state) bg-assert-equal
+  (a) /legal-for m2 send [ 10 19 mv 10 17 mv ] same-set? (the same continuations after restore) bg-assert
+  m2 (a) 4 8 mv do-submit /error get /illegal (still only the jumper) bg-assert-equal
+  m2 (b) 32 27 mv do-submit /error get /not-your-turn (still seat 0) bg-assert-equal
+  [ m m2 ] { /mm exch def
+    mm (a) 10 17 mv do-submit /ok get (the second jump) bg-assert
+    mm (b) 32 27 mv do-submit /ok get (the reply) bg-assert
+  } forall
+  /snapshot m2 send /snapshot m send (both matches are the same) bg-assert-equal
+  /state m send /board get [ 4 1 17 1 15 -1 27 -1 ] brd (the position) bg-assert-equal
+  % a snapshot survives a round trip through a copy, as it would through JSON
+  /m3 Def /snapshot m send bg-copy bg-match-restore def
+  /snapshot m3 send /snapshot m send (copy of a snapshot) bg-assert-equal
+} bg-test
+
+(replay from the log) {
+  /m << >> 9 new-match def
+  [ [ (a) 11 15 ] [ (b) 22 18 ] [ (a) 15 22 ] [ (b) 25 18 ] [ (a) 8 11 ] [ (b) 29 25 ] [ (a) 4 8 ] ] {
+    aload pop mv m 3 1 roll do-submit /ok get (accepted) bg-assert
+  } forall
+  /snap /snapshot m send def
+  snap /log get length 7 (seven entries) bg-assert-equal
+  snap /log get { /actor get /chance ne (no chance entry in the log) bg-assert } forall
+  /r Def snap bg-match-replay def
+  /snapshot r send snap (the replay equals the original) bg-assert-equal
+  /state r send /last get << /seat 0 /path [ 4 8 ] /captured [ ] >> (the last move) bg-assert-equal
+  % a log with an illegal action in it does not replay
+  /bad snap bg-copy def
+  bad /log get 2 get /action 10 14 mv put
+  { Def bad bg-match-replay pop } stopped (a tampered log is refused) bg-assert
+  $error /command get /bg-replay-mismatch (bg-replay-mismatch) bg-assert-equal
+  % nor does one whose state was changed
+  /bad snap bg-copy def
+  bad /state get /board get 0 2 put
+  { Def bad bg-match-replay pop } stopped (a tampered state is refused) bg-assert
+} bg-test
+
+(the end of the game in a match) {
+  /m [ 1 1 12 1 5 -1 ] 0 pos match-at def
+  /heard [ ] def
+  { /heard-e exch def /heard [ heard aload pop heard-e ] def } /listen m send
+  /r m (a) 12 16 mv do-submit def
+  r /ok get (the winning move) bg-assert
+  r /events get 2 get /type get /game-won (game won) bg-assert-equal
+  heard length 1 (the listener heard one entry) bg-assert-equal
+  heard 0 get r /entry get (the entry) bg-assert-equal
+  m (b) 5 1 mv do-submit << /ok false /error /terminal /version 1 >> (nothing after the end) bg-assert-equal
+  m (a) 16 19 mv do-submit /error get /terminal (for either seat) bg-assert-equal
+  /advance-chance m send /error get /terminal (nor a chance draw) bg-assert-equal
+  (a) /legal-for m send [ ] (nothing legal) bg-assert-equal
+  /state m send /returns Def send [ 1 -1 ] (returns) bg-assert-equal
+  /snapshot m send /state get /result get << /kind /win /reason /no-moves >> (the result is in the snapshot) bg-assert-equal
+  Def /snapshot m send bg-match-restore /state exch send /terminal? Def send (a finished match restores finished) bg-assert
+} bg-test
+
+bg-test-summary

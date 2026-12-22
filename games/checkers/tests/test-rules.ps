@@ -1,0 +1,343 @@
+%!PS
+% The rules of English draughts on hand-built positions: moves, compulsory captures,
+% multi-jumps, crowning, kings, the end of the game and the draws.
+% Squares (docs: games/checkers/SCHEMA.md):   row 0:  1  2  3  4     columns 1 3 5 7
+%                                             row 1:  5  6  7  8     columns 0 2 4 6
+%                                             ...     row 7: 29 30 31 32
+(games/checkers/tests/prelude.ps) run
+
+(the definition describes itself) {
+  /m /meta Def send def
+  m /id get /checkers (id) bg-assert-equal
+  m /seats get [ 2 2 ] (two seats) bg-assert-equal
+  m /variants get [ /english ] (variant) bg-assert-equal
+  m /capabilities get /chance bg-member? not (no chance) bg-assert
+  m /state-schema get 1 (schema) bg-assert-equal
+  m bg-plain? (meta is plain data) bg-assert
+} bg-test
+
+(the initial position) {
+  /s << >> /new-state Def send def
+  s bg-plain? (plain data) bg-assert
+  s /schema get 1 (schema) bg-assert-equal
+  s /game get /checkers (game) bg-assert-equal
+  s /variant get /english (variant) bg-assert-equal
+  s 0 pieces 12 (twelve dark) bg-assert-equal
+  s 1 pieces 12 (twelve light) bg-assert-equal
+  s /current Def send 0 (seat 0 moves first) bg-assert-equal
+  s /actors Def send [ 0 ] (actors) bg-assert-equal
+  s /terminal? Def send not (not terminal) bg-assert
+  s /returns Def send [ 0 0 ] (returns) bg-assert-equal
+  s /chance-outcomes Def send [ ] (no chance outcomes) bg-assert-equal
+  s 0 moves [ [ 9 13 ] [ 9 14 ] [ 10 14 ] [ 10 15 ] [ 11 15 ] [ 11 16 ] [ 12 16 ] ] same-set? (seven opening moves) bg-assert
+  s 1 /legal Def send [ ] (nothing for seat 1) bg-assert-equal
+  s /spectator /legal Def send [ ] (nothing for a spectator) bg-assert-equal
+  s 0 /legal Def send { bg-plain? (an action is plain data) bg-assert } forall
+} bg-test
+
+(a set-up position from the config) {
+  /s << /board [ 18 2 14 -1 32 -1 ] brd /turn 1 /draw-moves 10 >> /new-state Def send def
+  s /board get [ 18 2 14 -1 32 -1 ] brd (the board) bg-assert-equal
+  s /turn get 1 (the side to move) bg-assert-equal
+  s /draw-moves get 10 (the draw limit) bg-assert-equal
+  s 1 moves [ [ 14 9 ] [ 14 10 ] [ 32 27 ] [ 32 28 ] ] same-set? (its moves) bg-assert
+  /c << /board [ 18 2 14 -1 32 -1 ] brd >> def
+  /s c /new-state Def send def
+  s 18 9 mv ap pop
+  c /board get [ 18 2 14 -1 32 -1 ] brd (the config is not changed by play) bg-assert-equal
+} bg-test
+
+(a move, and the text of it) {
+  /s << >> /new-state Def send def
+  s 11 15 mv /describe-action Def send (11-15) (notation) bg-assert-equal
+  /ev s 11 15 mv ap def
+  ev length 2 (two events) bg-assert-equal
+  ev 0 get << /type /moved /seat 0 /from 11 /to 15 /king false /capture null /capture-king false
+              /hit false /crowned false /continues false >> (moved) bg-assert-equal
+  ev 1 get << /type /turn-ended /seat 0 >> (turn ended) bg-assert-equal
+  ev bg-plain? (events are plain data) bg-assert
+  s /board get 10 get 0 (11 is empty) bg-assert-equal
+  s /board get 14 get 1 (a dark man on 15) bg-assert-equal
+  s /turn get 1 (seat 1 to move) bg-assert-equal
+  s /ply get 1 (one turn played) bg-assert-equal
+  s /last get << /seat 0 /path [ 11 15 ] /captured [ ] >> (last) bg-assert-equal
+  s 1 moves [ [ 21 17 ] [ 22 17 ] [ 22 18 ] [ 23 18 ] [ 23 19 ] [ 24 19 ] [ 24 20 ] ] same-set? (seven replies) bg-assert
+} bg-test
+
+(a capture is compulsory) {
+  /s << >> /new-state Def send def
+  s 11 15 mv ap pop s 22 18 mv ap pop
+  s 0 moves [ [ 15 22 ] ] (only the capture is legal) bg-assert-equal
+  s 15 22 mv /describe-action Def send (15x22) (notation) bg-assert-equal
+  /ev s 15 22 mv ap def
+  ev 0 get /capture get 18 (the man on 18 is taken) bg-assert-equal
+  ev 0 get /hit get true (hit) bg-assert-equal
+  ev 0 get /continues get false (no further jump) bg-assert-equal
+  s /board get 17 get 0 (18 is empty) bg-assert-equal
+  s 1 pieces 11 (eleven light) bg-assert-equal
+  s /last get << /seat 0 /path [ 15 22 ] /captured [ 18 ] >> (last) bg-assert-equal
+  % the recapture is compulsory too, with a choice of two
+  s 1 moves [ [ 25 18 ] [ 26 17 ] ] same-set? (two recaptures and nothing else) bg-assert
+  s /turns Def send [ [ 25 18 ] [ 26 17 ] ] same-set? (/turns agrees) bg-assert
+} bg-test
+
+(a man moves and captures forward only) {
+  % dark man on 18, light man on 14 behind it with 9 empty: no capture
+  /s [ 18 1 14 -1 32 -1 ] 0 pos def
+  s 0 moves [ [ 18 22 ] [ 18 23 ] ] same-set? (forward moves only) bg-assert
+  % light moves toward 1
+  /s [ 18 1 14 -1 ] 1 pos def
+  s 1 moves [ [ 14 9 ] [ 14 10 ] ] same-set? (light moves up the board) bg-assert
+  % a man on the edge has one move
+  /s [ 13 1 32 -1 ] 0 pos def
+  s 0 moves [ [ 13 17 ] ] (edge) bg-assert-equal
+  % a blocked man: own piece in front, and an opposing piece that cannot be jumped
+  /s [ 4 1 13 1 17 1 22 -1 21 -1 26 -1 ] 0 pos def
+  s 0 moves [ [ 4 8 ] ] (13 and 17 are blocked) bg-assert-equal
+} bg-test
+
+(a multi-jump is finished by the same piece) {
+  % dark man 1 jumps 6 to 10, then either 15 to 19 or 14 to 17; dark man 4 could move too
+  /s [ 1 1 4 1 6 -1 14 -1 15 -1 32 -1 ] 0 pos def
+  s 0 moves [ [ 1 10 ] ] (the jump is the only legal step) bg-assert-equal
+  s /turns Def send [ [ 1 10 19 ] [ 1 10 17 ] ] same-set? (two whole turns) bg-assert
+  /ev s 1 10 mv ap def
+  ev length 1 (one event: the turn goes on) bg-assert-equal
+  ev 0 get /continues get true (continues) bg-assert-equal
+  ev 0 get /capture get 6 (6 is taken) bg-assert-equal
+  s /turn get 0 (still seat 0) bg-assert-equal
+  s /jumper get 10 (the piece on 10 must go on) bg-assert-equal
+  s /ply get 0 (the turn is not over) bg-assert-equal
+  s /current Def send 0 (current) bg-assert-equal
+  s 0 moves [ [ 10 19 ] [ 10 17 ] ] same-set? (only that piece, only jumps) bg-assert
+  s 1 moves [ ] (nothing for the other seat) bg-assert-equal
+  s /turns Def send [ [ 10 19 ] [ 10 17 ] ] same-set? (/turns from the middle of the jump) bg-assert
+  s /spectator /observe Def send /describe Def send (must go on jumping with the piece on 10) search
+    { pop pop pop true } { pop false } ifelse (the description says so) bg-assert
+  /ev s 10 19 mv ap def
+  ev 0 get /continues get false (done) bg-assert-equal
+  ev 1 get /type get /turn-ended (turn ended) bg-assert-equal
+  s /jumper get null (no jumper) bg-assert-equal
+  s /turn get 1 (seat 1) bg-assert-equal
+  s /ply get 1 (one turn) bg-assert-equal
+  s /board get [ 4 1 19 1 14 -1 32 -1 ] brd (6 and 15 are gone, 14 stays) bg-assert-equal
+  s /last get << /seat 0 /path [ 1 10 19 ] /captured [ 6 15 ] >> (last) bg-assert-equal
+  s /spectator /observe Def send /describe Def send (Last move: 1x10x19) search
+    { pop pop pop true } { pop false } ifelse (the description gives the whole jump) bg-assert
+} bg-test
+
+(there is no rule to take the most pieces) {
+  % dark may take one man with 12 or two with 1
+  /s [ 1 1 12 1 6 -1 15 -1 16 -1 32 -1 ] 0 pos def
+  s 0 moves [ [ 1 10 ] [ 12 19 ] ] same-set? (either capture) bg-assert
+  s /turns Def send [ [ 1 10 19 ] [ 12 19 ] ] same-set? (the short one is a whole turn) bg-assert
+  s 12 19 mv ap pop
+  s /turn get 1 (the single capture ends the turn) bg-assert-equal
+} bg-test
+
+(a man reaching the far row is crowned and stops) {
+  % dark man 22 jumps 26 and lands on 31; as a king it could go on over 27 to 24, but may not
+  /s [ 22 1 26 -1 27 -1 1 -1 ] 0 pos def
+  /ev s 22 31 mv ap def
+  ev 0 get /crowned get true (crowned) bg-assert-equal
+  ev 0 get /continues get false (the turn ends) bg-assert-equal
+  ev 0 get /king get false (it was a man) bg-assert-equal
+  s /board get 30 get 2 (a dark king on 31) bg-assert-equal
+  s /board get 26 get -1 (27 is still there) bg-assert-equal
+  s /jumper get null (no jumper) bg-assert-equal
+  s /turn get 1 (seat 1 to move) bg-assert-equal
+  s /turns Def send { length 2 (no turn goes on after crowning) bg-assert-equal } forall
+  % the light man on 1 cannot move, and 27 has two moves; afterwards the king may capture
+  s 1 moves [ [ 27 23 ] [ 27 24 ] ] same-set? (light's moves) bg-assert
+  s 27 23 mv ap pop
+  s 0 moves [ [ 31 27 ] [ 31 26 ] ] same-set? (the king moves next turn) bg-assert
+} bg-test
+
+(crowning by a plain move, both sides) {
+  /s [ 25 1 5 -1 ] 0 pos def
+  s 0 moves [ [ 25 29 ] [ 25 30 ] ] same-set? (two ways home) bg-assert
+  /ev s 25 30 mv ap def
+  ev 0 get /crowned get true (dark crowned) bg-assert-equal
+  s /board get 29 get 2 (dark king on 30) bg-assert-equal
+  /ev s 5 1 mv ap def
+  ev 0 get /crowned get true (light crowned) bg-assert-equal
+  s /board get 0 get -2 (light king on 1) bg-assert-equal
+  s /spectator /observe Def send 0 /evaluate Def send /kings get [ 1 1 ] (a king each) bg-assert-equal
+  % a king is not crowned again and its move does not say so
+  /ev s 30 26 mv ap def
+  ev 0 get /crowned get false (not crowned twice) bg-assert-equal
+  ev 0 get /king get true (it is a king) bg-assert-equal
+} bg-test
+
+(the king) {
+  /s [ 18 2 1 -1 ] 0 pos def
+  s 0 moves [ [ 18 14 ] [ 18 15 ] [ 18 22 ] [ 18 23 ] ] same-set? (one square in each direction) bg-assert
+  % it captures backward
+  /s [ 18 2 14 -1 32 -1 ] 0 pos def
+  s 0 moves [ [ 18 9 ] ] (backward capture, compulsory) bg-assert-equal
+  % and changes direction in a multi-jump: 10 over 15 to 19, then back over 16 to 12
+  /s [ 10 2 15 -1 16 -1 32 -1 ] 0 pos def
+  s /turns Def send [ [ 10 19 12 ] ] (forward then backward) bg-assert-equal
+  s 10 19 mv ap pop
+  s 0 moves [ [ 19 12 ] ] (the second jump) bg-assert-equal
+  s 19 12 mv ap pop
+  s /board get [ 12 2 32 -1 ] brd (both taken) bg-assert-equal
+  % a light king
+  /s [ 15 -2 19 1 1 1 ] 1 pos def
+  s 1 moves [ [ 15 24 ] ] (a light king captures toward 32) bg-assert-equal
+  % a king does not fly: two squares away is not a move
+  /s [ 18 2 1 -1 ] 0 pos def
+  s 0 /legal Def send 18 27 mv bg-member? not (no long move) bg-assert
+  % a king can be captured like a man
+  /s [ 14 1 18 -2 32 -1 ] 0 pos def
+  /ev s 14 23 mv ap def
+  ev 0 get /capture-king get true (a king was taken) bg-assert-equal
+} bg-test
+
+(a jump needs an empty square behind and stays on the board) {
+  % light man on 13 is on the edge: dark 9 cannot jump it
+  /s [ 9 1 13 -1 32 -1 ] 0 pos def
+  s 0 moves [ [ 9 14 ] ] (no jump over the edge) bg-assert-equal
+  % two light men in a line cannot be jumped
+  /s [ 10 1 15 -1 19 -1 ] 0 pos def
+  s 0 moves [ [ 10 14 ] ] (no jump onto a piece) bg-assert-equal
+  % one's own piece is not jumped
+  /s [ 10 1 15 1 32 -1 ] 0 pos def
+  s 0 /legal Def send 10 19 mv bg-member? not (no jump over one's own man) bg-assert
+  % a piece is not jumped twice in one turn (it leaves the board as it is jumped)
+  /s [ 10 2 15 -1 32 -1 ] 0 pos def
+  s /turns Def send [ [ 10 19 ] ] (one jump) bg-assert-equal
+} bg-test
+
+(a player who cannot move has lost) {
+  % light's only man, on 5, is blocked by the dark man on 1 once dark has moved
+  /s [ 1 1 12 1 5 -1 ] 0 pos def
+  /ev s 12 16 mv ap def
+  ev length 3 (moved, turn ended, game won) bg-assert-equal
+  ev 2 get << /type /game-won /seat 0 /reason /no-moves /points 1 >> (game won) bg-assert-equal
+  s /phase get /game-over (game over) bg-assert-equal
+  s /terminal? Def send (terminal) bg-assert
+  s /current Def send /terminal (current) bg-assert-equal
+  s /actors Def send [ ] (no actors) bg-assert-equal
+  s /winner get 0 (dark won) bg-assert-equal
+  s /result get << /kind /win /reason /no-moves >> (result) bg-assert-equal
+  s /returns Def send [ 1 -1 ] (returns) bg-assert-equal
+  s 0 /legal Def send [ ] (nothing legal for the winner) bg-assert-equal
+  s 1 /legal Def send [ ] (nothing legal for the loser) bg-assert-equal
+  s /turns Def send [ ] (no turns) bg-assert-equal
+  s /spectator /observe Def send /describe Def send (seat 0 \(Dark\) won) search
+    { pop pop pop true } { pop false } ifelse (the description names the winner) bg-assert
+  s /spectator /observe Def send 1 /evaluate Def send /summary get (It lost the game.) search
+    { pop pop pop true } { pop false } ifelse (the loser's summary) bg-assert
+} bg-test
+
+(a player with no pieces has lost) {
+  /s [ 27 -1 23 1 1 1 ] 1 pos def
+  /ev s 27 18 mv ap def
+  ev length 2 (dark still has a man that can move) bg-assert-equal
+  /s [ 27 -1 23 1 ] 1 pos def
+  /ev s 27 18 mv ap def
+  ev 2 get << /type /game-won /seat 1 /reason /no-pieces /points 1 >> (light took the last man) bg-assert-equal
+  s /returns Def send [ -1 1 ] (returns) bg-assert-equal
+  s 0 pieces 0 (no dark piece) bg-assert-equal
+} bg-test
+
+(the draw after 40 moves each without a capture or a man move) {
+  /s << /board [ 2 2 31 -2 ] brd /turn 0 /quiet 78 >> st-with def
+  s 2 6 mv ap pop
+  s /quiet get 79 (79 quiet turns) bg-assert-equal
+  s /terminal? Def send not (not yet) bg-assert
+  /ev s 31 27 mv ap def
+  s /quiet get 80 (80 quiet turns) bg-assert-equal
+  ev 2 get << /type /game-drawn /reason /no-progress >> (drawn) bg-assert-equal
+  s /terminal? Def send (terminal) bg-assert
+  s /winner get null (no winner) bg-assert-equal
+  s /result get << /kind /draw /reason /no-progress >> (result) bg-assert-equal
+  s /returns Def send [ 0 0 ] (returns) bg-assert-equal
+  s 0 /legal Def send [ ] (nothing legal) bg-assert-equal
+  % a man move starts the count again, and so does a capture
+  /s << /board [ 2 2 31 -2 9 1 ] brd /turn 0 /quiet 79 >> st-with def
+  s 9 13 mv ap pop
+  s /quiet get 0 (a man move resets) bg-assert-equal
+  s /terminal? Def send not (not drawn) bg-assert
+  /s << /board [ 2 2 6 -2 32 -2 ] brd /turn 0 /quiet 79 >> st-with def
+  s 2 9 mv ap pop
+  s /quiet get 0 (a capture resets) bg-assert-equal
+  s /terminal? Def send not (not drawn) bg-assert
+  % the length is a configuration option
+  /s << /draw-moves 2 >> /new-state Def send def
+  s /board [ 2 2 31 -2 ] brd put
+  s 2 6 mv ap pop s 31 27 mv ap pop s 6 2 mv ap pop
+  s /terminal? Def send not (three quiet turns of four) bg-assert
+  s 27 31 mv ap pop
+  s /result get /reason get /no-progress (drawn after two moves each) bg-assert-equal
+} bg-test
+
+(the draw by threefold repetition) {
+  % two kings going back and forth: the position after the first two turns comes up
+  % (kings on 6 and 32, Light to move) comes up again after turns 5 and 9
+  /s [ 1 2 32 -2 ] 0 pos def
+  /n 0 def
+  [ [ 1 6 ] [ 32 27 ] [ 6 1 ] [ 27 32 ] [ 1 6 ] [ 32 27 ] [ 6 1 ] [ 27 32 ] ] {
+    aload pop mv s exch ap pop
+    s /terminal? Def send not (not drawn yet) bg-assert
+  } forall
+  s /history get length 8 (eight positions remembered) bg-assert-equal
+  s /history bg-plain? (plain data) bg-assert
+  /ev s 1 6 mv ap def
+  ev 2 get << /type /game-drawn /reason /repetition >> (drawn by repetition) bg-assert-equal
+  s /ply get 9 (after nine turns) bg-assert-equal
+  s /result get << /kind /draw /reason /repetition >> (result) bg-assert-equal
+  s /returns Def send [ 0 0 ] (returns) bg-assert-equal
+  % a man move forgets the earlier positions
+  /s [ 1 2 32 -2 9 1 ] 0 pos def
+  s 1 6 mv ap pop s 32 27 mv ap pop s 6 1 mv ap pop s 27 32 mv ap pop
+  s /history get length 4 (four) bg-assert-equal
+  s 9 13 mv ap pop
+  s /history get length 1 (only the new position) bg-assert-equal
+} bg-test
+
+(observe, clone and from-observation) {
+  /s [ 1 1 4 1 6 -1 14 -1 15 -1 32 -1 ] 0 pos def
+  s 1 10 mv ap pop
+  /o0 s 0 /observe Def send def /o1 s 1 /observe Def send def /os s /spectator /observe Def send def
+  o0 /public get true (public) bg-assert-equal
+  o0 o1 (both seats see the same) bg-assert-equal
+  o0 os (and so does a spectator) bg-assert-equal
+  os bg-plain? (plain data) bg-assert
+  os /from-observation Def send s (from-observation gives the state back) bg-assert-equal
+  /c s /clone Def send def
+  c s (a clone is equal) bg-assert-equal
+  c 10 19 mv ap pop
+  s /jumper get 10 (and independent) bg-assert-equal
+  os /jumper get 10 (so is an observation) bg-assert-equal
+} bg-test
+
+(describe and evaluate) {
+  /s << >> /new-state Def send def
+  /t s /spectator /observe Def send /describe Def send def
+  t type /stringtype (a string) bg-assert-equal
+  t (Dark men: 1 2 3 4 5 6 7 8 9 10 11 12; kings: none.) search { pop pop pop true } { pop false } ifelse (dark men listed) bg-assert
+  t (It is seat 0 \(Dark\)'s turn.) search { pop pop pop true } { pop false } ifelse (whose turn) bg-assert
+  /e s /spectator /observe Def send 0 /evaluate Def send def
+  e bg-plain? (plain data) bg-assert
+  e /men get [ 12 12 ] (men) bg-assert-equal
+  e /kings get [ 0 0 ] (kings) bg-assert-equal
+  e /mobility get [ 7 7 ] (seven turns each) bg-assert-equal
+  e /back-rank get [ 4 4 ] (back rows) bg-assert-equal
+  e /must-capture get false (no capture) bg-assert-equal
+  e /summary get type /stringtype (summary) bg-assert-equal
+  e /material-lead get 0 eq (level) bg-assert
+  s 11 15 mv ap pop s 22 18 mv ap pop
+  s /spectator /observe Def send 0 /evaluate Def send /must-capture get true (must capture) bg-assert-equal
+  s /spectator /observe Def send 1 /evaluate Def send /must-capture get false (not the other seat) bg-assert-equal
+  s /spectator /observe Def send /describe Def send (a capture is available and must be taken) search
+    { pop pop pop true } { pop false } ifelse (the description says a capture is due) bg-assert
+  s 15 22 mv ap pop
+  /e s /spectator /observe Def send 0 /evaluate Def send def
+  e /material-lead get 1 eq (a man up) bg-assert
+  e /summary get (Seat 0 \(Dark\) is ahead by 1 in men) search { pop pop pop true } { pop false } ifelse (summary says so) bg-assert
+  s /spectator /observe Def send 1 /evaluate Def send /material-lead get -1 eq (a man down for the other) bg-assert
+} bg-test
+
+bg-test-summary

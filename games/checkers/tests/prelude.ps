@@ -1,0 +1,81 @@
+%!PS
+% games/checkers/tests/prelude.ps: shared by the test-*.ps files. Run from the
+% repository root: .tools/bin/pscat --read-root . --headless games/checkers/tests/test-X.ps
+(lib/oop.ps) run
+(sdk/base.ps) run
+(sdk/pkboardgame.ps) run
+/Pkg (games/checkers/) (game.ps) gd-load-package def
+/Def Pkg /GameDefinition get def
+/Strats Pkg /Strategies get def
+
+% [ square value square value ... ] -- board      values 1 2 (seat 0 man, king), -1 -2 (seat 1)
+/brd {
+  2 dict begin /b-spec exch def /b-arr 32 array def
+  0 1 31 { b-arr exch 0 put } for
+  0 2 b-spec length 2 sub { dup b-spec exch get 1 sub exch 1 add b-spec exch get b-arr 3 1 roll put } for
+  b-arr end
+} bind def
+
+% overrides -- state     a fresh state with the given keys replaced
+/st-with {
+  << >> /new-state Def send
+  exch { 2 index 3 1 roll put } forall
+} bind def
+
+% spec turn -- state     a position with the given seat to move
+/pos { 2 dict begin /p-turn exch def brd /p-b exch def << /board p-b /turn p-turn >> st-with end } bind def
+
+/mv { 3 dict dup /type /move put dup /to 4 -1 roll put dup /from 4 -1 roll put } bind def   % from to -- action
+
+% state seat -- [ [from to] ... ]
+/moves { /legal Def send [ exch { dup /from get exch /to get 2 array astore } forall ] } bind def
+
+% a b -- bool     same elements, any order
+/same-set? {
+  2 copy length exch length ne { pop pop false } {
+    true 2 index { 2 index exch bg-member? not { pop false exit } if } forall
+    3 1 roll pop pop
+  } ifelse
+} bind def
+
+% state action -- events
+/ap { /apply Def send } bind def
+
+% config seed -- match      seats (a) and (b)
+/new-match {
+  4 dict dup /seed 4 -1 roll put dup /config 4 -1 roll put dup /definition Def put dup /id (t-1) put
+  /new Match send
+  dup 0 (a) /seat 4 -1 roll send
+  dup 1 (b) /seat 4 -1 roll send
+} bind def
+
+% state -- match      a match whose state is the given one, seats (a) and (b)
+/match-at {
+  << >> 1 new-match /snapshot exch send
+  dup /state 4 -1 roll put
+  Def exch bg-match-restore
+} bind def
+
+% match by action -- result
+/do-submit {
+  2 dict dup /action 4 -1 roll put dup /by 4 -1 roll put /submit 3 -1 roll send
+} bind def
+
+% match -- id      the participant who acts now
+/actor-id {
+  dup /state exch send /actors Def send 0 get /participant 3 -1 roll send
+} bind def
+
+% match from to -- result      submitted by the acting participant
+/step! { mv 1 index actor-id exch do-submit } bind def
+
+% state seat -- n      pieces of the seat
+/pieces {
+  0 eq { 1 } { -1 } ifelse exch /board get 0 exch { 2 index mul 0 gt { 1 add } if } forall exch pop
+} bind def
+
+% id config -- strategy      from the package's registrations
+/strategy {
+  exch null Strats { dup /id get 3 index eq { exch pop } { pop } ifelse } forall exch pop
+  /make get exec
+} bind def

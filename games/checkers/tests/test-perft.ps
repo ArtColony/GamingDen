@@ -1,0 +1,55 @@
+%!PS
+% Perft from the initial position: the number of positions after n whole turns (a
+% multi-jump is one turn), against the published values for English draughts,
+% 7 49 302 1469 7361 36768 (and 179740, 845931 for depths 7 and 8). The counts are taken twice: by the engine's
+% own /perft (board copies, whole turns) and through the contract alone (/legal, /clone
+% and /apply one step at a time, a ply ending when the turn passes).
+(games/checkers/tests/prelude.ps) run
+
+/PUBLISHED [ 1 7 49 302 1469 7361 36768 179740 845931 3963680 ] def
+
+% state depth -- n      through /legal /clone /apply only
+/perft-contract {
+  dup 0 eq { pop pop 1 } {
+    1 index /terminal? Def send { pop pop 0 } {
+      0 2 index dup /turn get /legal Def send {     % state depth n action
+        3 index /clone Def send dup 3 -1 roll /apply Def send pop    % state depth n child
+        dup /turn get 4 index /turn get eq 1 index /phase get /play eq and
+          { 2 index } { 2 index 1 sub } ifelse perft-contract add
+      } forall
+      3 1 roll pop pop
+    } ifelse
+  } ifelse
+} def
+
+(perft by the engine, depths 1 to 8) {
+  1 1 8 {
+    /d exch def
+    /t0 realtime def
+    /n << >> /new-state Def send d /perft Def send def
+    (    perft ) print d 4 string cvs print ( = ) print n 12 string cvs print ( in ) print
+    realtime t0 sub 12 string cvs print ( ms\n) print
+    n PUBLISHED d get (perft matches the published count) bg-assert-equal
+  } for
+} bg-test
+
+(perft through /legal, /clone and /apply, depths 1 to 6) {
+  1 1 6 {
+    /d exch def
+    /t0 realtime def
+    /n << >> /new-state Def send d perft-contract def
+    (    contract perft ) print d 4 string cvs print ( = ) print n 12 string cvs print ( in ) print
+    realtime t0 sub 12 string cvs print ( ms\n) print
+    n PUBLISHED d get (contract perft matches the published count) bg-assert-equal
+  } for
+} bg-test
+
+(the state is untouched by /perft and /turns) {
+  /s << >> /new-state Def send def
+  /c s /clone Def send def
+  s 4 /perft Def send pop
+  s /turns Def send length 7 (seven first turns) bg-assert-equal
+  s c (unchanged) bg-assert-equal
+} bg-test
+
+bg-test-summary
