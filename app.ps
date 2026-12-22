@@ -1,0 +1,546 @@
+%!PS
+% app.ps: the GamingDen application. Entry point named by manifest.toml and run by the
+% host (docs/contracts/runtime.md). It owns the stage, the layers, the room, the cast,
+% the active match and the shell UI. All state lives in the dictionary `gdapp`; the
+% lifecycle procedures open it for the length of one call.
+
+(sdk/base.ps) run
+(lib/oop.ps) run (lib/canvas.ps) run (lib/events.ps) run (lib/timeline.ps) run
+(sdk/kernel.ps) run (sdk/pkboardgame.ps) run (sdk/ui.ps) run (sdk/actor.ps) run
+(sdk/memory.ps) run (sdk/characters.ps) run (sdk/director.ps) run
+
+/gd-layers [ /room /board /actors /ui ] def
+/gdapp 320 dict def
+
+% { body } app-proc -- { gdapp begin body end }: a callback that runs with the
+% application's names, whatever object calls it.
+/app-proc { [ /gdapp cvx /begin cvx 4 -1 roll /exec cvx /end cvx ] cvx } bind def
+
+gdapp begin
+
+/schema 1 def
+/match null def /pres null def /director null def /game-def null def /game-pkg null def
+/game-id null def /match-id (m-0) def /board-canvas null def /queue [ ] def /think 0 def /chance-wait 0 def
+/cast [ ] def /characters 16 dict def /seats 8 dict def /ended false def
+/lobby null def /match-n 0 def /now-iso-str (2026-01-01T00:00:00) def /clock-wait 0 def
+/coach null def /coach-version -1 def /coach-text null def /opponent-id (professor) def
+/pick-game (backgammon) def /pick-room (den) def /pick-opp (professor) def /pick-len 3 def
+/speaker-colors [ [0.95 0.75 0.35] [0.95 0.6 0.55] [0.6 0.9 0.7] [0.8 0.7 0.95] ] def
+
+% ---- small helpers ---------------------------------------------------------
+
+/append { % array any -- array'
+  exch [ exch aload pop counttomark 2 add -1 roll ]
+} bind def
+
+/log { (app: ) exch gd-concat gd.log } bind def
+
+/damage-ui { /ui gd.damage } bind def
+
+/box-dict { % [x y w h] -- << /x /y /w /h >>
+  aload pop 4 dict begin /h exch def /w exch def /y exch def /x exch def currentdict end
+} bind def
+
+/persona-of { % persona-id -- persona-def true | false
+  /persona gd-package { /PersonaDefinition get true } { false } ifelse
+} bind def
+
+/character-for { % persona-id -- instance persona-def true | false
+  dup persona-of {
+    % id def
+    exch gd-str cvn                                  % def key
+    characters 1 index known {
+      characters exch get 1 index ch-migrate exch true
+    } {
+      1 index null ch-new dup characters 4 -1 roll 3 -1 roll put    % def inst
+      dup ch-save exch true
+    } ifelse
+  } { pop false } ifelse
+} bind def
+
+% ---- stage and layers --------------------------------------------------------
+
+/build-stage {
+  /stage << /w 1280 /h 800 /rate 30 >> /new Surface send def
+  /ev << /surface stage >> /new Events send def
+  /tl << /rate 30 >> /new Timeline send def
+  stage /attach tl send
+  /L-room << /w 1280 /h 800 /pickable false /clips false
+             /draw { gdapp /room-def get /draw get exec } >> /new Canvas send def
+  /L-board << /w 1280 /h 800 /pickable false /clips false >> /new Canvas send def
+  /L-actors << /w 1280 /h 800 /pickable false /clips false >> /new Canvas send def
+  /L-ui << /w 1280 /h 800 /pickable false /clips false >> /new Canvas send def
+  [ L-room L-board L-actors L-ui ] { /adopt stage send } forall
+  /layer-of << /room L-room /board L-board /actors L-actors /ui L-ui >> def
+} def
+
+% ---- room ------------------------------------------------------------------
+
+/enter-room { % room-id --
+  dup /room gd-package { exch /room-id exch def } { pop /room-id (den) def (den) /room gd-package pop } ifelse
+  /room-pkg exch def
+  /room-def room-pkg /RoomDefinition get def
+  /layout room-def /layout get def
+  /room-manifest room-id /room gd-manifest { /room get } { << >> } ifelse def
+  /room gd.damage
+} def
+
+/clear-cast {
+  cast { dup /actor get /remove exch send director null ne { /id get /remove director send } { pop } ifelse } forall
+  /cast [ ] def
+} def
+
+% The cast: the chosen opponent in seat box 0, then other residents as spectators.
+/seat-cast {
+  clear-cast
+  /wanted [ opponent-id
+    room-manifest /residents [ ] gd-get { gd-str dup opponent-id eq { pop } if } forall ] def
+  0 1 wanted length 1 sub 2 min {
+    /ci exch def
+    wanted ci get character-for {
+      /pdef exch def /inst exch def
+      /pman wanted ci get /persona gd-manifest { /persona << >> gd-get } { << >> } ifelse def
+      /act << /character inst /persona pdef /canvas-parent L-actors
+              /box layout /seats get ci get /timeline tl /seed app-seed ci 7919 mul add
+              /board [ layout /board get aload pop 4 2 roll 3 -1 roll 2 div add 3 1 roll exch 2 div add exch ]
+           >> /new Actor send def
+      /entry << /id inst /id get /persona-id wanted ci get /name inst /name get /character inst /persona pdef
+                /actor act /role ci 0 eq { /opponent } { /spectator } ifelse
+                /color speaker-colors ci get >> def
+      /cast cast entry append def
+      director null ne {
+        << /character inst /persona pdef /actor act /role entry /role get
+           pman /voice known { /voice pman /voice get } if >> /add director send
+      } if
+    } if
+  } for
+  /actors gd.damage
+} def
+
+/make-director {
+  /policy-id room-manifest /policy (default) gd-get def
+  /policy policy-id /policy gd-package { /DirectorPolicy get } { null } ifelse def
+  /director << /policy policy /user user /room-id (room-) room-id gd-concat (-1) gd-concat
+     /on-say { app-on-say } app-proc
+     /game-context { app-game-context } app-proc
+     /now-iso { now-iso-str } app-proc
+     /seed app-seed >> /new Director send def
+} def
+
+/cast-entry { % character-id -- entry true | false
+  gdapp /found null put
+  cast { dup /id get 2 index eq { gdapp exch /found exch put } { pop } ifelse } forall pop
+  gdapp /found get dup null eq { pop false } { true } ifelse
+} bind def
+
+% ---- shell UI ----------------------------------------------------------------
+
+/build-ui {
+  /cbox layout /conversation get def
+  /transcript << /x cbox 0 get /y cbox 1 get 44 add /w cbox 2 get /h cbox 3 get 44 sub >> /new UiTranscript send def
+  transcript /adopt L-ui send
+  /input << /x cbox 0 get /y cbox 1 get /w cbox 2 get /h 38
+            /placeholder (Click here and type to talk)
+            /on-submit { app-user-said } app-proc >> /new UiInput send def
+  input /adopt L-ui send
+  /sbox layout /status get def
+  /status << /x sbox 0 get 8 add /y sbox 1 get /w sbox 2 get 250 sub /h sbox 3 get /size 13
+             /color [0.93 0.88 0.78] /face /Helvetica-Bold >> /new UiLabel send def
+  status /adopt L-ui send
+  /btn-games << /x sbox 0 get sbox 2 get add 236 sub /y sbox 1 get /w 110 /h sbox 3 get
+                /label (Games) /tone /primary /action { toggle-lobby } app-proc >> /new UiButton send def
+  btn-games /adopt L-ui send
+  /btn-quit << /x sbox 0 get sbox 2 get add 118 sub /y sbox 1 get /w 118 /h sbox 3 get
+               /label (Save & exit) /tone /quiet /action { gd.quit } >> /new UiButton send def
+  btn-quit /adopt L-ui send
+  damage-ui
+} def
+
+/drop-ui {
+  [ /transcript /input /status /btn-games /btn-quit ] {
+    dup where { pop load dup null ne { /remove exch send } { pop } ifelse } { pop } ifelse
+  } forall
+  close-lobby
+} def
+
+/set-status { /set status send } def
+
+/say-line { % name text color --
+  3 dict begin /color exch def /text exch def /name exch def currentdict end /say transcript send
+} def
+
+/app-on-say { % entry --
+  dup /by get cast-entry { /color get } { [0.9 0.9 0.9] } ifelse
+  1 index /name get 3 -1 roll /text get 3 -1 roll say-line
+} def
+
+/app-user-said { % string --
+  dup user /name get exch [0.55 0.8 0.95] say-line
+  /said-in exch def << /type /said /by user /id get /text said-in >> /notice director send
+} def
+
+% ---- lobby: rooms, games, opponents ---------------------------------------------
+
+/close-lobby { lobby null ne { lobby /remove exch send /lobby null def damage-ui } if } def
+
+/lobby-row { % kind y picked-key --      one row of cards
+  3 dict begin /key exch def /yy exch def /kind exch def
+  /col 0 def
+  kind gd-manifests {
+    /m exch def
+    col 4 lt {
+      << /x 24 col 172 mul add /y yy /w 162 /h 66
+         /label m /name get /detail m /summary () gd-get
+         /selected gdapp key get m /id get eq
+         /action [ m /id get key { gdapp 3 1 roll exch put gdapp begin open-lobby end } /exec cvx ] cvx
+      >> /new UiButton send /adopt lobby send
+      /col col 1 add def
+    } if
+  } forall
+  end
+} def
+
+/open-lobby {
+  close-lobby
+  /lobby << /x 60 /y 120 /w 720 /h 440
+     /shape { 0 0 w h 18 ui-rrect }
+     /draw { 0.10 0.08 0.09 setrgbcolor 0 0 w h rectfill
+             /Helvetica-Bold 20 ui-font 1 0.93 0.8 setrgbcolor 24 400 moveto (Choose a room, a game and an opponent) show
+             /Helvetica 12 ui-font 0.75 0.7 0.62 setrgbcolor
+             24 372 moveto (ROOM) show 24 272 moveto (GAME) show 24 172 moveto (OPPONENT) show }
+  >> /new Canvas send def
+  lobby /adopt L-ui send
+  /room 300 /pick-room lobby-row
+  /game 200 /pick-game lobby-row
+  /persona 100 /pick-opp lobby-row
+  << /x 24 /y 24 /w 200 /h 48 /label (Play) /tone /primary /action { lobby-play } app-proc >> /new UiButton send /adopt lobby send
+  << /x 236 /y 24 /w 120 /h 48 /label (Close) /tone /quiet /action { close-lobby } app-proc >> /new UiButton send /adopt lobby send
+  damage-ui
+} def
+
+/toggle-lobby { lobby null eq { open-lobby } { close-lobby } ifelse } def
+
+/lobby-play {
+  close-lobby
+  end-match
+  pick-room room-id ne {
+    drop-ui clear-cast pick-room enter-room make-director build-ui
+  } if
+  /opponent-id pick-opp def
+  seat-cast
+  pick-game start-match
+} def
+
+% ---- match -------------------------------------------------------------------
+
+/end-match {
+  pres null ne { /detach pres send /pres null def } if
+  board-canvas null ne { board-canvas /remove exch send /board-canvas null def } if
+  /match null def /queue [ ] def /ended false def /coach null def
+  /board gd.damage
+} def
+
+/strategy-for { % persona-def seat -- strategy-or-null
+  2 dict begin /seat exch def /pdef exch def
+  /want pdef /play << >> gd-get game-id cvn << >> gd-get def
+  /regs game-pkg /Strategies [ ] gd-get def
+  /reg null def
+  regs { dup /id get want /strategy null gd-get eq { /reg exch def exit } { pop } ifelse } forall
+  reg null eq regs length 0 gt and { /reg regs regs length 1 sub get def } if
+  reg null eq { null } {
+    << /seed app-seed seat 31 mul add 1 add
+       /level want /level 2 gd-get
+       % personas give risk and cube as 0..1 appetites; backgammon's strategies take a
+       % fear scale 0..2 and a cube multiplier around 1
+       /risk 1 want /risk 0.5 gd-get sub 2 mul
+       /cube want /cube 0.5 gd-get 0.5 add >>
+    reg /make get exec
+  } ifelse
+  end
+} def
+
+/attach-board {
+  /board-canvas layout /board get box-dict dup /clips false put /new Canvas send def
+  board-canvas /adopt L-board send
+  /pres game-pkg /presentation get exec def
+  << /parent board-canvas /timeline tl /events ev
+     /theme room-def /board-theme null gd-get
+     /submit { app-human-action } app-proc
+     /damage { /board gd.damage }
+     /seat 0
+     /names [ user /name get cast length 0 gt { cast 0 get /name get } { (Opponent) } ifelse ]
+     /focus-on-click true >> /attach pres send
+  sync-board
+} def
+
+/sync-board {
+  user /id get /observe match send user /id get /legal-for match send /sync pres send
+  /board gd.damage
+} def
+
+/bind-seats { % uses match, game-def, cast
+  /seats 8 dict def
+  /nseats /state match send /seats 2 gd-get def
+  seats 0 << /kind /human /id user /id get >> put
+  0 user /id get /seat match send
+  1 1 nseats 1 sub {
+    /s exch def
+    s 1 sub cast length lt {
+      /ce cast s 1 sub get def
+      s ce /id get /seat match send
+      seats s << /kind /character /id ce /id get /strategy ce /persona get s strategy-for >> put
+    } if
+  } for
+} def
+
+/start-match { % game-id --
+  gd-str /game-id exch def
+  game-id /game gd-package {
+    /game-pkg exch def
+    /game-def game-pkg /GameDefinition get def
+    /meta /meta game-def send def
+    /match-n match-n 1 add def
+    /want-seats meta /seats get 1 get cast length 1 add min meta /seats get 0 get max def
+    /match << /definition game-def
+       /config << /variant meta /variants get 0 get /seats want-seats /match-length pick-len >>
+       /seed app-seed match-n 7907 mul add 2147483000 mod
+       /id (m-) match-n gd-str gd-concat >> /new Match send def
+    /match-id (m-) match-n gd-str gd-concat def
+    bind-seats
+    /queue [ ] def /ended false def /think 30 def /chance-wait 20 def
+    attach-board
+    meta /name get ( in ) gd-concat room-def /name get gd-concat set-status
+  } { (unknown game ) game-id gd-concat log } ifelse
+} def
+
+/enqueue { % result --
+  dup /ok get {
+    /obs user /id get /observe match send def
+    dup /events get dup length 0 eq {
+      pop /queue queue << /event null /obs obs >> append def
+    } {
+      { /ev-in exch def /queue queue << /event ev-in /obs obs >> append def } forall
+    } ifelse
+    pop
+  } { pop sync-board } ifelse
+} def
+
+/app-human-action { % action --
+  match null eq { pop } {
+    /act-in exch def << /by user /id get /action act-in >> /submit match send enqueue
+  } ifelse
+} def
+
+/seat-of-character { % character-id -- seat true | false
+  gdapp /found null put
+  seats { /id get 2 index eq { gdapp exch /found exch put } { pop } ifelse } forall pop
+  gdapp /found get dup null eq { pop false } { true } ifelse
+} def
+
+/next-queued {
+  /qe queue 0 get def
+  /queue queue 1 queue length 1 sub getinterval def
+  /ql queue length 0 eq { user /id get /legal-for match send } { [ ] } ifelse def
+  qe /event get null eq {
+    qe /obs get ql /sync pres send
+  } {
+    qe /event get qe /obs get ql /on-event pres send
+    << /type /game /event qe /event get /match match-id >> /notice director send
+  } ifelse
+  /board gd.damage
+} def
+
+/character-act { % seat-entry --
+  /se exch def
+  /cobs se /id get /observe match send def
+  /cleg se /id get /legal-for match send def
+  cleg length 0 gt se /strategy get null ne and {
+    cobs cleg << /definition game-def /seat 0 /rng-seed app-seed /budget-ms 300 >>
+    { /choose se /strategy get send } stopped {
+      (a strategy failed; playing the first legal action) log cleartomark cleg 0 get
+    } if
+    /act-in exch def << /by se /id get /action act-in >> /submit match send enqueue
+  } if
+} def
+
+/on-terminal {
+  /ended true def
+  /rets /state match send /returns game-def send def
+  cast length 0 gt {
+    /oe cast 0 get def
+    oe /id get seat-of-character {
+      /cs exch def
+      /won rets cs get rets 0 get gt def
+      oe /character get user /id get won ch-note-match
+      oe /character get ch-save
+      oe /character get user /id get user /name get game-id
+      << /won won /score [ rets cs get rets 0 get ] /match match-id >> now-iso-str
+      mem-match-result mem-remember
+    } if
+  } if
+  (Match over. Press Games for another.) set-status
+} def
+
+/drive {
+  /cur /state match send /current game-def send def
+  cur /terminal eq {
+    ended not { on-terminal } if
+  } {
+    cur /chance eq {
+      /chance-wait chance-wait 1 sub def
+      chance-wait 0 le { /advance-chance match send enqueue /chance-wait 8 def } if
+    } {
+      /acts /state match send /actors game-def send def
+      /human-turn false def acts { seats exch 2 copy known { get /kind get /human eq { /human-turn true def } if } { pop pop } ifelse } forall
+      human-turn not acts length 0 gt and {
+        /think think 1 sub def
+        think 0 le {
+          seats acts 0 get 2 copy known { get character-act } { pop pop } ifelse
+          /think 14 def
+        } if
+      } { /think 26 def } ifelse
+    } ifelse
+  } ifelse
+} def
+
+/pump {
+  match null ne pres null ne and {
+    /busy? pres send not {
+      queue length 0 gt { next-queued } { drive } ifelse
+    } if
+  } if
+} def
+
+% What a character may know and say about the game: built from its own observation.
+/app-game-context { % character-id -- dict-or-null
+  match null eq { pop null } {
+    4 dict begin /cid exch def
+    /cseat cid seat-of-character { } { null } ifelse def
+    /cobs cid /observe match send def
+    /acts /state match send /actors game-def send def
+    <<
+      /game-name /meta game-def send /name get
+      /role cseat null eq { /spectator } { /opponent } ifelse
+      /seat cseat
+      /description { cobs /describe game-def send } stopped { () } if
+      /your-turn false acts { cseat eq { pop true } if } forall
+      /evaluate-summary { cobs cseat null eq { 0 } { cseat } ifelse /evaluate game-def send /summary get } stopped { null } if
+      /recommend coach-advice
+    >>
+    end
+  } ifelse
+} def
+
+% Advice for the human's position, from a strategy run on the human's own observation.
+/coach-advice { % -- string-or-null
+  /version match send coach-version ne {
+    /coach-version /version match send def
+    /coach-text null def
+    /hleg user /id get /legal-for match send def
+    hleg length 0 gt game-pkg /Strategies [ ] gd-get length 0 gt and {
+      /regs game-pkg /Strategies get def
+      { << /seed 7 /level 3 >> regs regs length 1 sub get /make get exec
+        user /id get /observe match send hleg << /definition game-def /seat 0 /rng-seed 7 /budget-ms 200 >>
+        4 -1 roll /choose exch send
+        /state match send exch /describe-action game-def send } stopped { cleartomark null } if
+      /coach-text exch def
+    } if
+  } if
+  coach-text
+} def
+
+% ---- lifecycle ---------------------------------------------------------------
+
+/refresh-clock {
+  /clock /wall << >> 2000 {
+    dup /ok get { /payload get /iso get gdapp exch /now-iso-str exch put } { pop } ifelse
+  } gd-call pop
+} def
+
+/app-init { % config --
+  /config exch def
+  config /catalog get gd-set-catalog
+  /app-seed config /seed 12345 gd-get def
+  /snap config /snapshot null gd-get def
+  snap null ne { snap /schema 0 gd-get schema ne { /snap null def } if } if
+  build-stage
+  refresh-clock
+  snap null eq {
+    /uname config /args << >> gd-get /user (Jerome) gd-get gd-str def
+    /user << /id (user-) uname mem-lower gd-concat /name uname /kind /human >> def
+    (den) enter-room
+    /opponent-id room-manifest /residents [ (professor) ] gd-get 0 get gd-str def
+  } {
+    /user snap /user get def
+    snap /characters [ ] gd-get { dup /persona get gd-str cvn exch characters 3 1 roll put } forall
+    /match-n snap /match-n 0 gd-get def
+    snap /room-id (den) gd-get enter-room
+    /opponent-id snap /opponent-id (professor) gd-get def
+  } ifelse
+  /pick-room room-id def /pick-opp opponent-id def
+  make-director
+  build-ui
+  seat-cast
+  snap null ne {
+    snap /transcript [ ] gd-get dup /restore-transcript director send
+    { dup /by null gd-get dup null eq { pop [0.55 0.8 0.95] } { cast-entry { /color get } { [0.55 0.8 0.95] } ifelse } ifelse
+      1 index /name (?) gd-get 3 -1 roll /text () gd-get 3 -1 roll say-line } forall
+    snap /match null gd-get null ne {
+      /game-id snap /game-id get def /pick-game game-id def
+      game-id /game gd-package {
+        /game-pkg exch def /game-def game-pkg /GameDefinition get def
+        /match game-def snap /match get bg-match-restore def
+        /match-id snap /match get /id (m-0) gd-get def
+        /seats 8 dict def
+        /nseats /state match send /seats 2 gd-get def
+        seats 0 << /kind /human /id user /id get >> put
+        1 1 nseats 1 sub { /s exch def s 1 sub cast length lt {
+          /ce cast s 1 sub get def
+          seats s << /kind /character /id ce /id get /strategy ce /persona get s strategy-for >> put } if } for
+        attach-board
+        /meta game-def send /name get ( in ) gd-concat room-def /name get gd-concat ( (resumed)) gd-concat set-status
+      } if
+    } if
+  } if
+  << /type /entered /by user /id get >> /notice director send
+  match null eq {
+    config /args << >> gd-get /autoplay (yes) gd-get (no) ne { pick-game start-match } { (Welcome. Press Games to choose.) set-status } ifelse
+  } if
+} def
+
+/app-tick { % n --
+  4 min {
+    /advance stage send
+    cast { /actor get 1 exch /tick exch send } forall
+    1 /tick director send
+    pump
+  } repeat
+  /clock-wait clock-wait 1 add def
+  clock-wait 900 ge { /clock-wait 0 def refresh-clock } if
+} def
+
+/app-dispatch { % event --
+  dup gd-kernel-dispatch
+  dup /Name get
+  dup /Tick eq { pop /ticks 1 gd-get app-tick } {
+    dup /Service eq 1 index /Lifecycle eq or { pop pop } { pop /post ev send } ifelse
+  } ifelse
+} def
+
+/app-paint { layer-of gd-layer 2 copy known { get /paint exch send } { pop pop } ifelse } def
+
+/app-save { % -- dict
+  << /schema schema /user user /room-id room-id /opponent-id opponent-id /match-n match-n
+     /characters [ characters { exch pop } forall ]
+     /game-id game-id
+     /match match null eq ended or { null } { /snapshot match send } ifelse
+     /transcript director null eq { [ ] } { /transcript director send } ifelse >>
+} def
+
+end
+
+/gd-init { gdapp begin app-init end } def
+/gd-dispatch { gdapp begin app-dispatch end } def
+/gd-paint { gdapp begin app-paint end } def
+/gd-save { gdapp begin app-save end } def
+/gd-unload { } def

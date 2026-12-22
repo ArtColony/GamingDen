@@ -1,0 +1,19 @@
+[package]
+id = "gamingden"
+kind = "app"
+version = "0.1.0-dev"
+name = "GamingDen"
+summary = "A game room where people and embodied characters play board games and talk."
+tags = ["games", "social", "avatars"]
+license = "MIT OR Apache-2.0"
+entry = "app.ps"
+
+[requires]
+contract = 1
+pscat = ">=0.8.0"
+extensions = ["lib/oop.ps", "lib/canvas.ps", "lib/events.ps", "lib/timeline.ps"]
+packages = { }
+services = ["storage", "memory", "inference", "speech", "audio", "catalog", "clock"]
+
+[state]
+schema = 1
