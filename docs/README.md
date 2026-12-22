@@ -58,7 +58,7 @@ specifies it), **future** (on the roadmap).
 
 | Document | What it is |
 |---|---|
-| [architecture/AGORA-REQUIREMENTS.md](architecture/AGORA-REQUIREMENTS.md) | INIT's hypothesised mapping reconciled with the Agora design; per-boundary requirements AG-01 onward classified `already supported`, `extension needed`, `new service needed`; drafted Agora issues (not filed). |
+| [architecture/AGORA-REQUIREMENTS.md](architecture/AGORA-REQUIREMENTS.md) | INIT's hypothesised mapping reconciled with the Agora design; per-boundary requirements AG-01 onward classified `already supported`, `extension needed`, `new service needed`; the Agora issues filed 2026-12-22. |
 | [architecture/AGORA-MIGRATION.md](architecture/AGORA-MIGRATION.md) | Stages (standalone, hybrid, Agora-hosted), data migration, dependency order, compatibility tests, rollback, adapter substitution, relation to the wider vision. Plan only. |
 
 ## Planning
