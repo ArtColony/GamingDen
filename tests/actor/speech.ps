@@ -1,0 +1,89 @@
+%!PS
+(tests/actor/common.ps) run
+/trace { % actor n -- [jaw ...]   jaw after each of n ticks
+  [ 3 1 roll { 1 /tick 2 index send dup /jaw ch exch } repeat pop ]
+} def
+/amax { 0 exch { 2 copy lt { exch } if pop } forall } def
+
+% visemes: AA opens, MBP closes
+/a PlainPersona 1 [0 0 300 300] mk def 15 /tick a send
+<< /text (ah ma oh) /started 0 /duration 1700 /envelope [ ]
+   /visemes [[0 /AA] [400 /MBP] [600 /O] [1000 /EE] [1300 /FV] [1500 /rest]] >> /speak a send
+/speaking? a send (speaking? is true after /speak) check
+/j a 60 trace def
+j 8 get 0.85 gt (AA: jaw above 0.85 by tick 9, 300 ms) check
+j 12 get 0.05 lt (MBP at 400 ms closes the jaw by tick 13) check
+j 16 get 0.05 lt (and keeps it closed to 566 ms) check
+j 24 get 0.6 gt j 24 get 0.75 lt and (O: jaw near 0.69) check
+/b PlainPersona 1 [0 0 300 300] mk def 15 /tick b send
+<< /duration 1700 /visemes [[0 /AA] [400 /MBP] [600 /O] [1000 /EE] [1300 /FV] [1500 /rest]] >> /speak b send
+24 /tick b send b /roundness ch 0.85 gt (O rounds the lips) check
+10 /tick b send b /jaw ch 0.41 0.03 near b /roundness ch 0.05 lt and (EE: jaw 0.41, spread) check
+j 50 get 0.01 lt (rest: closed) check
+/speaking? a send not (speech ends after the duration) check
+j 59 get 0 eq (and the jaw stays closed) check
+% a short MBP between two open vowels is not skipped by 33 ms sampling
+/c PlainPersona 1 [0 0 300 300] mk def 15 /tick c send
+<< /duration 800 /visemes [[0 /AA] [310 /MBP] [330 /AA] [700 /rest]] >> /speak c send
+/j c 14 trace def
+j 9 get 0.05 lt (a 20 ms MBP still closes the mouth for a frame) check
+j 12 get 0.7 gt (and it reopens) check
+% string viseme names and /offset-ms
+/d PlainPersona 1 [0 0 300 300] mk def 15 /tick d send
+<< /duration 1000 /offset-ms 500 /visemes [[0 (AA)] [500 (MBP)] [600 (AA)] [900 (rest)]] >> /speak d send
+1 /tick d send d /jaw ch 0.05 lt (offset 500 ms starts inside the MBP) check
+5 /tick d send d /jaw ch 0.7 gt (string names are accepted) check
+
+% envelope fallback
+/e PlainPersona 2 [0 0 300 300] mk def 15 /tick e send
+/env [ 30 { 0.0 } repeat ] def
+0 1 9 { env exch 0.9 put } for 20 1 29 { env exch 0.25 put } for     % loud, silent, soft
+<< /text (x) /duration 1000 /visemes [ ] /envelope env >> /speak e send
+/j e 40 trace def
+j 6 get 0.8 gt (envelope: loud opens the jaw wide) check
+j 17 get 0.1 lt (envelope: silence closes it) check
+j 26 get 0.35 gt j 26 get 0.6 lt and (envelope: soft opens it partly) check
+j 39 get 0 eq (envelope: closed after the end) check
+
+% procedural fallback
+/f PlainPersona 3 [0 0 300 300] mk def 15 /tick f send
+<< /text (no timing data at all) /duration 3000 /visemes [ ] /envelope [ ] >> /speak f send
+/j f 100 trace def
+/opens 0 def /wasopen false def
+0 1 89 { j exch get 0.25 gt dup wasopen not and { /opens opens 1 add def } if /wasopen exch def } for
+(  procedural syllables in 3 s: ) print opens num= () =
+opens 6 ge opens 20 le and (procedural: between 6 and 20 mouth openings in 3 s) check
+j amax 0.6 gt (procedural: the jaw opens properly) check
+j 99 get 0 eq /speaking? f send not and (procedural: stops after the duration) check
+/g PlainPersona 3 [0 0 300 300] mk def 15 /tick g send
+<< /text (no timing data at all) /duration 3000 >> /speak g send
+/j2 g 100 trace def
+true 0 1 99 { dup j exch get exch j2 exch get ne { pop false } if } for (procedural: deterministic) check
+/h PlainPersona 3 [0 0 300 300] mk def 15 /tick h send
+<< >> /speak h send /speaking? h send not (nothing to say: not speaking) check
+
+% stop silences the jaw within a few ticks, without a pop to zero on the first
+/s PlainPersona 4 [0 0 300 300] mk def 15 /tick s send
+<< /duration 3000 /visemes [[0 /AA] [2900 /rest]] >> /speak s send
+10 /tick s send
+s /jaw ch 0.85 gt (speaking AA) check
+/stop s send
+/j s 6 trace def
+j 0 get 0.3 gt (stop: the jaw eases, it is still part open one tick later) check
+j 2 get 0.02 lt (stop: the jaw is closed within 3 ticks) check
+/speaking? s send not (stop: not speaking) check
+<< /duration 3000 /visemes [[0 /AA] [2900 /rest]] >> /speak s send 10 /tick s send
+/stop-speaking s send 6 /tick s send
+s /jaw ch 0.02 lt (stop-speaking closes the mouth too) check
+
+% repaint rate while speaking
+/r VesperPersona 5 [0 0 300 300] mk def 15 /tick r send
+/vis [ 0 1 39 { dup 150 mul exch 4 mod [ /AA /MBP /O /EE ] exch get 2 array astore } for ] def
+<< /duration 6000 /visemes vis >> /speak r send
+/r0 /repaints r send def
+150 { 1 /tick r send } repeat
+/rate /repaints r send r0 sub 5.0 div def
+(  repaints per second while speaking: ) print rate num= () =
+rate 22 ge (speaking repaints at 22 Hz or more) check
+count 0 eq (the operand stack is clean) check
+finish

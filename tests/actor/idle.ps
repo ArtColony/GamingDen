@@ -1,0 +1,51 @@
+%!PS
+(tests/actor/common.ps) run
+% A blink in every period, for each motion profile.
+/blinks { % persona periodticks label --
+  6 dict begin /label exch def /pt exch def /p exch def
+  /a p 11 [0 0 300 300] mk def /all true def
+  10 { /mx 0 def pt { 1 /tick a send a /blink ch dup mx gt { /mx exch def } { pop } ifelse } repeat
+       mx 0.8 lt { /all false def } if } repeat
+  all label check end
+} def
+PipPersona 93 (Pip blinks in each of 10 periods of 3.1 s) blinks
+VesperPersona 123 (Vesper blinks in each of 10 periods of 4.1 s) blinks
+OrbitPersona 144 (Orbit blinks in each of 10 periods of 4.8 s) blinks
+PlainPersona 120 (no /motion: blinks in each 4 s period) blinks
+
+% The eyes are open most of the time, breath and gaze move.
+/a PipPersona 5 [0 0 300 300] mk def
+/open 0 def /bmin 1 def /bmax -1 def /gmin 1 def /gmax -1 def
+900 { 1 /tick a send
+  a /blink ch 0 eq { /open open 1 add def } if
+  a /breath ch dup bmin lt { dup /bmin exch def } if dup bmax gt { dup /bmax exch def } if pop
+  a /gx ch dup gmin lt { dup /gmin exch def } if dup gmax gt { dup /gmax exch def } if pop
+} repeat
+open 900 div 0.85 gt (eyes fully open more than 85 % of the time) check
+bmax 0.9 gt bmin -0.9 lt and (breath swings the whole range at amplitude 1) check
+gmax gmin sub 0.2 gt gmax 0.4 le and gmin -0.4 ge and (gaze drifts, within +-0.39) check
+a /smile ch 0.27 0.001 near (resting smile from /motion) check
+a /jaw ch 0 eq (mouth closed at rest) check
+
+% Repaint rate at rest.
+/b VesperPersona 3 [0 0 300 300] mk def
+30 /tick b send
+/r0 /repaints b send def
+900 { 1 /tick b send } repeat
+/rate /repaints b send r0 sub 30.0 div def
+(  repaints per second at rest (Vesper, 30 s): ) print rate num= () =
+rate 12 le (rest repaint rate at most 12 Hz) check
+rate 1 ge (and the actor is not frozen) check
+/c PipPersona 3 [0 0 300 300] mk def
+30 /tick c send /r0 /repaints c send def
+900 { 1 /tick c send } repeat
+/rate /repaints c send r0 sub 30.0 div def
+(  repaints per second at rest (Pip, 30 s): ) print rate num= () =
+rate 12 le (rest repaint rate at most 12 Hz for the liveliest profile) check
+% The damage procedure is called exactly once per repaint.
+/hits 0 def
+/d << /persona PipPersona /canvas-parent stage /box [0 0 300 300] /seed 3
+      /damage { userdict /hits hits 1 add put } >> /new Actor send def
+300 { 1 /tick d send } repeat
+hits /repaints d send eq hits 0 gt and (the /damage procedure runs once per repaint) check
+finish

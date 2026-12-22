@@ -1,0 +1,80 @@
+%!PS
+(tests/actor/common.ps) run
+% Four actors at once, 900 ticks of a busy script: every channel stays inside the
+% control range the avatar declares, and /pose has only declared keys.
+/cast4 [
+  PipPersona 11 [40 420 300 300] mk
+  VesperPersona 22 [940 420 300 300] mk
+  OrbitPersona 33 [40 60 300 300] mk
+  << /persona PipPersona /avatar /concierge /style /print /canvas-parent stage /box [940 60 300 300] /seed 44 >> /new Actor send
+] def
+/exprs [ /happy /sad /angry /fearful /surprised /disgusted /skeptical /dry /neutral ] def
+/gests [ /nod /shake /tilt /lean /shrug /blink /look-board /look-player /look-at /glance /roll /sigh /smile /pause ] def
+/ints [ /reassure /tease /marvel /challenge /explain /sympathize ] def
+/inrange true def /keysok true def /bad () def
+/verify { % actor --
+  4 dict begin /a exch def
+  /ctl Avatar begin /avatar-id a send describe end /controls get def
+  /pose a send {
+    /v exch def /k exch def
+    k /transparent eq { v true ne { /keysok false store } if } {
+      ctl k known not { /keysok false store /bad k store } {
+        v ctl k get 0 get lt v ctl k get 1 get gt or { /inrange false store /bad k store } if
+      } ifelse
+    } ifelse
+  } forall end
+} def
+1 1 900 {
+  /t exch def
+  0 1 3 {
+    /i exch def /a cast4 i get def
+    /r 1000 i mul t add def
+    t 17 mod i eq { /expression exprs r 7 mul exprs length mod get 1 r 13 mod 2 mul /cue a send } if
+    t 11 mod i eq { /gesture gests r 5 mul gests length mod get r 3 mod 1 sub dup 0 eq { pop 1 } if 10 r 31 mod add /cue a send } if
+    t 23 mod i eq { /intent ints r ints length mod get 1 20 /cue a send } if
+    t 97 mod i eq { /state [ /listening /thinking /speaking /idle ] r 97 idiv 4 mod get 1 8 /cue a send } if
+    t 131 mod i eq { /mood [ /bright /quiet /neutral ] r 131 idiv 3 mod get 1 20 /cue a send } if
+    t 149 mod i eq { r 1280 mod r 7 mul 800 mod /look-at a send } if
+    t 211 mod i eq { << /duration 2500 /visemes [ 0 1 15 { dup 150 mul exch 5 mod [ /AA /MBP /O /EE /FV ] exch get 2 array astore } for ] >> /speak a send } if
+    t 307 mod i eq { /stop a send } if
+    t 401 mod i eq { /chuckle /perform a send } if
+    1 /tick a send
+    a verify
+  } for
+} for
+inrange (four actors, 900 ticks: every channel inside its control range) check
+keysok (/pose has only keys from describe /controls, plus /transparent true) check
+cast4 0 get /pose exch send length 15 eq (13 channels, /view and /transparent) check
+cast4 3 get /style-name exch send /print eq cast4 0 get /style-name exch send /bounce eq and (style: requested or the preferred one) check
+cast4 3 get /avatar-id exch send /concierge eq (/avatar in the /new dict wins over the persona) check
+/pose cast4 0 get send /pose cast4 0 get send ne (/pose answers a new dict each time) check
+
+% the canvases are kids of the parent, sized by /box, and they paint (the Avatar
+% library defines names while it draws; the draw runs inside oop-scratch)
+{ kids length } stage send 4 ge (canvases are adopted by /canvas-parent) check
+cast4 2 get /canvas exch send { [ x y w h ] } exch send aload pop 300 eq exch 300 eq and exch 60 eq and exch 40 eq and (canvas placed at /box) check
+<< /duration 1000 >> /speak cast4 0 get send 4 { 1 /tick cast4 0 get send } repeat
+{ /paint stage send } stopped not (the tree paints with four actors, one speaking) check
+% set-box, leave, enter
+/a cast4 0 get def
+[500 200 200 200] 15 /set-box a send
+7 /tick a send
+/canvas a send { x } exch send dup 40 gt exch 500 lt and (set-box eases: half way after 7 ticks) check
+8 /tick a send
+/canvas a send { [ x y w h ] } exch send aload pop 200 eq exch 200 eq and exch 200 eq and exch 500 eq and (set-box arrives) check
+[40 420 300 300] 0 /set-box a send 1 /tick a send
+/canvas a send { x } exch send 40 eq (set-box with 0 ticks is immediate) check
+/leave a send 8 /tick a send
+/canvas a send { alpha } exch send dup 0 gt exch 1 lt and (leave fades) check
+8 /tick a send
+/canvas a send { visible } exch send not (and hides the canvas) check
+/enter a send 8 /tick a send
+/canvas a send { visible } exch send /canvas a send { y } exch send 420 lt and (enter shows it, sliding up) check
+8 /tick a send
+/canvas a send { [ alpha y ] } exch send aload pop 420 eq exch 1 eq and (enter arrives at the box, opaque) check
+/h << /persona OrbitPersona /canvas-parent stage /box [0 0 100 100] /seed 1 /entered false >> /new Actor send def
+/canvas h send { visible } exch send not (/entered false starts hidden) check
+/remove h send /canvas h send { parent } exch send null eq (remove detaches the canvas) check
+{ /paint stage send } stopped not (paints after the moves) check
+count 0 eq (the operand stack is clean) check
+finish

@@ -1,0 +1,39 @@
+%!PS
+% tests/actor/bench.ps: cost of pose evaluation (no paint) and of one actor's draw.
+%   .tools/bin/pscat --read-root . --headless tests/actor/bench.ps
+(tests/actor/common.ps) run
+/cast4 [ PipPersona 11 [40 420 300 300] mk  VesperPersona 22 [940 420 300 300] mk
+         OrbitPersona 33 [40 60 300 300] mk  PipPersona 44 [940 60 300 300] mk ] def
+/busy { % make every actor speak, gesture and hold an expression
+  cast4 {
+    /ba exch def
+    << /duration 60000 /visemes [ 0 1 399 { dup 150 mul exch 5 mod [ /AA /MBP /O /EE /FV ] exch get 2 array astore } for ] >> /speak ba send
+    /expression /happy 1 0 /cue ba send
+    640 400 /look-at ba send
+    /gesture /shake 1 3000 /cue ba send
+  } forall
+} def
+/run-ticks { % n -- ms-per-tick-for-four
+  realtime exch dup { cast4 { 1 exch /tick exch send } forall } repeat
+  realtime 3 -1 roll sub exch div
+} def
+3000 run-ticks /rest-ms exch def
+busy 1500 run-ticks /busy-ms exch def
+(pose evaluation, four actors at rest: ) print rest-ms num= ( ms per tick, ) print 4000 rest-ms div round cvi num= ( actor-ticks per second) =
+(pose evaluation, four actors speaking + gesture + expression + gaze target: ) print busy-ms num= ( ms per tick, ) print 4000 busy-ms div round cvi num= ( actor-ticks per second) =
+% draw: one 300x300 actor canvas per avatar, painted alone. Run with --png for the cost
+% including rasterisation.
+<< /PageSize [300 300] >> setpagedevice
+/n 100 def
+[ /companion /concierge /machine /professor /sophia /pekoe ] {
+  /bid exch def
+  { (cast/) bid 20 string cvs gd-concat (/load.ps) gd-concat (r) file closefile } stopped { pop pop } {
+  /solo << /w 300 /h 300 >> /new Surface send def
+  /one << /persona << /id bid >> /canvas-parent solo /box [0 0 300 300] /seed 5 >> /new Actor send def
+  10 /tick one send /paint solo send
+  realtime n { /paint solo send } repeat realtime exch sub n div
+  (draw, one actor at 300x300, ) print bid 20 string cvs print (: ) print num= ( ms) =
+  } ifelse
+} forall
+busy-ms 2 lt rest-ms 2 lt and (pose evaluation for four actors costs under 2 ms per tick) check
+finish

@@ -1,0 +1,46 @@
+%!PS
+(tests/actor/common.ps) run
+% Two actors with one seed and one script give the same pose on every tick.
+/script { % actor tick --
+  2 dict begin /t exch def /a exch def
+  t 20 eq { /expression /surprised 1 30 /cue a send } if
+  t 40 eq { /gesture /nod 1 14 /cue a send } if
+  t 60 eq { << /duration 1500 /visemes [[0 /AA] [180 /MBP] [260 /O] [500 /EE] [900 /rest]] >> /speak a send } if
+  t 70 eq { 900 500 /look-at a send } if
+  t 130 eq { /chuckle /perform a send } if
+  t 170 eq { /stop a send } if
+  t 200 eq { << /duration 1200 /text (hello there) >> /speak a send } if
+  end
+} def
+/a PipPersona 42 [0 0 300 300] mk def
+/b PipPersona 42 [0 0 300 300] mk def
+/c PipPersona 43 [0 0 300 300] mk def
+/same true def /differs false def
+1 1 300 {
+  /t exch def
+  a t script b t script c t script
+  1 /tick a send 1 /tick b send 1 /tick c send
+  a pose-array b pose-array same-pose not { /same false def } if
+  a pose-array c pose-array same-pose not { /differs true def } if
+} for
+same (same seed, same cues, same ticks: identical pose stream over 300 ticks) check
+differs (a different seed gives a different stream) check
+
+% Ticks in one call or one at a time: the same pose.
+/d PipPersona 7 [0 0 300 300] mk def
+/e PipPersona 7 [0 0 300 300] mk def
+/gesture /shake 1 30 /cue d send /gesture /shake 1 30 /cue e send
+<< /duration 900 /envelope [0 0.4 0.9 0.6 0.2 0.8 0.5 0.1 0 0.7 0.9 0.3] >> dup /speak d send /speak e send
+17 { 1 /tick d send } repeat
+5 /tick e send 12 /tick e send
+d pose-array e pose-array same-pose (17 single ticks equal 5 + 12 ticks) check
+/ticks d send 17 eq /ticks e send 17 eq and (the actor keeps its own tick counter) check
+
+% An actor is not disturbed by another one ticking, or by rand.
+/f PipPersona 99 [0 0 300 300] mk def
+/g PipPersona 99 [600 0 300 300] mk def
+/ok true def
+1 1 120 { pop 1 /tick f send rand pop 3 /tick c send 1 /tick g send
+  f pose-array g pose-array same-pose not { /ok false def } if } for
+ok (independent of other actors and of rand) check
+finish

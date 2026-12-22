@@ -1,0 +1,837 @@
+%!PS
+% sdk/actor.ps: the live actor runtime (docs/contracts/social.md section 3).
+%
+% An Actor turns a psavatar character package (cast/<id>/) into an independently
+% animated, speaking canvas. Plain PostScript on lib/oop.ps and lib/canvas.ps; no native
+% operator. The pose evaluator is a port of psavatar's `Clip::evaluate` (src/lib.rs at
+% 47eead1e51da605d31747353ae7ed12789fc166b); what was ported and every difference is in
+% docs/decisions/0004-actor-in-postscript.md.
+%
+% Load order: (lib/oop.ps) run (lib/canvas.ps) run (sdk/actor.ps) run. sdk/base.ps and
+% lib/timeline.ps are optional. Avatar packages are loaded on demand, once per id, with
+% (cast/<id>/load.ps) run; the directory is actor-cast-root, (cast/) by default.
+%
+%   /a << /character inst /persona def /canvas-parent c /box [x y w h] /timeline tl /seed n >>
+%        /new Actor send def
+%
+%   Contract messages
+%   /tick      ticks --                 advance by whole 30 Hz ticks (a count, >= 1)
+%   /cue       kind name amount ticks --  kind: /expression /gesture /mood /state /intent
+%   /perform   name --                  play persona /performances name (or a built-in)
+%   /look-at   x y --                   aim the gaze at a stage point, until /look-idle
+%   /speak     dict --                  << /text /duration /visemes /envelope /started >>,
+%                                       optional /offset-ms; the mouth starts on this tick
+%   /stop      --                       cancel speech and cues; the face eases back
+%   /pose      -- dict                  a new psavatar direction dict (supported controls
+%                                       plus /transparent)
+%   Additions
+%   /stop-speaking --                   cancel speech only
+%   /halt      --                       the same as /stop (`stop` is an operator name and
+%                                       cannot be a method of lib/oop.ps; /stop is answered
+%                                       through /doesNotUnderstand)
+%   /look-idle --                       drop the gaze target
+%   /set-targets dict --                << /board [x y] /player [x y]|null >> for the
+%                                       /look-board and /look-player gestures
+%   /set-box   [x y w h] ticks --       move and resize, eased (0 ticks: at once)
+%   /enter /leave --                    slide and fade in or out over 15 ticks
+%   /speaking? -- bool                  the mouth is being driven by a speech result
+%   /busy?     -- bool                  speech, a cue, a gesture or a move is in progress
+%   /changed?  -- bool                  the last /tick damaged (the pose changed visibly)
+%   /repaints  -- int                   how many times this actor has damaged
+%   /ticks     -- int                   the actor's own tick counter
+%   /canvas    -- canvas                the Canvas that paints the actor
+%   /avatar-id -- name   /style-name -- name   /state-name -- name
+%   /remove    --                       detach the canvas
+%
+% Optional /new keys: /avatar (package id; default persona /avatar, then persona /id),
+% /style (default persona /style, then /auto), /damage (a procedure run when the pose
+% changed visibly; default { /actors gd.damage } when gd.damage exists), /plate (name
+% plate, true), /ring (speaking ring, true), /board [x y] (640 400), /player [x y] or
+% null (null: straight out of the screen), /entered (true; false starts hidden until
+% /enter), /view (0 or 1).
+%
+% Cues. /expression name amount ticks: psavatar's nine targets; with ticks > 0 the face
+% eases to the target over the first quarter, holds, and releases over the last 30 %;
+% with ticks <= 0 the target stays until the next sticky expression (eased over 10 ticks).
+% /gesture: /nod /shake /tilt /lean /shrug /blink /look-board /look-player /look-at and
+% upstream's /glance /roll /sigh /smile /pause; amount may be negative (the other way);
+% ticks <= 0 means 24. /intent: /reassure /tease /marvel /challenge /explain /sympathize.
+% /mood: /bright /quiet /neutral (sticky; ticks is the ease, default 45).
+% /state: /idle /listening /thinking /speaking (sticky; ticks is the ease, default 10).
+% New gestures: put a procedure in actor-gestures (it runs with the actor's state
+% dictionary open and adds to aLift aTilt aTurn aGx aGy aSmile aBrow aLid aBlink, reading
+% hold, beat, holdN and u).
+%
+% Determinism: a pose is a function of the seed, the cues and the number of ticks. No
+% rand, no clock. /tick with 3 is the same as three /tick with 1 (up to 60 at once; a
+% longer gap skips the excess).
+%
+% Damage: /tick leaves nothing on the stack (the contract's effect). When the pose moved
+% by more than a quantisation step since the pose last painted, the actor refreshes the
+% dict its canvas draws and runs its damage procedure. At rest damage is held to one in
+% three ticks (10 Hz) except during a blink; while speaking, gesturing or easing a cue
+% every changed tick damages.
+
+/actor-cast-root where { pop } { /actor-cast-root (cast/) def } ifelse
+/actor--loaded where { pop } { /actor--loaded 16 dict def } ifelse
+
+/actor--cat { % s1 s2 -- s
+  2 copy length exch length add string
+  dup 0 4 index putinterval
+  dup 3 index length 3 index putinterval
+  3 1 roll pop pop
+} bind def
+
+% id -- : load cast/<id>/load.ps once. Runs in userdict so the package's top-level defs
+% do not land in an object.
+/actor-load-avatar {
+  dup type /stringtype eq { cvn } if
+  actor--loaded 1 index known { pop } {
+    userdict begin
+      dup dup length string cvs actor-cast-root exch actor--cat (/load.ps) actor--cat run
+    end
+    actor--loaded exch true put
+  } ifelse
+} bind def
+
+/actor--smooth { % x -- smoothstep of x clamped to 0..1
+  dup 0 le { pop 0.0 } { dup 1 ge { pop 1.0 } { dup dup mul exch -2 mul 3 add mul } ifelse } ifelse
+} bind def
+/actor--signed { dup 1 gt { pop 1.0 } { dup -1 lt { pop -1.0 } if } ifelse } bind def
+/actor--unit   { dup 1 gt { pop 1.0 } { dup 0 lt { pop 0.0 } if } ifelse } bind def
+
+% seed n -- r in 0..1. A stateless 32-bit integer hash (not upstream's splitmix64).
+/actor--noise {
+  16#9E3779B mul exch 16#7FFFFFFF and 16#85EBCA7 mul add 16#FFFFFFFF and
+  dup -16 bitshift xor 16#45D9F3B mul 16#FFFFFFFF and
+  dup -16 bitshift xor 16#45D9F3B mul 16#FFFFFFFF and
+  dup -16 bitshift xor 4294967295.0 div
+} bind def
+
+% Upstream `mouth`: viseme -> [jaw roundness]. MBP and rest are closed.
+/actor-mouth <<
+  /AA [0.92 0.08] /O [0.69 0.94] /EE [0.41 0.0] /FV [0.12 0.1] /mid [0.31 0.26]
+  /MBP [0.0 0.0] /rest [0.0 0.0]
+>> def
+
+% Used when lib/expressions.ps is not loaded (it always is after an avatar load).
+/actor--targets-fallback << /neutral [0 0 0 0 0] >> def
+/actor--targets {
+  /Avatar where { pop Avatar /targets known { Avatar /targets get } { actor--targets-fallback } ifelse }
+                { actor--targets-fallback } ifelse
+} bind def
+
+% Built-in performances, used when the persona has none of that name.
+/actor-performances <<
+  /chuckle  [ [0 /expression /happy 0.85 30] [3 /gesture /nod 0.7 10] [12 /gesture /nod 0.5 10] ]
+  /greet    [ [0 /expression /happy 0.7 40] [4 /gesture /nod 1 16] ]
+  /ponder   [ [0 /state /thinking 1 10] [6 /gesture /pause 0.8 36] [50 /state /idle 1 12] ]
+  /wince    [ [0 /expression /fearful 0.7 24] [2 /gesture /blink 1 8] ]
+  /gasp     [ [0 /expression /surprised 0.9 26] [1 /gesture /lean 0.8 22] ]
+  /shrug    [ [0 /gesture /shrug 1 30] [2 /expression /dry 0.6 30] ]
+>> def
+
+% Channel order of the pose array `out`.
+/actor--channels [ /smile /brow /asym /lid /jaw /roundness /gx /gy /tilt /turn /blink /breath /lift ] def
+% Quantisation steps for damage, same order.
+/actor--steps [ 0.04 0.05 0.05 0.05 0.03 0.08 0.05 0.05 0.04 0.05 0.12 0.34 0.05 ] def
+
+% Gestures and intents. Each runs with the state dictionary open.
+/actor-gestures <<
+  /nod     { /aLift aLift beat sub def /aTilt aTilt beat 0.29 mul add def /aGy aGy beat 0.3 mul sub def }
+  /shake   { /aTurn aTurn hold u 612 mul sin mul add def }
+  /glance  { /aGx aGx hold add def /aTurn aTurn hold 0.72 mul add def }
+  /roll    { /aGy aGy hold add def /aGx aGx hold u 360 mul sin mul add def }
+  /sigh    { /aLift aLift hold sub def /aBlink aBlink hold add def /aTilt aTilt hold 0.5 mul sub def }
+  /smile   { /aSmile aSmile hold add def }
+  /pause   { /aGy aGy hold 0.8 mul add def /aTilt aTilt hold 0.5 mul add def }
+  /tilt    { /aTilt aTilt hold 0.7 mul add def }
+  /lean    { /aLift aLift hold 0.55 mul add def /aLid aLid hold 0.2 mul add def /aBrow aBrow hold 0.15 mul add def }
+  /shrug   { /aLift aLift hold 0.9 mul add def /aBrow aBrow hold 0.45 mul add def /aTilt aTilt hold 0.22 mul add def }
+  /blink   { /aBlink aBlink 1 u 2 mul 1 sub abs sub 1.7 mul actor--smooth add def }
+  /look-board  { holdN lookB gt { /lookB holdN def } if }
+  /look-player { holdN lookP gt { /lookP holdN def } if }
+  /look-at     { holdN lookT gt { /lookT holdN def } if }
+  /reassure   { /aSmile aSmile hold 0.36 mul add def /aTilt aTilt hold 0.38 mul add def }
+  /tease      { /aSmile aSmile hold 0.41 mul add def /aTurn aTurn hold 0.42 mul sub def }
+  /marvel     { /aGy aGy hold 0.48 mul add def /aLift aLift hold 0.6 mul add def }
+  /challenge  { /aTilt aTilt hold 0.61 mul sub def /aGx aGx hold 0.27 mul add def }
+  /explain    { /aLift aLift hold 0.46 mul add def /aTurn aTurn hold 0.57 mul add def }
+  /sympathize { /aLift aLift hold 0.25 mul sub def /aTilt aTilt hold 0.58 mul add def }
+>> def
+
+% --- cues (state dictionary open) ------------------------------------------------------
+
+/actor--snapshot { out old copy pop /resP true def } bind def
+
+/actor--cues <<
+  /expression {
+    actor--targets cNm 2 copy known { get } { pop pop actor--targets /neutral get } ifelse
+    cTk 0 le {
+      eb eb0 copy pop
+      0 1 4 { 2 copy get cAm mul eb1 3 1 roll put } for pop
+      /ebStart T def /ebTicks 10 def /ebOn true def
+    } {
+      ovOn { actor--snapshot } if
+      0 1 4 { 2 copy get cAm mul ovTo 3 1 roll put } for pop
+      /ovStart T def /ovTicks cTk def /ovOn true def
+    } ifelse
+  }
+  /gesture { false actor--add-gesture }
+  /intent  { true actor--add-gesture }
+  /mood {
+    /m0 mood def
+    /m1 cNm /bright eq { cAm } { cNm /quiet eq { cAm neg } { 0.0 } ifelse } ifelse def
+    /mStart T def /mTicks cTk 0 le { 45 } { cTk } ifelse def /mOn true def
+  }
+  /state {
+    /sL0 listen def /sT0 think def /sS0 talk def
+    /sL1 cNm /listening eq { cAm } { 0.0 } ifelse def
+    /sT1 cNm /thinking eq { cAm } { 0.0 } ifelse def
+    /sS1 cNm /speaking eq { cAm } { 0.0 } ifelse def
+    /stName cNm def
+    /stStart T def /stTicks cTk 0 le { 10 } { cTk } ifelse def /stOn true def
+  }
+>> def
+
+/actor--add-gesture { % intent? --
+  [ T cNm cAm cTk 0 le { 24 } { cTk } ifelse 6 -1 roll ]
+  -1 0 1 7 { gest 1 index get null eq { exch pop exit } { pop } ifelse } for
+  dup 0 lt {                                       % full: the oldest gesture gives way
+    pop 0 1 1 7 { gest 1 index get 0 get gest 3 index get 0 get lt { exch } if pop } for
+  } { /gn gn 1 add def } ifelse
+  gest exch 3 -1 roll put
+} bind def
+
+/actor--cue { % kind name amount ticks --   (state dictionary open)
+  /cTk exch def /cAm exch def /cNm exch def
+  cNm type /stringtype eq { /cNm cNm cvn def } if
+  dup type /stringtype eq { cvn } if
+  actor--cues exch 2 copy known { get exec } { pop pop } ifelse
+} bind def
+
+/actor--fire { % run the performance cues that are due
+  0 1 31 {
+    pend 1 index get dup null eq { pop pop } {
+      dup 0 get T le {
+        pend 3 -1 roll null put /pn pn 1 sub def
+        aload pop 5 -1 roll pop actor--cue
+      } { pop pop } ifelse
+    } ifelse
+  } for
+} bind def
+
+% px py -- tx ty : a stage point as gaze deflection from this actor's box
+/actor--aim {
+  cb 1 get cb 3 get 0.52 mul add sub exch
+  cb 0 get cb 2 get 0.5 mul add sub exch          % dx dy
+  2 copy dup mul exch dup mul add sqrt            % dx dy d
+  dup 1 lt { pop pop pop 0.0 0.0 } {
+    dup cb 3 get 0.75 mul div dup 1 gt { pop 1.0 } if 0.85 mul exch div   % dx dy s
+    dup 4 -1 roll mul 3 1 roll mul
+  } ifelse
+} bind def
+
+% --- speech (state dictionary open) ----------------------------------------------------
+
+/actor--speech-vis {
+  /spCl false def
+  {
+    spI 1 add spN ge { exit } if
+    visT spI 1 add get spMs gt { exit } if
+    /spI spI 1 add def
+    visM spI get { /spCl true def } if
+  } loop
+  spI 0 lt { 0.0 0.0 } {
+    /spAge spMs visT spI get sub def
+    /spLen spI 1 add spN lt { visT spI 1 add get } { spDur } ifelse visT spI get sub
+      dup 1 lt { pop 1 } if dup 600 gt { pop 600 } if def
+    /spJ visJ spI get def /spR visR spI get def
+    spAge spLen 45 add ge { 0.0 0.0 } {
+      spAge spLen ge {
+        1 spAge spLen sub 45 div actor--smooth sub dup spJ mul exch spR mul
+      } {
+        visM spI get { 1.0 } { spAge 32 div actor--smooth } ifelse
+        spI 0 gt { visT spI get visT spI 1 sub get sub 645 le } { false } ifelse   % not after a released one
+          { visJ spI 1 sub get visR spI 1 sub get } { 0.0 0.0 } ifelse           % f pj pr
+        2 index spJ 3 index sub mul 2 index add                                  % f pj pr j
+        4 1 roll exch pop                                                        % j f pr
+        dup spR exch sub 3 -1 roll mul add                                       % j r
+      } ifelse
+    } ifelse
+  } ifelse
+  spCl { true } { spI 0 ge { visM spI get spAge 34 le and } { false } ifelse } ifelse {
+    pop pop /jawF 0.0 def /rndF rndF 0.3 mul def
+  } {
+    rndF sub 0.7 mul rndF add /rndF exch def
+    jawF sub 0.7 mul jawF add /jawF exch def
+  } ifelse
+} bind def
+
+/actor--speech-env {
+  spMs spDur ge spMs 0 lt or { 0.0 } {
+    spMs spDur div spN mul                               % position in samples
+    dup floor cvi dup spN 1 sub gt { pop spN 1 sub } if  % pos i
+    exch 1 index sub                                     % i frac
+    spEnv 2 index get                                    % i frac e0
+    spEnv 4 -1 roll 1 add dup spN 1 sub gt { pop spN 1 sub } if get   % frac e0 e1
+    1 index sub 3 -1 roll mul add
+    actor--unit sqrt 0.92 mul
+  } ifelse
+  dup 0.15 mul rndF sub 0.6 mul rndF add /rndF exch def
+  jawF sub 0.6 mul jawF add /jawF exch def
+} bind def
+
+/actor--speech-proc {
+  spMs spDur ge spMs 0 lt or { 0.0 0.0 } {
+    spMs 175 div dup floor cvi                           % kf k
+    exch 1 index sub 180 mul sin                         % k shape
+    spSeed 2 index actor--noise                          % k shape a
+    dup 0.15 lt { pop pop pop 0.0 0.0 } {
+      0.6 mul 0.35 add 1 index mul                       % k shape j
+      3 1 roll exch spSeed exch 500 add actor--noise 0.7 gt { 0.75 } { 0.1 } ifelse mul
+    } ifelse
+  } ifelse
+  rndF sub 0.75 mul rndF add /rndF exch def
+  jawF sub 0.75 mul jawF add /jawF exch def
+} bind def
+
+/actor--speech-modes << /vis /actor--speech-vis load /env /actor--speech-env load /proc /actor--speech-proc load >> def
+
+% --- one tick (state dictionary open) --------------------------------------------------
+
+/actor--step {
+  /T T 1 add def
+  pn 0 gt { actor--fire } if
+  /tm T 30.0 div def
+
+  % (1) idle: blink from seeded noise per period, breath, gaze drift, micro tilt and turn
+  tm period div floor cvi
+  dup bEpoch ne {
+    dup /bEpoch exch def
+    /bOff seed bEpoch 5 add actor--noise 0.53 mul 0.28 add period mul def
+  } if
+  period mul tm exch sub bOff sub abs 0.115 div 1 exch sub actor--smooth /aBlink exch def
+  /gS tm spd mul def
+  gS 1.85 div floor cvi
+  dup gK ne {
+    dup /gK exch def
+    /gA seed gK actor--noise 2 mul 1 sub def
+    /gB seed gK 1 add actor--noise 2 mul 1 sub def
+  } if
+  1.85 mul gS exch sub                                % phase in the 1.85 s gaze interval
+  dup 0.7 sub 5 mul actor--smooth gB gA sub mul gA add /gX exch def      % the eyes: 0.2 s
+  0.6 sub 0.7 div actor--smooth gB gA sub mul gA add /hX exch def        % the head follows: 0.7 s
+  /iGx gX 0.39 mul def
+  /iGy tm 46.98254 mul sin 0.12 mul def
+  /aTilt hX 0.12 mul amp mul def
+  /aTurn hX 0.19 mul def
+  /aSmile rest def /aLift 0.0 def /aGx 0.0 def /aGy 0.0 def /aBrow 0.0 def /aLid 0.0 def
+  /lookB 0.0 def /lookP 0.0 def /lookT 0.0 def
+
+  % (2) state and (3) mood: eased from where they were to the new target
+  stOn {
+    T stStart sub stTicks div actor--smooth dup 1 ge { /stOn false def } if
+    dup sL1 sL0 sub mul sL0 add /listen exch def
+    dup sT1 sT0 sub mul sT0 add /think exch def
+    sS1 sS0 sub mul sS0 add /talk exch def
+  } if
+  mOn {
+    T mStart sub mTicks div actor--smooth dup 1 ge { /mOn false def } if
+    m1 m0 sub mul m0 add /mood exch def
+  } if
+
+  % (4) expression: a sticky base and a timed overlay (ease in, hold, release)
+  ebOn {
+    T ebStart sub ebTicks div actor--smooth dup 1 ge { /ebOn false def } if
+    0 1 4 {
+      eb0 1 index get eb1 2 index get 1 index sub 3 index mul add
+      eb 3 1 roll put
+    } for pop
+  } if
+  ovOn {
+    T ovStart sub ovTicks div
+    dup 1 ge { pop /ovOn false def eb ex copy pop } {
+      dup 0.25 div actor--smooth exch 0.7 sub 0.3 div actor--smooth 1 exch sub mul
+      0 1 4 {
+        eb 1 index get ovTo 2 index get 1 index sub 3 index mul add
+        ex 3 1 roll put
+      } for pop
+    } ifelse
+  } { eb ex copy pop } ifelse
+
+  % (5) gestures and intents: preparation, action, hold, recovery
+  gn 0 gt {
+    0 1 7 {
+      gest 1 index get dup null eq { pop pop } {
+        aload pop /gI exch def /gTk exch def /gAm exch def /gNm exch def
+        T exch sub gTk div gI not { spd mul } if /u exch def
+        u 1 ge { gest exch null put /gn gn 1 sub def } {
+          pop
+          /wgt amp gAm mul def
+          gI {
+            /holdN u 0.25 div actor--smooth 1 u 0.64 sub 0.36 div actor--smooth sub mul def
+            /hold holdN wgt mul def /beat hold def
+          } {
+            /holdN u 0.3 div actor--smooth 1 u 0.63 sub 0.37 div actor--smooth sub mul def
+            /hold holdN wgt mul def
+            /beat hold 0.36 wgt mul u 0.1 div actor--smooth u 0.1 sub 0.15 div actor--smooth sub mul sub def
+          } ifelse
+          /holdN holdN gAm abs mul actor--unit def
+          actor-gestures gNm 2 copy known { get exec } { pop pop } ifelse
+        } ifelse
+      } ifelse
+    } for
+  } if
+
+  % (6) gaze: idle drift, quietened by listening and speaking, then the target
+  /iGx iGx 1 listen sub mul 1 talk 0.5 mul sub mul def
+  tgOn {
+    T tgStart sub 6.0 div actor--smooth dup 1 ge { /tgOn false def } if
+    tg1 tg0 sub mul tg0 add /tgW exch def
+  } if
+  tgSet { tgW 0 gt lookT 0 gt or } { false } ifelse {
+    tgX tgY actor--aim /tyy exch def /txx exch def
+    T 78 idiv dup scE ne {
+      dup /scE exch def
+      seed scE 9000 add actor--noise 0.4 lt
+        { /scS seed scE 9500 add actor--noise 0.5 mul 0.15 add 78 mul def } { /scS -1 def } ifelse
+    } if pop
+    scS 0 ge {
+      T scE 78 mul sub scS sub 16.0 div
+      dup 0 lt { pop 0.0 } { dup 0.3 div actor--smooth exch 0.7 sub 0.3 div actor--smooth 1 exch sub mul } ifelse
+    } { 0.0 } ifelse
+    1 listen sub mul 1 exch sub tgW mul
+    dup lookT lt { pop lookT } if /gw exch def
+    /iGx txx iGx sub gw mul iGx add def
+    /iGy tyy iGy sub gw mul iGy add def
+    /aTurn txx 0.3 mul gw mul aTurn add def
+  } {
+    lookT 0 gt { /lookP lookT lookP 2 copy lt { exch } if pop def } if
+  } ifelse
+  lookB 0 gt {
+    board aload pop actor--aim /tyy exch def /txx exch def
+    /iGx txx iGx sub lookB mul iGx add def
+    /iGy tyy iGy sub lookB mul iGy add def
+    /aTurn txx 0.3 mul lookB mul aTurn add def
+  } if
+  lookP 0 gt {
+    player null eq { 0.0 0.0 } { player aload pop actor--aim } ifelse /tyy exch def /txx exch def
+    /iGx txx iGx sub lookP mul iGx add def
+    /iGy tyy iGy sub lookP mul iGy add def
+  } if
+
+  % (7) speech: jaw and roundness, filtered per tick
+  spOn {
+    /spMs T spStart sub 1000 mul 30.0 div spOff add def
+    spMs spDur 120 add ge { /spOn false def } {
+      spW 1 lt { /spW spW 0.34 add dup 1 gt { pop 1.0 } if def } if
+      actor--speech-modes spMode get exec
+    } ifelse
+  } if
+  spOn not {
+    spW 0 gt {
+      /spW spW 0.25 sub dup 0 lt { pop 0.0 } if def
+      /jawF jawF 0.4 mul def /rndF rndF 0.4 mul def
+      spW 0 eq { /jawF 0.0 def /rndF 0.0 def } if
+    } if
+  } if
+  /em jawF em sub 0.2 mul em add def
+
+  % the pose, clamped to the control ranges
+  aSmile ex 0 get add mood 0.18 mul add actor--signed
+  ex 1 get listen 0.42 mul add aBrow add em 0.22 mul add talk 0.08 mul add actor--signed
+  ex 2 get think 0.5 mul add actor--signed
+  ex 3 get listen 0.23 mul add lidrest add aLid add actor--signed
+  ex 4 get 1 spW sub mul jawF add actor--unit
+  ex 4 get 0.55 sub 0.3 div actor--smooth 0.85 mul 1 spW sub mul rndF add actor--unit
+  iGx aGx add think 0.59 mul add actor--signed
+  iGy aGy add think 0.66 mul add actor--signed
+  aTilt listen 0.36 mul add think 0.27 mul sub ex 2 get 0.23 mul add actor--signed
+  aTurn actor--signed
+  aBlink actor--unit
+  tm 102.55945 mul sin amp mul mood 0.33 mul 1 add mul actor--signed
+  aLift listen 0.33 mul add mood 0.19 mul add em 0.1 mul sub actor--signed
+  out astore pop
+
+  % easing after /stop or an interrupted cue: the difference fades out, so nothing pops
+  resP {
+    0 1 12 { dup old exch get out 2 index get sub res 3 1 roll put } for
+    /resP false def /resOn true def /resStart T 1 sub def
+  } if
+  resOn {
+    T resStart sub
+    dup 9 ge { /resOn false def } if
+    dup 9.0 div actor--smooth 1 exch sub exch 3.0 div actor--smooth 1 exch sub   % wLong wShort
+    0 1 12 {
+      dup 4 eq 1 index 5 eq or 1 index 10 eq or { 1 index } { 2 index } ifelse   % wL wS i w
+      res 2 index get mul out 2 index get add out 3 1 roll put
+    } for pop pop
+  } if
+} bind def
+
+% --- state dictionary ------------------------------------------------------------------
+
+/actor--get { % dict key default -- value   (a missing or null entry gives the default)
+  3 1 roll 2 copy known { get dup null eq { pop } { exch pop } ifelse } { pop pop } ifelse
+} bind def
+
+% args -- st
+/actor--make-state {
+  160 dict begin
+    /args exch def
+    /persona args /persona null actor--get dup null eq { pop 1 dict } if def
+    /character args /character null actor--get def
+    /avatarId args /avatar null actor--get
+      dup null eq { pop persona /avatar null actor--get } if
+      dup null eq { pop persona /id null actor--get } if
+      dup null eq { pop /companion } if
+      dup type /stringtype eq { cvn } if def
+    avatarId actor-load-avatar
+    Avatar begin
+      avatarId describe /controls get
+      avatarId
+        args /style null actor--get dup null eq { pop persona /style /auto actor--get } if
+        dup type /stringtype eq { cvn } if
+        resolveStyle
+    end
+    /styleName exch def /controls exch def
+    /nameStr
+      character null ne { character /name null actor--get } { null } ifelse
+      dup null eq { pop persona /name null actor--get } if
+      dup null eq { pop avatarId dup length string cvs } if def
+    /seed args /seed 1 actor--get dup null eq { pop 1 } if cvi def
+    persona /motion null actor--get dup null eq { pop 1 dict } if
+    dup /amplitude 1.0 actor--get /amp exch def
+    dup /speed 1.0 actor--get /spd exch def
+    dup /smile 0.0 actor--get /rest exch def
+    dup /period 4.0 actor--get dup 0.5 lt { pop 0.5 } if /period exch def
+    /lid 0.0 actor--get /lidrest exch def
+    /view args /view 0 actor--get def
+    /board args /board null actor--get dup null eq { pop [640 400] } if def
+    /player args /player null actor--get def
+    /plateOn args /plate true actor--get def
+    /ringOn args /ring true actor--get def
+    /damageProc args /damage null actor--get def
+    /timeline args /timeline null actor--get def
+    /cb args /box null actor--get dup null eq { pop [0 0 300 300] } if 4 array copy def
+    /bx0 4 array def /bx1 4 array def /bxOn false def /bxStart 0 def /bxTicks 1 def
+    /alphaNow args /entered true actor--get { 1.0 } { 0.0 } ifelse def
+    /en0 alphaNow def /en1 alphaNow def /enOn false def /enStart 0 def
+    /placed false def
+    /T 0 def /tm 0.0 def
+    /bEpoch -1 def /bOff 0.0 def /gK -1 def /gA 0.0 def /gB 0.0 def /gX 0.0 def /hX 0.0 def /gS 0.0 def
+    /iGx 0.0 def /iGy 0.0 def /aTilt 0.0 def /aTurn 0.0 def /aSmile 0.0 def /aLift 0.0 def
+    /aGx 0.0 def /aGy 0.0 def /aBrow 0.0 def /aLid 0.0 def /aBlink 0.0 def
+    /lookB 0.0 def /lookP 0.0 def /lookT 0.0 def
+    /listen 0.0 def /think 0.0 def /talk 0.0 def /stName /idle def
+    /sL0 0.0 def /sL1 0.0 def /sT0 0.0 def /sT1 0.0 def /sS0 0.0 def /sS1 0.0 def
+    /stOn false def /stStart 0 def /stTicks 10 def
+    /mood 0.0 def /m0 0.0 def /m1 0.0 def /mOn false def /mStart 0 def /mTicks 45 def
+    /eb [0.0 0.0 0.0 0.0 0.0] def /eb0 [0.0 0.0 0.0 0.0 0.0] def /eb1 [0.0 0.0 0.0 0.0 0.0] def
+    /ebOn false def /ebStart 0 def /ebTicks 10 def
+    /ex [0.0 0.0 0.0 0.0 0.0] def /ovTo [0.0 0.0 0.0 0.0 0.0] def
+    /ovOn false def /ovStart 0 def /ovTicks 1 def
+    /gest 8 array def /gn 0 def
+    /gI false def /gTk 1 def /gAm 1.0 def /gNm /none def /u 0.0 def /wgt 0.0 def
+    /hold 0.0 def /holdN 0.0 def /beat 0.0 def
+    /pend 32 array def /pn 0 def
+    /cTk 0 def /cAm 1.0 def /cNm /none def
+    /tgSet false def /tgX 0.0 def /tgY 0.0 def /tgW 0.0 def /tg0 0.0 def /tg1 0.0 def
+    /tgOn false def /tgStart 0 def /txx 0.0 def /tyy 0.0 def /gw 0.0 def
+    /scE -1 def /scS -1 def
+    /spOn false def /spW 0.0 def /spStart 0 def /spOff 0.0 def /spDur 0.0 def /spMode /proc def
+    /spMs 0.0 def /spI -1 def /spN 0 def /spCl false def /spAge 0.0 def /spLen 1 def
+    /spJ 0.0 def /spR 0.0 def /spSeed 0 def /spEnv null def
+    /visT null def /visJ null def /visR null def /visM null def
+    /jawF 0.0 def /rndF 0.0 def /em 0.0 def
+    /out 13 array def 0 1 12 { out exch 0.0 put } for
+    /old 13 array def /res 13 array def 0 1 12 { res exch 0.0 put } for
+    /resP false def /resOn false def /resStart 0 def
+    /qkey 13 array def 0 1 12 { qkey exch 0 put } for
+    /qExtra -1 def /lastDamage -1000 def /dirty false def /repaints 0 def
+    /pd 16 dict def
+    pd /transparent true put
+    controls /view known { pd /view view put } if
+    /canvas null def
+    currentdict /args undef
+    actor--refresh
+    currentdict
+  end
+} bind def
+
+% copy `out` into the dict the canvas draws (state dictionary open)
+/actor--refresh {
+  0 1 12 {
+    actor--channels 1 index get dup controls exch known { exch out exch get pd 3 1 roll put } { pop pop } ifelse
+  } for
+} bind def
+
+% -- bool : compare the quantised pose with the one last painted (state dictionary open)
+/actor--moved {
+  spOn spW 0 gt or gn 0 gt or ovOn or ebOn or stOn or resOn or out 10 get 0 gt or
+  T lastDamage sub 3 ge or {
+    false
+    0 1 12 {
+      out 1 index get actor--steps 2 index get div round cvi   % flag i q
+      qkey 2 index get 1 index ne { qkey 3 1 roll put pop true } { pop pop } ifelse
+    } for
+    ringOn { spW 8 mul round cvi dup qExtra ne { /qExtra exch def pop true } { pop } ifelse } if
+  } { false } ifelse
+} bind def
+
+% st n -- : advance n ticks, place the canvas, damage
+/actor--tick {
+  exch dup begin
+    exch cvi dup 60 gt { dup 60 sub T add /T exch def pop 60 } if
+    { actor--step } repeat
+    /dirty actor--moved def
+    bxOn {
+      T bxStart sub bxTicks div actor--smooth dup 1 ge { /bxOn false def } if
+      0 1 3 { bx0 1 index get bx1 2 index get 1 index sub 3 index mul add cb 3 1 roll put } for pop
+      /placed false def
+    } if
+    enOn {
+      T enStart sub 15.0 div actor--smooth dup 1 ge { /enOn false def } if
+      en1 en0 sub mul en0 add /alphaNow exch def
+      /placed false def
+    } if
+    placed not { /dirty true def } if
+    dirty { actor--refresh /lastDamage T def /repaints repaints 1 add def } if
+    placed not {
+      /placed true def
+      cb 0 get cb 1 get 1 alphaNow sub cb 3 get mul 0.18 mul sub cb 2 get cb 3 get alphaNow true
+    } { false } ifelse
+  end
+  {                                                   % st x y w h alpha
+    6 -1 roll dup 7 1 roll /canvas get
+    dup null eq { 6 { pop } repeat } {
+      6 1 roll dup 0 gt
+      { /visible exch def /alpha exch def /h exch def /w exch def /y exch def /x exch def }
+      8 -1 roll send
+    } ifelse
+  } if
+  dup /dirty get {
+    /damageProc get dup null eq { pop /gd.damage where { pop /actors gd.damage } if } { exec } ifelse
+  } { pop } ifelse
+} bind def
+
+% st dict -- : start driving the mouth from a speech result
+/actor--speak {
+  exch begin
+    /spArgs exch def
+    /spDur spArgs /duration 0 actor--get dup null eq { pop 0 } if def
+    /spOff spArgs /offset-ms 0 actor--get dup null eq { pop 0 } if def
+    /spStart T def /spI -1 def
+    /spSeed seed 7919 mul spArgs /text null actor--get dup type /stringtype eq { length } { pop 0 } ifelse 131 mul add T add def
+    spArgs /visemes null actor--get dup type /arraytype eq { dup length 0 gt } { false } ifelse {
+      /spMode /vis def
+      dup length /spN exch def
+      /visT spN array def /visJ spN array def /visR spN array def /visM spN array def
+      0 1 spN 1 sub {
+        2 copy get                                     % vis i entry
+        dup 0 get visT 3 index 3 -1 roll put
+        1 get dup type /stringtype eq { cvn } if       % vis i name
+        dup /MBP eq visM 3 index 3 -1 roll put
+        actor-mouth exch 2 copy known { get } { pop pop actor-mouth /rest get } ifelse
+        dup 0 get visJ 3 index 3 -1 roll put
+        1 get visR 3 1 roll put
+      } for pop
+      spDur 0 le { /spDur visT spN 1 sub get 200 add def } if
+      /spOn true def
+    } {
+      pop
+      spArgs /envelope null actor--get dup type /arraytype eq { dup length 0 gt } { false } ifelse {
+        /spMode /env def dup length /spN exch def /spEnv exch def
+        spDur 0 le { /spDur spN 1000 mul 30.0 div def } if
+        /spOn true def
+      } {
+        pop
+        spDur 0 gt { /spMode /proc def /spOn true def } { /spOn false def } ifelse
+      } ifelse
+    } ifelse
+    currentdict /spArgs undef
+  end
+} bind def
+
+% st -- : cancel speech and cues; the next tick eases from the pose shown now
+/actor--halt {
+  begin
+    actor--snapshot
+    /spOn false def /spW 0.0 def /jawF 0.0 def /rndF 0.0 def /em 0.0 def
+    0 1 7 { gest exch null put } for /gn 0 def
+    0 1 31 { pend exch null put } for /pn 0 def
+    /ovOn false def /ebOn false def
+    0 1 4 { dup eb exch 0.0 put dup eb0 exch 0.0 put eb1 exch 0.0 put } for
+    /stOn false def /listen 0.0 def /think 0.0 def /talk 0.0 def /stName /idle def
+  end
+} bind def
+
+% st -- dict : a new direction dict, only the controls the avatar lists plus /transparent
+/actor--pose {
+  begin
+    16 dict
+    0 1 12 {
+      actor--channels 1 index get dup controls exch known {
+        % d i name
+        controls 1 index get aload pop                 % d i name lo hi
+        out 5 -1 roll get                              % d name lo hi v
+        2 copy lt { pop } { exch pop } ifelse          % d name lo min(hi,v)
+        2 copy gt { pop } { exch pop } ifelse          % d name max(lo,..)
+        2 index 3 1 roll put
+      } { pop pop } ifelse
+    } for
+    controls /view known { dup /view view put } if
+    dup /transparent true put
+  end
+} bind def
+
+% --- painting ---------------------------------------------------------------------------
+
+/actor--roundrect { % x y w h r --
+  5 dict begin /r exch def /h exch def /w exch def /y exch def /x exch def
+  newpath x r add y moveto
+  x w add y x w add y h add r arct
+  x w add y h add x y h add r arct
+  x y h add x y r arct
+  x y x w add y r arct closepath end
+} bind def
+
+% st -- : the canvas's drawing. Runs as a method of the canvas, so everything that
+% defines names (this procedure and the Avatar library) runs inside oop-scratch.
+/actor--paint {
+  {
+    /actorS exch def
+    /actorW actorS /cb get 2 get def /actorH actorS /cb get 3 get def
+    actorS /ringOn get { actorS /spW get 0 gt } { false } ifelse {
+      gsave
+      1 0.73 0.27 setrgbcolor
+      actorS /spW get actorS /em get 0.9 mul 0.45 add mul actorH mul 0.014 mul setlinewidth
+      newpath actorW 2 div actorH 2 div actorW actorH 2 copy gt { exch } if pop 0.468 mul 0 360 arc stroke
+      grestore
+    } if
+    0 0 actorW actorH actorS /avatarId get actorS /styleName get actorS /pd get
+    Avatar begin draw end
+    actorS /plateOn get {
+      gsave
+      /actorFs actorH 0.058 mul dup 8 lt { pop 8 } if def
+      /Helvetica-Bold findfont actorFs scalefont setfont
+      /actorTw actorS /nameStr get stringwidth pop def
+      /actorPw actorTw actorFs 1.5 mul add def /actorPh actorFs 1.7 mul def
+      0.10 0.09 0.16 setrgbcolor
+      actorW actorPw sub 2 div actorH 0.03 mul actorPw actorPh actorPh 2 div actor--roundrect fill
+      actorS /spW get 0 gt { 1 0.73 0.27 } { 1 0.945 0.81 } ifelse setrgbcolor
+      actorW actorTw sub 2 div actorH 0.03 mul actorFs 0.52 mul add moveto actorS /nameStr get show
+      grestore
+    } if
+  } oop-scratch
+} bind def
+
+% --- the class ---------------------------------------------------------------------------
+
+/Actor Object <<
+  /character null /persona null /canvas-parent null /box null /timeline null /seed 1
+  /avatar null /style null /damage null /plate true /ring true /board null /player null
+  /entered true /view 0
+  /actorState null
+>> classbegin
+
+  /init {
+    /actorState
+      << /character character /persona persona /box box /timeline timeline /seed seed
+         /avatar avatar /style style /damage self /damage get /plate plate /ring ring
+         /board board /player player /entered entered /view view >>
+      actor--make-state def
+    << /x actorState /cb get 0 get /y actorState /cb get 1 get
+       /w actorState /cb get 2 get /h actorState /cb get 3 get
+       /alpha entered { 1 } { 0 } ifelse /visible entered /pickable true
+       /tag actorState /nameStr get
+       /draw [ actorState /actor--paint cvx ] cvx >> /new Canvas send
+    dup actorState exch /canvas exch put
+    canvas-parent null ne { /adopt canvas-parent send } { pop } ifelse
+    actorState /placed true put
+  } def
+
+  /tick (ticks --) (Advance by whole 30 Hz ticks; damages when the pose changed visibly.) oop-doc
+  /tick { actorState exch actor--tick } def
+
+  /cue (kind name amount ticks --) (An /expression /gesture /mood /state or /intent cue.) oop-doc
+  /cue { actorState begin actor--cue end } def
+
+  /perform (name --) (Play an authored performance: cues [tick-offset kind name amount ticks].) oop-doc
+  /perform {
+    dup type /stringtype eq { cvn } if
+    actorState /persona get /performances null actor--get
+    dup null ne { dup 2 index known not { pop null } if } if
+    dup null eq { pop actor-performances } if
+    exch 2 copy known { get } { pop pop [ ] } ifelse
+    actorState begin
+      {
+        aload pop 5 -1 roll T add 5 1 roll 5 array astore        % [due kind name amount ticks]
+        pn 32 lt {
+          0 1 31 { pend 1 index get null eq { pend exch 2 index put /pn pn 1 add def exit } { pop } ifelse } for
+        } if
+        pop
+      } forall
+    end
+  } def
+
+  /look-at (x y --) (Aim the gaze at a stage point until /look-idle.) oop-doc
+  /look-at {
+    actorState begin
+      /tgY exch def /tgX exch def /tgSet true def
+      /tg0 tgW def /tg1 1.0 def /tgStart T def /tgOn true def
+    end
+  } def
+  /look-idle {
+    actorState begin /tg0 tgW def /tg1 0.0 def /tgStart T def /tgOn true def end
+  } def
+  /set-targets {
+    dup /board known { dup /board get actorState exch /board exch put } if
+    dup /player known { dup /player get actorState exch /player exch put } if
+    pop
+  } def
+
+  /speak (dict --) (Drive the mouth from a speech result, starting on this tick.) oop-doc
+  /speak { actorState exch actor--speak } def
+  /stop-speaking { actorState begin spOn { /spOn false def } if end } def
+  /halt (--) (Cancel speech and cues; the face eases back. Also answered as /stop.) oop-doc
+  /halt { actorState actor--halt } def
+  /doesNotUnderstand {
+    dup /stop eq { pop actorState actor--halt } {
+      dup length string cvs (oop: Actor does not understand /) exch actor--cat cvn cvx exec
+    } ifelse
+  } def
+
+  /pose (-- dict) (The psavatar direction dict now.) oop-doc
+  /pose { actorState actor--pose } def
+
+  /set-box {
+    actorState begin
+      /bxTicks exch def
+      bxTicks 0 le {
+        cb copy pop /bxOn false def
+      } {
+        bx1 copy pop cb bx0 copy pop /bxStart T def /bxOn true def
+      } ifelse
+      /placed false def
+    end
+  } def
+  /enter {
+    actorState begin /en0 alphaNow def /en1 1.0 def /enStart T def /enOn true def /placed false def end
+  } def
+  /leave {
+    actorState begin /en0 alphaNow def /en1 0.0 def /enStart T def /enOn true def /placed false def end
+  } def
+
+  /speaking? { actorState /spOn get } def
+  /busy? { actorState begin spOn gn 0 gt or pn 0 gt or ovOn or ebOn or stOn or resOn or bxOn or enOn or end } def
+  /changed? { actorState /dirty get } def
+  /repaints { actorState /repaints get } def
+  /ticks { actorState /T get } def
+  /canvas { actorState /canvas get } def
+  /avatar-id { actorState /avatarId get } def
+  /style-name { actorState /styleName get } def
+  /state-name { actorState /stName get } def
+  /remove { actorState /canvas get dup null eq { pop } { /detach exch send } ifelse } def
+classend def

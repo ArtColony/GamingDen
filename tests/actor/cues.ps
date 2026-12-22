@@ -1,0 +1,109 @@
+%!PS
+(tests/actor/common.ps) run
+/a PlainPersona 1 [0 0 300 300] mk def
+20 /tick a send
+% expression: reaches the target, holds, returns
+/expression /surprised 1 40 /cue a send
+/peakJaw 0 def /peakBrow 0 def
+20 { 1 /tick a send a /jaw ch dup peakJaw gt { /peakJaw exch def } { pop } ifelse
+                    a /brow ch dup peakBrow gt { /peakBrow exch def } { pop } ifelse } repeat
+peakJaw 0.88 0.01 near (surprised reaches jaw 0.88) check
+peakBrow 0.91 0.01 near (surprised reaches brow 0.91) check
+a /lid ch 0.72 0.01 near (and lid 0.72, held at tick 20 of 40) check
+a /roundness ch 0.8 gt (a wide jaw rounds the lips) check
+25 /tick a send
+a /jaw ch 0 eq a /brow ch abs 0.001 lt and (the face returns to rest after the cue) check
+% amount scales
+/expression /happy 0.5 40 /cue a send 20 /tick a send
+a /smile ch 0.475 0.01 near (amount 0.5 gives half the happy smile) check
+25 /tick a send
+% no pop: the largest step of any eased channel in one tick is small
+/big 0 def /prev a pose-array def
+/expression /angry 1 30 /cue a send
+40 { 1 /tick a send /cur a pose-array def
+  [0 1 2 3 8 9 12] { dup cur exch get exch prev exch get sub abs dup big gt { /big exch def } { pop } ifelse } forall
+  /prev cur def } repeat
+big 0.25 lt (an expression eases: no channel jumps more than 0.25 in a tick) check
+% sticky expression
+/expression /sad 1 0 /cue a send 60 /tick a send
+a /smile ch -0.86 0.01 near (ticks 0: the expression stays) check
+/expression /neutral 1 0 /cue a send 15 /tick a send
+a /smile ch abs 0.001 lt (until a sticky neutral) check
+
+% gestures
+/g PlainPersona 2 [0 0 300 300] mk def 10 /tick g send
+/gesture /nod 1 20 /cue g send /lo 0 def
+24 { 1 /tick g send g /lift ch dup lo lt { /lo exch def } { pop } ifelse } repeat
+lo -0.8 lt (nod dips lift) check
+g /lift ch 0 eq (and comes back) check
+/gesture /shake 1 30 /cue g send /mn 0 def /mx 0 def /base g /turn ch def
+32 { 1 /tick g send g /turn ch base sub dup mn lt { dup /mn exch def } if dup mx gt { dup /mx exch def } if pop } repeat
+mx 0.3 gt mn -0.3 lt and (shake swings turn both ways) check
+/gesture /blink 1 8 /cue g send /mx 0 def
+8 { 1 /tick g send g /blink ch dup mx gt { /mx exch def } { pop } ifelse } repeat
+mx 0.9 gt (a blink gesture closes the eyes) check
+/gesture /shrug 1 30 /cue g send 15 /tick g send
+g /lift ch 0.8 gt g /brow ch 0.4 gt and (shrug lifts shoulders and brows) check
+20 /tick g send
+/gesture /no-such-gesture 1 10 /cue g send /bogus /x 1 10 /cue g send 12 /tick g send
+true (unknown gesture and unknown kind are ignored) check
+
+% state and mood
+/s PlainPersona 3 [100 100 300 300] mk def 30 /tick s send
+/state /thinking 1 10 /cue s send 12 /tick s send
+s /gy ch 0.5 gt s /asym ch 0.5 0.01 near and (thinking: gaze up-aside and one brow) check
+/state-name s send /thinking eq (state name) check
+/state /listening 1 10 /cue s send 12 /tick s send
+s /brow ch 0.42 0.01 near s /lift ch 0.33 0.01 near and s /gx ch abs 0.001 lt and (listening: attentive lean, gaze held centre) check
+/state /idle 1 10 /cue s send 12 /tick s send
+s /brow ch 0 eq (idle again) check
+/mood /bright 1 30 /cue s send 31 /tick s send
+s /smile ch 0.18 0.01 near s /lift ch 0.19 0.01 near and (bright mood shifts the baseline) check
+/mood /neutral 1 30 /cue s send 31 /tick s send
+
+% gaze
+1200 250 /look-at s send
+8 /tick s send
+/state /listening 1 5 /cue s send 8 /tick s send
+s /gx ch 0.7 gt (look-at a point to the right turns the gaze right) check
+s /gy ch abs 0.3 lt (level target: little vertical gaze) check
+250 790 /look-at s send 10 /tick s send
+s /gy ch 0.6 gt (a point above: gaze up) check
+/look-idle s send /state /idle 1 5 /cue s send 10 /tick s send
+s /gy ch abs 0.3 lt (look-idle returns to drift) check
+<< /board [250 -400] >> /set-targets s send
+/gesture /look-board 1 30 /cue s send 14 /tick s send
+s /gy ch -0.6 lt (look-board glances at the board point) check
+20 /tick s send
+s /gy ch abs 0.3 lt (and returns) check
+
+% perform
+/p PipPersona 4 [0 0 300 300] mk def 10 /tick p send
+/chuckle /perform p send
+/busy? p send (a performance makes the actor busy) check
+/mx 0 def /lo 0 def
+30 { 1 /tick p send p /smile ch dup mx gt { /mx exch def } { pop } ifelse p /lift ch dup lo lt { /lo exch def } { pop } ifelse } repeat
+mx 0.9 gt lo -0.5 lt and (persona /chuckle: happy at 0.8 then a nod at tick 4) check
+/busy? p send not (and ends) check
+/gasp /perform p send 12 /tick p send
+p /jaw ch 0.5 gt (a built-in performance when the persona has none of that name) check
+/no-such /perform p send true (unknown performance is ignored) check
+
+% stop
+/q PlainPersona 6 [0 0 300 300] mk def 10 /tick q send
+/expression /surprised 1 60 /cue q send /gesture /shrug 1 60 /cue q send /state /thinking 1 5 /cue q send
+/chuckle /perform q send
+25 /tick q send
+/pre q pose-array def
+/stop q send
+1 /tick q send /post q pose-array def
+/big 0 def [0 1 2 3 6 7 8 9 12] { dup post exch get exch pre exch get sub abs dup big gt { /big exch def } { pop } ifelse } forall
+big 0.15 lt (stop does not pop: first tick moves less than 0.15) check
+12 /tick q send
+q /brow ch abs 0.01 lt q /lift ch abs 0.01 lt and q /asym ch abs 0.01 lt and q /jaw ch 0 eq and
+  (stop: the face is back at rest within 13 ticks) check
+/busy? q send not (stop cancels everything) check
+/halt q send 1 /tick q send true (halt is the same message) check
+{ /frobnicate q send } stopped dup { $error /newerror false put } if (an unknown message is still an error) check
+count 0 eq (the operand stack is clean) check
+finish

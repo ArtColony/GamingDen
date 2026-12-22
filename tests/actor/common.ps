@@ -1,0 +1,46 @@
+%!PS
+% tests/actor/common.ps: shared setup for the actor tests. Run from the repo root:
+%   .tools/bin/pscat --read-root . --headless tests/actor/<name>.ps
+(lib/oop.ps) run (lib/canvas.ps) run (lib/timeline.ps) run
+(sdk/base.ps) run (sdk/actor.ps) run
+
+/t-fails 0 def
+/check { % bool label --
+  exch { (PASS ) } { /t-fails t-fails 1 add def (FAIL ) } ifelse print =
+} def
+/finish { t-fails 0 eq { (RESULT: PASS) } { (RESULT: FAIL) } ifelse = } def
+/near { % a b eps -- bool
+  3 1 roll sub abs gt
+} def
+/ch { % actor /channel -- value
+  exch /pose exch send exch get
+} def
+/num= { 20 string cvs print } def
+
+% Inline personas (the persona packages belong to another workstream). Motion values are
+% the ones in cast/<id>/avatar.json.
+/PipPersona << /id /pip /avatar /companion /name (Pip)
+  /motion << /amplitude 1 /speed 1.13 /smile 0.27 /period 3.1 /lid 0 >>
+  /performances << /chuckle [ [0 /expression /happy 0.8 20] [4 /gesture /nod 1 12] ] >> >> def
+/VesperPersona << /id /vesper /avatar /concierge /name (Vesper)
+  /motion << /amplitude 0.58 /speed 0.82 /smile 0.1 /period 4.1 /lid 0 >> >> def
+/OrbitPersona << /id /orbit /avatar /machine /name (Orbit)
+  /motion << /amplitude 0.8 /speed 1.45 /smile 0 /period 4.8 /lid 0 >> >> def
+/PlainPersona << /id /companion /name (Plain) >> def     % no /motion: upstream's neutral profile
+
+/stage << /w 1280 /h 800 >> /new Surface send def
+/clock << /rate 30 >> /new Timeline send def
+/mk { % persona seed box -- actor
+  3 dict begin /b exch def /s exch def /p exch def
+  << /persona p /canvas-parent stage /box b /timeline clock /seed s >> /new Actor send
+  end
+} def
+/pose-array { % actor -- [13 numbers]
+  /pose exch send [ exch
+    [ /smile /brow /asym /lid /jaw /roundness /gx /gy /tilt /turn /blink /breath /lift ]
+    { 1 index exch get exch } forall pop ]
+} def
+/same-pose { % a b -- bool
+  true 0 1 12 { 3 index 1 index get 3 index 2 index get ne { pop pop false exit } if pop } for
+  3 1 roll pop pop
+} def

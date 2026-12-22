@@ -1,0 +1,40 @@
+%!PS
+% Every persona package found under personas/ makes an Actor from its PersonaDefinition
+% alone (as the room does), plays each authored performance, and stays in range.
+(tests/actor/common.ps) run
+/found 0 def /allok true def
+/chans [ /smile /brow /asym /lid /jaw /roundness /gx /gy /tilt /turn /blink /breath /lift ] def
+/inrange { % actor -- bool
+  /pose exch send true chans { 2 index exch get dup -1 lt exch 1 gt or { pop false } if } forall exch pop
+} def
+% PSCat's filenameforall does not match across directories, so the ids are listed here;
+% one that is not installed is skipped.
+/exists { { (r) file closefile } stopped { pop pop false } { true } ifelse } def
+[ (pip) (vesper) (orbit) (professor) (sophia) (pekoe) ] {
+  (personas/) exch gd-concat (/) gd-concat /root exch def
+  root (persona.ps) gd-concat exists {
+  /def1 root (persona.ps) gd-load-package /PersonaDefinition get def
+  /found found 1 add def
+  /a << /character << /name def1 /name get >> /persona def1 /canvas-parent stage
+        /box [0 0 300 300] /timeline clock /seed 5 found add >> /new Actor send def
+  /ok true def /moved false def
+  30 { 1 /tick a send a inrange not { /ok false def } if } repeat
+  def1 /performances known {
+    def1 /performances get {
+      pop /perform a send
+      /before a pose-array def
+      50 { 1 /tick a send a inrange not { /ok false def } if } repeat
+      /busy? a send { 120 { 1 /tick a send } repeat } if
+      /moved true def
+    } forall
+  } if
+  << /duration 1200 /text (Hello.) >> /speak a send 45 { 1 /tick a send a inrange not { /ok false def } if } repeat
+  { /paint /canvas a send send } stopped { /ok false def } if
+  /remove a send
+  ok root ( actor from the persona definition, performances, speech, paint) gd-concat check
+  } if
+} forall
+(  personas found: ) print found num= () =
+found 0 gt { true } { (  (none installed: nothing to check)) = true } ifelse (persona packages checked) check
+count 0 eq (the operand stack is clean) check
+finish
