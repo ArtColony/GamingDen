@@ -1,0 +1,59 @@
+Avatar begin
+% Vesper, night porter, gold sunburst comb and midnight bob
+actors /concierge <<
+ /faceFrame {yaw 12 mul 0 translate}
+ /prop [0 -126] /compatible << /silk true /print true /bounce true >>
+ /preferred /silk /bg 16#442243 /halo 16#9D4050 /trim 16#F5AB62
+ /sep 32 /eyeY 8 /mouthY -44
+ /skin {16#C97956 rgb}
+ /torso {
+  ink -136 -180 M -120 -92 -83 -116 -32 -76 C 32 -76 L 83 -116 120 -92 136 -180 C paint
+  gold { 29 -80 M 100 -180 L 2 S 40 -87 M 121 -180 L 1 S 19 -95 M 57 -169 L 2 S } both
+  milk -43 -80 M 0 -155 L 43 -80 L 0 -69 L paint
+  16#8E3F3A rgb -22 -51 M -23 -100 L 0 -118 L 24 -100 L 23 -42 L F
+  gold -20 -97 M 0 -109 L 20 -97 L 3 S 0 -126 9 gem
+ }
+ /eye {
+  gsave side 1 scale
+   /eh openEye 11 mul def
+   /shape {-17 0 M -8 eh 1.1 mul 6 eh 1.5 mul 18 4 C 8 eh neg -6 eh neg -17 0 C closepath} def
+   eh 1 gt {
+    milk shape gsave fill grestore gsave clip newpath
+    side gx 5 mul yaw 3 mul sub mul gy 4 mul translate
+    ink 0 1 9 11 oval 16#438782 rgb 0 -1 6 disk ink 0 1 4 disk
+    milk side -3 mul 4 2 disk grestore newpath
+   } if
+   ink -18 -1 M -6 eh 1.65 mul 7 eh 1.5 mul 24 8 C 17 1 L
+   7 eh -3 add -7 eh -3 add -18 -1 C F
+   0 raise 10 mul 23 add translate
+   -18 -3 M 6 9 11 5 22 -3 C 9 2 3 1 -18 -9 C F
+  grestore
+ }
+ /head {
+  ink -98 -72 M -82 -13 -116 103 -24 112 C 100 139 80 14 97 -66 C
+  64 -87 -58 -92 -98 -72 C paint
+  16#533154 rgb -84 5 M -93 63 -57 102 -19 102 C -61 83 -71 57 -84 5 C F
+  gsave faceFrame
+   skin -70 15 M -70 124 67 101 67 21 C
+   68 -33 28 yaw 26 mul add -72 yaw 22 mul -75 C
+   -19 -77 -71 -33 -70 15 C paint
+   16#E6976A rgb yaw 17 mul 10 51 56 oval
+   {gsave 42 yaw side mul 11 mul add -16 translate
+     16#C6594A rgb 0 0 14 6 oval engrave grestore} both
+   pair
+   16#A54A3E rgb yaw 19 mul -2 M yaw 32 mul 8 add -24 L yaw 24 mul -4 add -25 L F
+   16#8F223B rgb yaw 29 mul -48 16 5 oval lips
+   ink -46 -23 2 disk
+  grestore
+  ink -76 -2 M -81 122 70 131 83 14 C 56 13 50 43 39 68 C
+  14 39 -30 56 -76 -2 C F
+  16#694063 rgb -71 27 M -43 72 16 56 40 83 C 6 66 -38 84 -71 27 C F
+  gold gsave -70 yaw 10 mul add 41 translate
+   -42 14 42 { gsave rotate 0 0 M 0 39 L 2 S 0 39 2 disk grestore } for
+   0 0 12 disk ink 0 0 9 disk milk 0 0 7 gem grestore
+  {gsave 71 yaw side mul 8 mul add -17 translate
+   gold 0 0 4 disk 0 -4 M 0 -26 L 1.5 S 0 -15 M 8 -33 L 0 -48 L -8 -33 L F
+   ink 0 -32 4 8 oval milk 0 -30 2 disk grestore} both
+ }
+>> put
+end

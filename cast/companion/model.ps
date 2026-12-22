@@ -1,0 +1,44 @@
+Avatar begin
+% Pip, a red panda courier in a marigold neckerchief
+actors /companion <<
+ /prop [48 -108] /compatible << /bounce true /print true /silk true >>
+ /preferred /bounce /bg 16#164554 /halo 16#20706D /trim 16#74CDB0
+ /sep 40 /eyeY 8 /mouthY -42
+ /torso {
+  ink -110 -180 M -104 -42 -50 -55 0 -55 C 50 -55 104 -42 110 -180 C paint
+  16#B83629 rgb 19 -98 M 55 -89 L 92 -127 L 53 -121 L 60 -163 L F
+  gold -76 -62 M 0 -40 89 -40 78 -81 C 59 -108 -9 -149 -57 -111 C -69 -98 -76 -83 -76 -62 C paint
+  16#EB652B rgb -69 -94 M -14 -111 24 -102 68 -86 C 18 -125 -41 -125 -69 -94 C F
+  milk -34 -124 M 3 -134 37 -111 53 -102 C 3 S
+  ink 48 -108 15 disk gold 48 -108 12 disk milk 48 -108 9 gem
+ }
+ /eye {
+  brightEye
+  gsave 0 29 raise 10 mul add translate side 1 scale brow -27 mul rotate
+  milk -16 -2 M -13 12 6 14 16 -4 C 6 -1 -3 4 -16 -2 C F grestore
+ }
+ /head {
+  {gsave 70 yaw side mul 10 mul add 57 translate
+    -22 rotate milk 0 0 33 47 oval ink 0 0 24 38 oval
+    16#C64B3D rgb 0 -7 17 25 oval grestore} both
+  16#D84A2A rgb
+  -100 -10 M -100 99 -35 75 -52 106 C -35 105 -28 98 -23 95 C
+  -21 107 -8 111 1 112 C -4 102 0 93 16 92 C
+  71 87 99 58 100 -15 C 104 -60 53 -83 0 -84 C -54 -85 -101 -58 -100 -10 C paint
+  16#FB7030 rgb yaw 17 mul 20 83 66 oval
+  { milk 0 -58 M 38 -64 67 -69 94 -60 C 111 -30 L 100 -33 L 111 -15 L
+    86 -21 84 35 77 43 C 71 20 68 -18 24 -25 C F } both
+  [-1 1] { /side exch def gsave
+    side eyeX 3 translate
+    side 1 scale -25 rotate 16#692537 rgb 0 0 29 39 oval
+    16#9F3231 rgb 1 -21 21 15 oval grestore } forall
+  milk yaw 26 mul -39 54 33 jaw 6 mul add oval
+  pair
+  {gsave 67 yaw side mul 12 mul add -27 translate 16#FF9170 rgb 0 0 12 6 oval engrave grestore} both
+  gsave yaw 34 mul -21 translate
+   ink -14 1 M -15 10 16 10 14 1 C 8 -13 -9 -13 -14 1 C F
+   16#955264 rgb -4 3 5 2 oval grestore
+  lips
+ }
+>> put
+end

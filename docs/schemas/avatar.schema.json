@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PSAvatar character v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "asset", "core", "id", "name", "role", "description", "provenance", "preview", "tags", "dependencies", "preferred", "styles", "views", "bounds", "anchors", "controls"],
+  "properties": {
+    "schema": {"const": 1},
+    "asset": {"const": 1},
+    "core": {"const": 1},
+    "id": {"$ref": "#/$defs/id"},
+    "name": {"$ref": "#/$defs/label"},
+    "role": {"$ref": "#/$defs/label"},
+    "description": {"$ref": "#/$defs/label"},
+    "provenance": {"$ref": "#/$defs/label"},
+    "preview": {"const": "preview.png"},
+    "tags": {"type": "array", "items": {"$ref": "#/$defs/label"}},
+    "dependencies": {
+      "type": "array", "minItems": 4, "uniqueItems": true,
+      "prefixItems": [{"const": "core"}, {"const": "expressions"}, {"const": "features/face"}],
+      "items": {"type": "string", "pattern": "^styles/[a-z][a-z0-9_]{0,39}$"}
+    },
+    "preferred": {"$ref": "#/$defs/id"},
+    "styles": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/id"}},
+    "views": {"const": [0, 1]},
+    "bounds": {"const": [-160, -160, 160, 160]},
+    "anchors": {
+      "type": "object", "minProperties": 5, "maxProperties": 5,
+      "required": ["leftEye", "rightEye", "gaze", "neck", "prop"],
+      "additionalProperties": {
+        "type": "array", "minItems": 2, "maxItems": 2,
+        "items": {"type": "number", "minimum": -160, "maximum": 160}
+      }
+    },
+    "controls": {
+      "type": "object", "additionalProperties": false,
+      "required": ["smile", "brow", "asym", "lid", "leftBrow", "rightBrow", "gx", "gy", "turn", "tilt", "lift", "breath", "view", "jaw", "roundness", "blink"],
+      "patternProperties": {
+        "^(smile|brow|asym|lid|leftBrow|rightBrow|gx|gy|turn|tilt|lift|breath)$": {"const": [-1, 1]},
+        "^(view|jaw|roundness|blink|tongue)$": {"const": [0, 1]}
+      }
+    },
+    "motion": {
+      "type": ["object", "null"], "additionalProperties": false,
+      "required": ["amplitude", "speed", "smile", "period", "lid"],
+      "properties": {
+        "amplitude": {"type": "number", "minimum": 0, "maximum": 2},
+        "speed": {"type": "number", "minimum": 0.1, "maximum": 4},
+        "smile": {"type": "number", "minimum": -1, "maximum": 1},
+        "lid": {"type": "number", "minimum": -1, "maximum": 1},
+        "period": {"type": "number", "minimum": 0.5, "maximum": 30}
+      }
+    },
+    "profile": {"enum": ["profile.json", null]}
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$"},
+    "label": {"type": "string", "maxLength": 512, "pattern": "\\S", "not": {"pattern": "[\\u0000-\\u001f\\u007f-\\u009f]"}}
+  }
+}

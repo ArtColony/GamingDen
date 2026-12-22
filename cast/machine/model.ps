@@ -1,0 +1,48 @@
+Avatar begin
+% Orbit, ceramic deep space receiver
+actors /machine <<
+ /faceFrame {yaw 21 mul 0 translate 1 yaw .12 mul sub 1 scale}
+ /prop [0 -135] /compatible << /silk true /print true /bounce true >>
+ /preferred /silk /bg 16#10152E /halo 16#202955 /trim 16#697BD6
+ /sep 44 /eyeY 8 /mouthY -31
+ /ice {16#72FFED rgb} /shell {16#D1DDFC rgb} /shade {16#5867AD rgb}
+ /box { -96 26 M -75 56 L 75 56 L 96 26 L 87 -39 L 64 -59 L -64 -59 L -87 -39 L closepath }
+ /torso {
+  shade -122 -175 M -85 -111 L -54 -100 L 54 -100 L 85 -111 L 122 -175 L paint
+  shell -78 -108 M -50 -94 L 50 -94 L 78 -108 L 44 -170 L -44 -170 L paint
+  ink -39 -116 M 39 -116 L 19 -158 L -19 -158 L F
+  ice 0 -135 13 gem
+  {ice 51 -106 M 35 -113 L 4 S 64 -112 M 47 -120 L 3 S} both
+ }
+ /eye {
+  /eh 1 openEye 16 mul add def
+  ice gsave gx 10 mul gy 7 mul translate
+   -12 eh neg M 12 eh neg L 12 eh L -12 eh L F
+   1 setgray -9 eh .45 mul 15 2 rectfill grestore
+  gold gsave 0 30 raise 5 mul add translate side raise mul -16 mul rotate -17 -2 34 5 rectfill grestore
+ }
+ /head {
+  gsave yaw -38 mul 0 translate shade -54 61 M -54 103 L 4 S
+   gold -54 104 10 disk milk -57 107 3 disk grestore
+  {gsave 109 yaw side mul 9 mul sub 0 translate
+   shade -10 -26 M 17 -14 L 23 30 L -12 37 L paint
+   gold 8 -13 M 14 22 L 6 S grestore} both
+  gsave 1.18 1.32 scale shade box paint grestore
+  gsave 0 6 translate 1.16 1.29 scale shell box paint grestore
+  gsave faceFrame
+   ink box paint
+   gsave box clip newpath
+    16#1A3656 rgb -87 56 M 8 56 L -69 -60 L -100 -60 L F
+    pair
+    ice
+    -5 1 5 { /i exch def /v i abs 5 div dup mul smile mul 9 mul -34 add def
+     /dh 1.7 5 i abs sub jaw mul 2.9 mul add def
+     i 5 mul 1 roundness .53 mul sub mul 1.5 sub v dh sub 3 dh 2 mul rectfill
+    } for
+   grestore
+   ice box 1.6 S
+  grestore
+  ink -15 -70 30 6 rectfill ice -12 -69 10 4 rectfill
+ }
+>> put
+end

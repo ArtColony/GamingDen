@@ -1,0 +1,6 @@
+.tools/
+target/
+host/target/
+*.err
+.DS_Store
+/data/

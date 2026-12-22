@@ -1,0 +1,151 @@
+%!PS
+% Studio space is 320 units high. Neck pivot at (0,-72).
+/Avatar where {pop}{/Avatar 160 dict def} ifelse
+Avatar begin
+/coreVersion currentdict exch known not {
+/coreVersion 1 def
+/M {moveto} bind def /L {lineto} bind def /C {curveto} bind def
+/F {closepath fill} bind def /S {setlinewidth stroke} bind def
+/rgb {dup 65536 idiv 255 div exch 65536 mod dup 256 idiv 255 div exch 256 mod 255 div setrgbcolor} bind def
+/disk {newpath 0 360 arc fill} bind def
+/oval {gsave 4 2 roll translate scale 0 0 1 disk grestore} def
+/gem {gsave 3 1 roll translate dup scale 0 1 M .26 .26 L 1 0 L .26 -.26 L 0 -1 L -.26 -.26 L -1 0 L -.26 .26 L F grestore} def
+/both {[-1 1] {gsave /side exch def side 1 scale dup exec grestore} forall pop} def
+/ink {16#251930 rgb} def /milk {16#FFF1CF rgb} def /gold {16#FFBA44 rgb} def
+/solid {F} def
+/etch {closepath gsave fill grestore gsave ink 2 S grestore newpath} def
+/engrave {hatch {gsave ink -10 5 12 {dup -4 M 6 add 5 L .8 S} for grestore} if} def
+/styles 20 dict def
+/defaults << /jaw 0 /roundness 0 /smile 0 /brow 0 /asym 0 /blink 0 /lid 0 /gx 0 /gy 0 /tilt 0 /turn 0 /breath 0 /lift 0 /view 0 /transparent false >> def
+/stage {
+ bg rgb -400 -180 800 360 rectfill
+ halo rgb 0 0 151 disk
+ trim rgb newpath 0 0 161 0 360 arc 1 S
+ { 148 85 7 gem 166 68 3 gem 124 -101 5 gem
+  180 -32 2 disk 112 115 2 disk 210 24 4 gem } both
+} def
+/actors 12 dict def
+% Public queries. A style has to be loaded as well as supported.
+/ranges <<
+ /smile [-1 1] /brow [-1 1] /leftBrow [-1 1] /rightBrow [-1 1] /asym [-1 1] /lid [-1 1]
+ /gx [-1 1] /gy [-1 1] /tilt [-1 1] /turn [-1 1] /breath [-1 1] /lift [-1 1]
+ /jaw [0 1] /roundness [0 1] /blink [0 1] /view [0 1]
+>> def
+/controlsFor { % model -> ranges
+ ranges 20 dict copy exch /tongue known {dup /tongue [0 1] put} if
+} def
+/describe { % /actor -> dictionary
+ 4 dict begin /rig exch actors exch get def
+ << /bounds [-160 -160 160 160] /views [0 1] /controls rig controlsFor
+    /expressions targets /preferred rig /preferred get
+    /styles rig /compatible known {rig /compatible get}{styles} ifelse
+    /anchors [/leftEye /rightEye /gaze /neck /prop] >>
+ end
+} def
+/resolveStyle { % /actor /requested -> /resolved
+ 4 dict begin /request exch def /rig exch actors exch get def
+ styles request known
+ rig /compatible known {rig /compatible get request known and} if
+ {request}{rig /preferred get} ifelse end
+} def
+/limitChannel { % value [lo hi] -> value
+ 2 copy 0 get lt {exch pop 0 get}{
+   1 get 2 copy gt {exch pop}{pop} ifelse
+ } ifelse
+} def
+/pose { % /actor <<direction>> -> normalized controls, with no idle or personality
+ 12 dict begin /input exch def /rig exch actors exch get def
+ /result defaults 20 dict copy def
+ rig /tongue known {result /tongue 0 put} if
+ /label input /expression known {input /expression get}{/neutral} ifelse def
+ /amount input /intensity known {input /intensity get [0 1] limitChannel}{1} ifelse def
+ /values targets label known {targets label get}{targets /neutral get} ifelse def
+ /i 0 def
+ [/smile /brow /asym /lid /jaw] {
+   result exch values i get amount mul put /i i 1 add def
+ } forall
+ result /tilt result /asym get .23 mul put
+ result /jaw get .7 gt {result /roundness .85 put} if
+ rig controlsFor {
+   /limits exch def /channel exch def
+   input channel known {result channel input channel get limits limitChannel put} if
+ } forall
+ input /transparent known {result /transparent input /transparent get true eq put} if
+ result end
+} def
+
+% Share the entire transform chain between painting and page placement.
+/bodyFrame {0 breath 2 mul lift 6 mul add translate} def
+/headFrame {
+ 0 -72 translate tilt 11 mul rotate 0 72 translate
+ /stretch jaw elastic mul def 1 stretch sub 1 stretch add scale
+} def
+/compose { % x y w h /actor /style <<controls>> {action} compose
+ gsave 16 dict begin
+ /action exch def /input exch def /look exch def /who exch def
+ /model actors who get def /controls who input pose def
+ /pageCTM matrix currentmatrix def
+ /h exch def /w exch def translate newpath 0 0 w h rectclip newpath
+ w 2 div h 2 div translate h 320 div dup scale
+ 1 setlinejoin 1 setlinecap
+ model begin styles who look resolveStyle get begin controls begin 40 dict begin
+ /yaw view turn .24 mul add dup 1 gt {pop 1} if def
+ action
+ end end end end end grestore
+} def
+/draw { % x y w h /actor /style <<controls>> draw
+ {transparent not {stage} if bodyFrame torso headFrame head} compose
+} def
+/pagePoint {transform pageCTM itransform 2 array astore} def
+/anchors { % same operands as draw -> points in caller's user space
+ {
+   bodyFrame
+   << /neck 0 -72 pagePoint
+      /prop model /prop known {prop aload pop}{0 -72} ifelse pagePoint
+      headFrame faceFrame
+      /leftEye -1 eyeX eyeY pagePoint
+      /rightEye 1 eyeX eyeY pagePoint
+      /gaze -1 eyeX 1 eyeX add 2 div eyeY pagePoint >>
+ } compose
+} def
+% Page direction helpers return fresh dictionaries. They add no replay channels.
+/mixPose { % /actor from to amount -> normalized pose
+ 12 dict begin
+ /amount exch [0 1] limitChannel def /to exch def /from exch def /who exch def
+ /a who from pose def /b who to pose def
+ % Keep the view and backdrop discrete. Independent brow overrides are optional.
+ /result amount .5 lt {a}{b} ifelse 20 dict copy def
+ a {
+   /value exch def /key exch def
+   key /view ne key /transparent ne and b key known and {
+     result key value 1 amount sub mul b key get amount mul add put
+   } if
+ } forall
+ result end
+} def
+/lookAt { % x y w h /actor /style direction [pageX pageY] -> normalized pose
+ 1 dict begin /aimPoint exch def
+ {
+   bodyFrame headFrame faceFrame
+   % Bring the target into the eye frame, including roll and foreshortening.
+   aimPoint aload pop pageCTM transform itransform
+   /dy exch eyeY sub def /dx exch -1 eyeX 1 eyeX add 2 div sub def
+   /distance dx dup mul dy dup mul add sqrt def
+   distance 64 lt {/distance 64 def} if
+   controls /gx dx distance div put controls /gy dy distance div put
+   controls
+ } compose end
+} def
+/attachment { % x y w h /actor /style direction /frame [localX localY] -> [pageX pageY]
+ 2 dict begin /localPoint exch def /part exch def
+ {
+   bodyFrame
+   part /torso ne {
+     headFrame
+     part /face eq {faceFrame}{part /head ne {unknownAttachmentFrame} if} ifelse
+   } if
+   localPoint aload pop pagePoint
+ } compose end
+} def
+} if
+end

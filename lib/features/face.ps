@@ -1,0 +1,45 @@
+Avatar begin
+% The far eye foreshortens. The near eye drifts less than the muzzle.
+/eyeX {dup sep mul exch .13 mul .38 add yaw sep mul mul add} def
+/faceFrame {} def
+/pair {
+ [-1 1] {
+  /side exch def gsave
+  side eyeX eyeY translate
+  1 yaw side 1 eq {.30}{.03} ifelse mul sub 1 scale
+  /overrideKey side 0 lt {/leftBrow}{/rightBrow} ifelse def
+  /raise controls overrideKey known {controls overrideKey get}{brow asym side mul add} ifelse def
+  /openEye 1 lid .55 mul add raise .14 mul add 1 blink sub mul dup 0 lt {pop 0} if def
+  eye grestore
+ } forall
+} def
+/brightEye {
+ gsave
+  /eyeh 18 eyeRatio mul openEye mul def
+  eyeh 2 gt {
+   milk 0 0 16 eyeh oval
+   gsave 16 eyeh scale newpath 0 0 1 0 360 arc clip newpath
+   1 16 div 1 eyeh div scale
+   gx 5 mul yaw 2 mul sub gy 5 mul translate
+   ink 0 0 12 17 oval 16#AE4930 rgb 0 -7 8 6 oval ink 0 1 8 12 oval
+   1 setgray -4 7 3.6 disk 5 -4 1.6 disk grestore
+  } if
+  ink -16 0 M -13 eyeh 1.38 mul 12 eyeh 1.38 mul 16 0 C 3.2 S
+ grestore
+} def
+/lips {
+ gsave
+  yaw 29 mul mouthY translate
+  1 roundness .55 mul sub yaw .13 mul sub 1 scale
+  /corn smile 10 mul def /drop jaw 24 mul def
+  /left corn asym 3 mul sub def /right corn asym 3 mul add def
+  ink -19 left M -10 -3 10 -3 19 right C
+  jaw .035 gt {
+   13 -3 drop sub -13 -3 drop sub -19 left C closepath
+   gsave fill grestore clip newpath
+   16#F66364 rgb 0 drop -.76 mul 14 drop .38 mul oval
+   1 setgray 0 2 12 5 oval
+  }{3.2 S} ifelse
+ grestore
+} def
+end

@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "id": "companion",
+  "name": "Pip",
+  "asset": 1,
+  "core": 1,
+  "tags": [
+    "red panda",
+    "portrait"
+  ],
+  "preview": "preview.png",
+  "provenance": "PSAvatar original",
+  "dependencies": [
+    "core",
+    "expressions",
+    "features/face",
+    "styles/bounce",
+    "styles/print",
+    "styles/silk"
+  ],
+  "preferred": "bounce",
+  "styles": [
+    "bounce",
+    "print",
+    "silk"
+  ],
+  "views": [
+    0,
+    1
+  ],
+  "bounds": [
+    -160,
+    -160,
+    160,
+    160
+  ],
+  "anchors": {
+    "leftEye": [
+      -40,
+      8
+    ],
+    "rightEye": [
+      40,
+      8
+    ],
+    "neck": [
+      0,
+      -72
+    ],
+    "prop": [
+      48,
+      -108
+    ],
+    "gaze": [
+      0,
+      8
+    ]
+  },
+  "controls": {
+    "smile": [
+      -1,
+      1
+    ],
+    "brow": [
+      -1,
+      1
+    ],
+    "asym": [
+      -1,
+      1
+    ],
+    "lid": [
+      -1,
+      1
+    ],
+    "jaw": [
+      0,
+      1
+    ],
+    "roundness": [
+      0,
+      1
+    ],
+    "gx": [
+      -1,
+      1
+    ],
+    "gy": [
+      -1,
+      1
+    ],
+    "tilt": [
+      -1,
+      1
+    ],
+    "turn": [
+      -1,
+      1
+    ],
+    "blink": [
+      0,
+      1
+    ],
+    "breath": [
+      -1,
+      1
+    ],
+    "lift": [
+      -1,
+      1
+    ],
+    "view": [
+      0,
+      1
+    ],
+    "leftBrow": [
+      -1,
+      1
+    ],
+    "rightBrow": [
+      -1,
+      1
+    ]
+  },
+  "role": "Red panda courier",
+  "description": "Always ready for a detour.",
+  "motion": {
+    "amplitude": 1,
+    "speed": 1.13,
+    "smile": 0.27,
+    "period": 3.1,
+    "lid": 0
+  }
+}

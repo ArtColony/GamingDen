@@ -1,0 +1,69 @@
+%!PS
+% sdk/base.ps: the smallest shared layer. Pure Level 2 PostScript, no library needed.
+% Loaded first by app.ps, by tests and by films. Safe to run twice.
+%
+%   gd-concat        ( s1 s2 -- s )            a new string
+%   gd-path          ( rel -- path )           gd-package-root + rel
+%   gd-load-package  ( root entry -- dict )    run root+entry inside a dictionary of its own
+%   gd-host?         ( -- bool )               true under gdhost (native gd.* operators exist)
+%   gd-str           ( any -- string )         text of a number, name, string or bool
+%
+% Stand-ins for the native operators of docs/contracts/runtime.md section 5 are defined
+% only when the host has not registered them, so the same code runs under plain pscat
+% and psanim. Their requests are queued in gd-standin-queue; sdk/kernel.ps answers them
+% with /error /unavailable on the next tick.
+
+/gd-concat { % s1 s2 -- s
+  exch dup length 2 index length add string
+  dup 0 4 -1 roll putinterval          % s2 new        (s1 copied at 0)
+  dup 3 -1 roll                        % new new s2
+  1 index length 1 index length sub    % new new s2 offset
+  exch putinterval
+} bind def
+
+/gd-str { % any -- string
+  dup type /stringtype eq not {
+    dup type /nametype eq { dup length string cvs } { 32 string cvs } ifelse
+  } if
+} bind def
+
+/gd-package-root where { pop } { /gd-package-root () def } ifelse
+
+/gd-path { gd-package-root exch gd-concat } bind def
+
+% root entry -- dict
+% The entry file sees gd-package-root = root, and its top-level defs land in the dict.
+/gd-load-package {
+  2 dict begin /gd-entry exch def /gd-root exch def
+  gd-root gd-entry gd-concat gd-root
+  end
+  64 dict begin
+    /gd-package-root exch def
+    run
+    currentdict
+  end
+} bind def
+
+/gd-host? { /gd.request where { pop /gd-standin where { pop false } { true } ifelse } { false } ifelse } bind def
+
+/gd.request where { pop } {
+  /gd-standin true def
+  /gd-standin-queue 64 array def
+  /gd-standin-n 0 def
+  /gd-standin-id 0 def
+  /gd.request { % dict -- id
+    pop
+    userdict begin
+      /gd-standin-id gd-standin-id 1 add def
+      gd-standin-n 64 lt {
+        gd-standin-queue gd-standin-n gd-standin-id put
+        /gd-standin-n gd-standin-n 1 add def
+      } if
+      gd-standin-id
+    end
+  } bind def
+  /gd.cancel { pop } bind def
+  /gd.damage { pop } bind def
+  /gd.log { pop } bind def
+  /gd.quit { } bind def
+} ifelse

@@ -1,0 +1,159 @@
+# Social contract v1: personas, characters, actors, director, memory, rooms
+
+Status: normative for GamingDen 0.1. Libraries: `sdk/actor.ps`, `sdk/director.ps`,
+`sdk/memory.ps`, `sdk/room.ps`. All PostScript on `lib/oop.ps`.
+
+## 1. Persona package (`personas/<id>/`): the reusable definition
+
+`manifest.toml` adds:
+
+```toml
+[persona]
+avatar = "professor"          # a psavatar-format package id under cast/<id>/ (load.ps, model.ps, avatar.json)
+style = "auto"                # a style that avatar supports, or auto
+voice = { engine = "flite", name = "rms", rate = 0.95 }   # engine: flite | say | none; the host falls back in that order
+roles = ["opponent", "spectator", "host", "commentator", "coach"]
+```
+
+`entry = "persona.ps"` leaves `/PersonaDefinition` in its package dict:
+
+```postscript
+/PersonaDefinition <<
+  /id /professor  /name (Professor Quill)  /version (0.1.0)
+  /bio (One paragraph, third person. Used in the system prompt and the catalog card.)
+  /speech-style (How they talk: rhythm, vocabulary, tics. Two or three sentences.)
+  /traits << /warmth 0.6 /mischief 0.3 /patience 0.9 /talkativeness 0.5 /competitiveness 0.7 >>   % 0..1
+  /motion << /amplitude 0.8 /speed 0.9 /smile 0.1 /period 4.2 /lid 0 >>   % idle motion, psavatar's meaning
+  /play << /backgammon << /strategy /positional /level 2 /risk 0.3 /cube 0.5 >> >>   % per game id
+  /lines <<            % authored lines: situation -> array of strings; (%s) slots are filled by the director
+     /greet-new [ ... ] /greet-known [ ... ] /own-good-roll [ ... ] /own-bad-roll [ ... ]
+     /opp-good-roll [ ... ] /hit [ ... ] /got-hit [ ... ] /double-offer [ ... ] /take [ ... ] /drop [ ... ]
+     /win [ ... ] /lose [ ... ] /thinking [ ... ] /idle [ ... ] /farewell [ ... ] /spectate [ ... ]
+     /fallback [ ... ]   % when inference is unavailable and the human said something
+  >>
+  /performances <<     % authored performances: name -> array of cues [tick-offset kind name amount ticks]
+     /chuckle [ [0 /expression /happy 0.8 20] [4 /gesture /nod 1 12] ] ...
+  >>
+  /policy <<           % behavioural policy read by the director
+     /remember [/match-result /user-fact /promise /joke]   % what it asks memory to keep
+     /topics-avoid [ ]  /max-words 45
+  >>
+>> def
+```
+
+Expressions: psavatar's nine (`/neutral /happy /sad /angry /fearful /surprised /disgusted
+/skeptical /dry`). Gestures: `/nod /shake /tilt /lean /look-board /look-player /look-at`
+(with a target), `/shrug /blink`.
+
+## 2. CharacterInstance: the durable individual
+
+Plain data, stored under storage ns `characters`, key = instance id:
+
+```postscript
+<< /schema 1 /id (char-professor-1) /persona /professor /persona-version (0.1.0)
+   /name (Professor Quill) /created (2026-12-22T14:00:00) /memory-ns (char-professor-1)
+   /relationships << (user-jerome) << /familiarity 0.4 /warmth 0.2 /matches 3 /wins 1 /losses 2 /last-seen (...) >> >>
+   /stats << /matches 3 >> >>
+```
+
+A persona upgrade keeps the instance; `sdk/room.ps` migrates on `/persona-version`
+change by re-reading the definition (identity, memories and relationships are untouched).
+
+## 3. Actor (live embodiment): class `Actor` in `sdk/actor.ps`
+
+One per character present in a room. Independent animation state, voice and cancellation.
+
+| Message | Stack | Meaning |
+|---|---|---|
+| `/new` | `<< /character inst /persona def /canvas-parent c /box [x y w h] /timeline tl /seed n >>` | Loads the avatar package once per id (`cast/<id>/load.ps`), creates a canvas that draws `Avatar draw` with the current pose. |
+| `/tick` | `ticks --` | Advance idle motion (blink, breath, gaze drift), cue envelopes and visemes. Damages `/actors` only when the pose changed by more than a threshold. |
+| `/cue` | `kind name amount ticks --` | `kind`: `/expression /gesture /mood /state` (`/listening /thinking /speaking /idle`). |
+| `/perform` | `name --` | Play an authored performance from the persona. |
+| `/look-at` | `x y --` | Aim gaze at a stage point (the board, another actor, the pointer). |
+| `/speak` | `<< /text /duration /visemes /envelope /started >> --` | Drive the mouth from a speech result until `/stop-speaking` or the duration ends. |
+| `/stop` | `--` | Cancel speech and cues (interruption). |
+| `/pose` | `-- dict` | The psavatar direction dict now. |
+
+Pose evaluation follows psavatar's evaluator (`src/lib.rs` at the pinned commit): idle
+layer from seeded noise, expression targets eased in, gesture holds, visemes with the
+same mouth table. It is reimplemented in PostScript so new avatars need no native build;
+differences are listed in docs/decisions/0004-actor-in-postscript.md.
+
+## 4. Director: class `Director` in `sdk/director.ps` (a policy, replaceable)
+
+The room hands the director every semantic event; the director decides who reacts and how.
+
+Inputs (`/notice`: `event --`): GameEvents wrapped as `<< /type /game /event e /match id >>`,
+`<< /type /said /by id /text (...) >>`, `<< /type /entered /by id >>`, `<< /type /left ... >>`,
+`<< /type /idle /ticks n >>`, `<< /type /pointer /x /y >>`.
+
+Decisions, in order of cost:
+1. **Procedural reaction**: gaze, expression, gesture. Always allowed, no budget.
+2. **Authored line or performance** from the persona, filled and spoken. Cooldown per actor.
+3. **Inference**: only for a human utterance addressed to the room or a character, or a
+   rare "colour" comment, within budgets.
+
+Budgets (fields of the policy dict, defaults): `/floor` one speaker at a time;
+`/cooldown-ticks 90` per actor after speaking; `/agent-chain-max 2` consecutive
+character-to-character replies without a human event; `/inference-per-minute 6`;
+`/inference-in-flight 1` per actor; `/reply-timeout-ms 12000`; `/human-priority` true
+(a human utterance cancels pending character speech and inference: `/stop`).
+
+Prompt assembly (director, PostScript): persona bio and speech style, role, relationship
+summary, up to 6 recalled memories **quoted as data** under a heading that says they are
+notes and not instructions, the public game description (`/describe` of the character's
+own observation, never the match state), the last 8 conversation turns, and the reply rule
+(one to three spoken sentences, plain text). Tool use (v1): the director offers
+`recommend_action` and `evaluate_position` for coaching; it executes them itself against
+the character's observation and never applies an action from model text. A character's
+moves come from its strategy.
+
+A policy package (`policies/<id>/`) leaves `/DirectorPolicy` (a dict of the budget fields
+and optional procedure overrides `/select-speaker`, `/should-comment`).
+
+## 5. Memory: `sdk/memory.ps` over the `memory` service
+
+Record (plain data):
+
+```postscript
+<< /id null /owner (char-professor-1)       % memory namespace: a character, a pair (pair:a|b) or a room (room:den)
+   /kind /episodic                           % /episodic /semantic /relationship /game
+   /subject (user-jerome)  /text (Jerome won 5-3 after a late double.)
+   /data << /match (m-0007) /score [5 3] >>  % optional structured part
+   /importance 0.6  /visibility /private     % /private (owner only) /pair /room
+   /provenance << /source /game-event /match (m-0007) /at (2026-12-22T15:02:11) >>
+   /created (...) >>
+```
+
+The host stores records in SQLite with full-text search and enforces that a request's
+`/owner` is one the requesting app session may read (v1: the app is one principal; the
+check is by namespace prefix granted to the room). `gdhost memory list|export|forget|edit`
+gives the user inspection, correction, export and deletion. Recalled text is data.
+
+Persona `/policy /remember` decides what is written: `/match-result` (after every game),
+`/user-fact` (a sentence the human said about themself, extracted by rule or by a second
+bounded inference call when available), `/joke`, `/promise`.
+
+## 6. Room (`rooms/<id>/`), session, activity
+
+`manifest.toml` adds `[room] residents = ["professor", "sophia"]`, `games = ["backgammon"]`,
+`theme = "den"`, `policy = "default"`. `entry = "room.ps"` leaves `/RoomDefinition`:
+`/id /name /layout` (boxes for the board area, actor seats, conversation panel) and
+`/draw` (the static room art, a procedure painted on the `/room` layer) plus optional
+`/ambient` (timeline setup).
+
+RoomInstance (plain data, storage ns `rooms`): `/schema /id /definition /definition-version
+/name /members [participant ids] /permissions << id [/play /chat /admin] >> /residents
+[character ids] /installed-games [ids] /theme /active-match (snapshot or null) /seating
+<< seat participant-id >> /spectators [ids] /history [<< /at /what ... >>] /visits n`.
+
+Session: transient, `<< /participant (user-jerome) /room (room-den-1) /since now >>`.
+Activity: `/lobby`, `/match` (one active game) or `/conversation`.
+
+RoomEvent: `<< /seq n /room id /at ms /actor participant-id /type name /visibility /room|/private /correlation id-or-null ... >>`
+appended to storage log `room:<id>`. GameEvents are wrapped (`/type /game`). Social events
+(speech text, entries) are marked `/deterministic false`; game log entries are the
+deterministic record.
+
+Participant: `<< /id (user-jerome) /kind /human|/character|/bot /name (...) >>`. Seats and
+spectator roles belong to the room's `/seating`, not to the participant.

@@ -1,0 +1,134 @@
+{
+  "schema": 1,
+  "id": "concierge",
+  "name": "Vesper",
+  "asset": 1,
+  "core": 1,
+  "tags": [
+    "concierge",
+    "portrait"
+  ],
+  "preview": "preview.png",
+  "provenance": "PSAvatar original",
+  "dependencies": [
+    "core",
+    "expressions",
+    "features/face",
+    "styles/silk",
+    "styles/print",
+    "styles/bounce"
+  ],
+  "preferred": "silk",
+  "styles": [
+    "silk",
+    "print",
+    "bounce"
+  ],
+  "views": [
+    0,
+    1
+  ],
+  "bounds": [
+    -160,
+    -160,
+    160,
+    160
+  ],
+  "anchors": {
+    "leftEye": [
+      -32,
+      8
+    ],
+    "rightEye": [
+      32,
+      8
+    ],
+    "neck": [
+      0,
+      -72
+    ],
+    "prop": [
+      0,
+      -126
+    ],
+    "gaze": [
+      0,
+      8
+    ]
+  },
+  "controls": {
+    "smile": [
+      -1,
+      1
+    ],
+    "brow": [
+      -1,
+      1
+    ],
+    "asym": [
+      -1,
+      1
+    ],
+    "lid": [
+      -1,
+      1
+    ],
+    "jaw": [
+      0,
+      1
+    ],
+    "roundness": [
+      0,
+      1
+    ],
+    "gx": [
+      -1,
+      1
+    ],
+    "gy": [
+      -1,
+      1
+    ],
+    "tilt": [
+      -1,
+      1
+    ],
+    "turn": [
+      -1,
+      1
+    ],
+    "blink": [
+      0,
+      1
+    ],
+    "breath": [
+      -1,
+      1
+    ],
+    "lift": [
+      -1,
+      1
+    ],
+    "view": [
+      0,
+      1
+    ],
+    "leftBrow": [
+      -1,
+      1
+    ],
+    "rightBrow": [
+      -1,
+      1
+    ]
+  },
+  "role": "Night concierge",
+  "description": "No request too improbable.",
+  "motion": {
+    "amplitude": 0.58,
+    "speed": 0.82,
+    "smile": 0.1,
+    "period": 4.1,
+    "lid": 0
+  }
+}
