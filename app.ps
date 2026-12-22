@@ -9,7 +9,9 @@
 (sdk/kernel.ps) run (sdk/pkboardgame.ps) run (sdk/ui.ps) run (sdk/actor.ps) run
 (sdk/memory.ps) run (sdk/characters.ps) run (sdk/director.ps) run
 
-/gd-layers [ /room /board /actors /ui ] def
+% /board-bg holds a presentation's static art when it can paint that apart
+% (/paint-static, /paint-dynamic); /board then repaints only what moves.
+/gd-layers [ /room /board-bg /board /actors /ui ] def
 /gdapp 320 dict def
 
 % { body } app-proc -- { gdapp begin body end }: a callback that runs with the
@@ -237,7 +239,7 @@ gdapp begin
   pres null ne { /detach pres send /pres null def } if
   board-canvas null ne { board-canvas /remove exch send /board-canvas null def } if
   /match null def /queue [ ] def /ended false def /coach null def
-  /board gd.damage
+  /board gd.damage /board-bg gd.damage
 } def
 
 /strategy-for { % persona-def seat -- strategy-or-null
@@ -270,6 +272,7 @@ gdapp begin
      /seat 0
      /names [ user /name get cast length 0 gt { cast 0 get /name get } { (Opponent) } ifelse ]
      /focus-on-click true >> /attach pres send
+  /board-bg gd.damage
   sync-board
 } def
 
@@ -527,7 +530,19 @@ gdapp begin
   } ifelse
 } def
 
-/app-paint { layer-of gd-layer 2 copy known { get /paint exch send } { pop pop } ifelse } def
+/split-board? { pres null ne { /paint-static /understands? pres send /root-canvas /understands? pres send and } { false } ifelse } def
+/paint-board-part { % /paint-static | /paint-dynamic --
+  gsave pres send grestore
+} def
+/app-paint {
+  gd-layer /board-bg eq {
+    split-board? { /paint-static paint-board-part } if
+  } {
+    gd-layer /board eq split-board? and { /paint-dynamic paint-board-part } {
+      layer-of gd-layer 2 copy known { get /paint exch send } { pop pop } ifelse
+    } ifelse
+  } ifelse
+} def
 
 /app-save { % -- dict
   << /schema schema /user user /room-id room-id /opponent-id opponent-id /match-n match-n
