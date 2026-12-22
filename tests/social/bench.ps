@@ -1,0 +1,26 @@
+%!PS
+% Cost of the director's /tick with four actors and nothing happening.
+% It runs 30 times a second in the app; this prints how many it can do.
+(tests/social/harness.ps) run
+/d << /idle-chatter-ticks 0 /greeting false >> 1 h-director def
+[ [ /quill (Professor Quill) /opponent ] [ /sophia (Sophia) /host ] [ /marco (Marco) /commentator ] [ /ada (Ada) /spectator ] ]
+{ aload pop /r exch def /n exch def /i exch def d i n 0.5 h-persona r h-join pop pop } forall
+/n 300000 def
+/t0 realtime def
+n { 1 /tick d send } repeat
+/ms realtime t0 sub def
+(BENCH idle /tick, 4 actors: ) print n =only ( ticks in ) print ms =only ( ms = ) print
+n 1000 mul ms 1 max div cvi =only ( ticks/second) =
+% the same with the default policy's idle chatter, served by the scripted host
+h-reset
+/d null 1 h-director def
+[ [ /quill (Professor Quill) /opponent ] [ /sophia (Sophia) /host ] [ /marco (Marco) /commentator ] [ /ada (Ada) /spectator ] ]
+{ aload pop /r exch def /n2 exch def /i exch def d i n2 0.5 h-persona r h-join pop pop } forall
+/n 54000 def
+/t0 realtime def
+n h-ticks
+/ms realtime t0 sub def
+(BENCH default policy with idle chatter and the scripted host, 30 minutes of room time: ) print ms =only ( ms, ) print
+/stats d send /spoken get =only ( lines spoken) =
+/stats d send /tick get 54000 eq /busy? d send not and (bench ran) check
+h-result

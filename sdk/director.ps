@@ -389,6 +389,14 @@ end
     } ifelse
   } def
 
+  % actor states are sticky: whoever stops listening or thinking without getting to
+  % speak is put back to /idle (never the one who is speaking)
+  % A character whose turn it is rests in /thinking, the others in /idle.
+  /dr-rest { % entry --
+    dr-floor null eq { true } { dr-floor /who get 1 index ne } ifelse
+    { /state 1 index /musing get { /thinking } { /idle } ifelse 1 10 5 -1 roll dr-cue } { pop } ifelse
+  } def
+
   /dr-actor-speak { % payload entry --
     /actor get dup null eq { pop pop } {
       mark 3 1 roll
@@ -445,7 +453,7 @@ end
         /traits .p /traits 1 dict gd-get
         /lines .p /lines 1 dict gd-get
         /ppol .p /policy 1 dict gd-get
-        /cool 0 /pending null /picked null /recent 16 dict /inflight 0 /words null
+        /cool 0 /pending null /picked null /recent 16 dict /inflight 0 /words null /musing false
       >> def
       .e /words .e /name get dr-name-words put
       .e /id get remove
@@ -612,7 +620,7 @@ end
       /dr-floor null store
       dup dr-cancel
       dup /who get dup /cool dr-now dr-pol /cooldown-ticks get add put
-      /state /idle 1 10 5 -1 roll dr-cue
+      dr-rest
       dr-flush { pop } { dr-chain-consider } ifelse
     } ifelse
   } def
@@ -640,6 +648,7 @@ end
           .e /pending get dup null eq { pop } {
             dup /at get 1 index /ttl get add dr-now lt {
               pop .e /pending null put /dr-npending dr-npending 1 sub store /lines-dropped dr-stat+
+              .e dr-rest
             } {
               /kind get dup /reply eq {
                 pop .pick null eq { true } { .pick /pending get /kind get /reply ne } ifelse
@@ -707,9 +716,12 @@ end
     10 dict begin
       /.sit exch def /.rel exch def /.type exch def /.e exch def /.did false def
       dr-look-board .type known { /gesture /look-board 1 30 .e dr-cue /.did true def } if
-      .type /turn-ended eq .rel /own eq and { /gesture /look-player 1 45 .e dr-cue /.did true def } if
+      .type /turn-ended eq .rel /own eq and {
+        /gesture /look-player 1 45 .e dr-cue .e /musing false put .e dr-rest /.did true def
+      } if
+      .type /game-won eq .type /match-won eq or { .e /musing false put .e dr-rest } if
       .sit null ne {
-        .sit /thinking eq { /state /thinking 1 10 .e dr-cue /.did true def } {
+        .sit /thinking eq { .e /musing true put .e dr-rest /.did true def } {
           dr-reaction-table .sit null gd-get dup null eq { pop } {
             aload pop /.g exch def /.ticks exch def /.trait exch def /.amt exch def /.x exch def
             /.tr .e /traits get def
@@ -822,6 +834,8 @@ end
             /deadline dr-now dr-pol /reply-timeout-ms get dr-ms2ticks add
             /recall-until dr-now mem-recall-timeout dr-ms2ticks add 5 add
           >>
+          % what the human said about themself is kept whatever becomes of the reply
+          dup dr-write-facts
           dr-start-job
         } if
       } if
@@ -847,7 +861,11 @@ end
   } def
 
   /dr-cancel-jobs { % --
-    dr-jobs { dup /call get null ne { /inference-cancelled dr-stat+ } if dr-job-uncall } forall
+    dr-jobs {
+      dup /call get null ne { /inference-cancelled dr-stat+ } if
+      dup /who get dr-rest
+      dr-job-uncall
+    } forall
     /dr-jobs [ ] store
   } def
 
@@ -855,6 +873,7 @@ end
     dr-jobs {
       dup /who get 2 index eq {
         dup /call get null ne { /inference-cancelled dr-stat+ } if
+        dup /who get dr-rest
         dup dr-job-uncall dr-job-remove
       } { pop } ifelse
     } forall
@@ -937,7 +956,6 @@ end
       /.j exch def /.e .j /who get def
       .j /stage /infer put
       .j /lists known { .j /notes .j /lists get 6 dr-merge-notes put } if
-      .j /kind get /human eq { .j dr-write-facts } if
       .j dr-inference-wanted? not { .j dr-job-fallback } {
         dr-budget-ok? .e /inflight get dr-pol /inference-in-flight get lt and not {
           /suppressed-by-budget dr-stat+
@@ -1011,7 +1029,7 @@ end
         .t null eq { .e /fallback dr-line { /.t exch def } if } if
         .t null eq {
           /gesture /shrug 1 20 .e dr-cue
-          /state /idle 1 10 .e dr-cue
+          .e dr-rest
         } { .e .t /authored /reply dr-offer } ifelse
       } {
         .e /spectate dr-line { /.t exch def } { .e /idle dr-line { /.t exch def } if } ifelse
@@ -1320,11 +1338,12 @@ end
     dr-floor null ne {
       dr-floor dr-cancel
       /speech /stop << /actor dr-floor /who get /id get >> 2000 { pop } gd-call pop
-      dr-floor /who get dr-actor-stop
+      dr-floor /who get dup dr-actor-stop
       /dr-floor null store
+      dr-rest
       /interruptions dr-stat+
     } if
-    dr-cast { dup /pending get null ne { /pending null put } { pop } ifelse } forall
+    dr-cast { dup /pending get null ne { dup /pending null put dr-rest } { pop } ifelse } forall
     /dr-npending 0 store
     /dr-run 0 store
   } def

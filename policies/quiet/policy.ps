@@ -1,0 +1,21 @@
+%!PS
+% policies/quiet/policy.ps: a reserved room. Same director, different numbers: the
+% proof that a social policy is data, swapped without touching code.
+% Characters still react with face and gaze, greet, and answer when spoken to.
+
+/DirectorPolicy <<
+  /floor true
+  /cooldown-ticks 600          % 20 s between unasked lines of one actor
+  /agent-chain-max 0           % characters do not answer each other
+  /inference-per-minute 3
+  /inference-in-flight 1
+  /reply-timeout-ms 8000
+  /human-priority true
+  /idle-chatter-ticks 0        % never
+  /greeting true
+  /inference-named-only true   % the model only when the human names a character
+  /chain-inference false
+  /line-probability 0.35       % most game events pass without a word
+  /transcript-turns 40
+  /stale-ticks 90
+>> def

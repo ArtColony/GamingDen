@@ -1,0 +1,74 @@
+%!PS
+% Budgets: inference per minute, and the bound on character-to-character replies.
+(tests/social/harness.ps) run
+
+% sliding-minute check over the harness's own record of inference requests
+/window-max { % -- n    the most requests in any 1800 ticks
+  0 H /h.inf-ticks get {
+    /t exch def
+    0 H /h.inf-ticks get { dup t le exch t 1800 sub gt and { 1 add } if } forall
+    2 copy lt { exch } if pop
+  } forall
+} def
+
+% ---- inference per minute
+/d << /cooldown-ticks 0 /greeting false /idle-chatter-ticks 0 /agent-chain-max 0 >> 17 h-director def
+d /quill (Professor Quill) 0.5 h-persona /opponent h-join pop pop
+10 { d (Tell me something, Quill.) h-say 100 h-ticks } repeat
+(inference.chat) h-count 6 eq (ten utterances in a minute: six inference requests) check
+/st /stats d send def
+st /suppressed-by-budget get 4 eq st /inference-requested get 6 eq and st /inference-completed get 6 eq and (four suppressed by the budget, counted) check
+d h-texts length 10 eq (every utterance still got an answer) check
+[ d h-said { /source get } forall ] dup 0 6 getinterval { /inference eq and } true 3 1 roll forall
+exch 6 4 getinterval { /authored eq and } true 3 1 roll forall and (six from the model, then four authored fallback lines) check
+d h-said 9 get /text get (Professor Quill fallback) mem-starts? (the suppressed ones are the persona's fallback lines) check
+window-max 6 le (never more than six in any 1800 ticks) check
+900 h-ticks
+d (And now, Quill?) h-say 100 h-ticks
+(inference.chat) h-count 7 eq (the window slides: inference again a minute later) check
+window-max 6 le (still within the budget) check
+
+% ---- the chain bound: two chatty characters, 10 000 ticks, a model that always answers
+h-reset
+/d << /cooldown-ticks 10 /greeting false /idle-chatter-ticks 120 /agent-chain-max 2 >> 23 h-director def
+/a /quill (Professor Quill) 1.0 h-persona def
+/b /sophia (Sophia) 1.0 h-persona def
+d a /commentator h-join pop pop
+d b /commentator h-join pop pop
+H /h.inf-text (Quite so, Sophia and Quill, quite so.) put     % names both: the strongest pull to answer
+10000 h-ticks
+/st /stats d send def
+/said d h-said def
+(inference.chat) h-count 36 le (10 000 ticks: at most 6 per minute in total) check
+window-max 6 le (and never more than six in any minute) check
+(inference.chat) h-count st /inference-requested get eq (the counter agrees with the host) check
+st /max-chain get 2 le (never more than two character-to-character replies in a row) check
+st /max-chain get 2 eq st /chain-stops get 0 gt and (the bound was reached and it stopped the exchange) check
+st /chain-replies get 20 gt (characters did answer each other) check
+st /suppressed-by-budget get 0 gt (the budget turned some replies into authored lines) check
+st /inference-requested get st /inference-completed get st /inference-failed get add st /inference-cancelled get add st /inference-in-flight get add eq (every request accounted for) check
+% an independent count: each idle line starts an exchange of at most 1 + 2 lines
+/roots 0 def said { /text get ( idle ) h-contains { /roots roots 1 add def } if } forall
+roots 30 gt said length roots 3 mul le and (lines spoken <= 3 x idle lines) check
+H /h.overlaps get 0 eq (one speaker at a time throughout) check
+[ said { /source get } forall ] dup /inference h-member exch /authored h-member and (both model and authored replies occurred) check
+
+% ---- chain max 0: nobody answers anybody
+h-reset
+/d << /cooldown-ticks 10 /greeting false /idle-chatter-ticks 120 /agent-chain-max 0 >> 23 h-director def
+d a /commentator h-join pop pop d b /commentator h-join pop pop
+3000 h-ticks
+/st /stats d send def
+st /chain-replies get 0 eq (inference.chat) h-count 0 eq and st /spoken get 10 gt and (chain max 0: idle lines only, no replies, no inference) check
+
+% ---- a human event resets the chain
+h-reset
+/d << /cooldown-ticks 10 /greeting false /idle-chatter-ticks 0 /agent-chain-max 1 >> 31 h-director def
+d a /opponent h-join pop pop d b /commentator h-join pop pop
+d (Quill, a word?) h-say 400 h-ticks
+/c1 /stats d send /chain-replies get def
+/stats d send /max-chain get 1 le c1 1 le and (chain max 1 after a reply to the human) check
+d (Quill, another word?) h-say 400 h-ticks
+/stats d send /max-chain get 1 le (still at most one in a row after the next human turn) check
+/stats d send /chain get 1 le (the chain counter never passes the maximum) check
+h-result

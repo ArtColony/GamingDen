@@ -1,0 +1,76 @@
+%!PS
+% The director with the real Actor class and a real persona package: every cue and
+% speech payload the director sends must be one the actor accepts (the director logs
+% and swallows actor errors, so this test reads the log).
+(tests/social/harness.ps) run
+(lib/canvas.ps) run (lib/timeline.ps) run (sdk/actor.ps) run
+
+/stage << /w 1280 /h 800 >> /new Surface send def
+/clock << /rate 30 >> /new Timeline send def
+/P (personas/professor/) (persona.ps) gd-load-package /PersonaDefinition get def
+/S (personas/sophia/) (persona.ps) gd-load-package /PersonaDefinition get def
+/mk { % persona box seed -- instance actor
+  3 dict begin /s exch def /b exch def /p exch def
+    /i p null ch-new def
+    i << /character i /persona p /canvas-parent stage /box b /timeline clock /seed s >> /new Actor send
+  end
+} def
+P [ 40 420 300 300 ] 5 mk /pa exch def /pi exch def
+S [ 940 420 300 300 ] 6 mk /sa exch def /si exch def
+H /h.ctx <<
+  (char-professor-1) << /game-name (Backgammon) /role /opponent /seat 1 /description (Even race.) /your-turn true
+                        /evaluate-summary (You lead by 8 pips) /recommend (13/7 8/7) >>
+  (char-sophia-1) << /game-name (Backgammon) /role /spectator /seat null /description (Even race.) >>
+>> put
+/d << /cooldown-ticks 30 /idle-chatter-ticks 400 >> 12 h-director def
+<< /character pi /persona P /actor pa /role /opponent /voice << /engine (flite) /name (rms) /rate 0.88 >> >> /add d send
+<< /character si /persona S /actor sa /role /host >> /add d send
+/step { { h-tick 1 /tick pa send 1 /tick sa send } repeat } def     % n --    the room ticks the actors
+
+<< /type /entered /by (user-jerome) >> /notice d send
+20 step
+/speaking? sa send /state-name sa send /speaking eq and (the host greets: the real actor is speaking) check
+H /h.last get /speech get /payload get dup /voice get type /stringtype eq exch /rate get 0 gt and (the greeter's voice goes to the speech service) check
+300 step
+/speaking? sa send not /state-name sa send /idle eq and (and returns to idle when the voice ends) check
+[ << /type /rolled /seat 1 /dice [ 6 6 ] >> << /type /moved /seat 1 /from 3 /to 9 /die 6 /hit true >>
+  << /type /turn-ended /seat 1 >> << /type /rolled /seat 0 /dice [ 2 1 ] >> << /type /no-move /seat 0 >>
+  << /type /turn-ended /seat 0 >> << /type /doubled /seat 0 /value 2 >> << /type /taken >>
+  << /type /moved /seat 0 /from 12 /to 7 /die 5 /hit true >> << /type /turn-ended /seat 0 >> ]
+{ d exch h-game 45 step } forall
+/state-name pa send dup /thinking eq exch /speaking eq or (its turn: the professor is thinking, or saying so) check
+d << /type /turn-ended /seat 1 >> h-game 200 step
+/state-name pa send /idle eq (its turn over: back to idle) check
+d << /type /game-won /seat 1 /kind /single /points 2 >> h-game 300 step
+d (Professor, what should I play?) h-say
+/state-name pa send /speaking eq /speaking? pa send and (a reply through the real actor) check
+H /h.last get /speech get /payload get dup /voice get (rms) eq exch dup /rate get 0.88 eq exch /engine get (flite) eq and and (the voice given at /add is used) check
+H /h.last get /inference get /payload get /system get dup (recommend_action: 13/7 8/7) h-contains exch (Professor Quill) h-contains and (the real persona in the prompt, with the tools) check
+d (Wait!) h-say
+400 step
+/state-name pa send /idle eq /speaking? pa send not and (interrupted, answered, idle again) check
+% no voice: the procedural mouth
+H /h.speech-mode /unavailable put
+d (Professor, tell me about the doubling cube.) h-say
+/speaking? pa send (speech unavailable: the actor still speaks, from the duration alone) check
+300 step
+/speaking? pa send not /state-name pa send /idle eq and /busy? d send not and (and stops after the estimated time) check
+H /h.speech-mode /ok put
+% stop-all in mid-sentence
+d (Sophia, how are you?) h-say
+/speaking? sa send (Sophia is answering) check
+/stop-all d send 1 step
+/speaking? sa send not /state-name sa send /idle eq and (stop-all: the actor is silent and idle) check
+% without human priority the first addressee does not stay listening for ever
+<< /cooldown-ticks 30 /idle-chatter-ticks 0 /human-priority false >> /set-policy d send
+H /h.inf-mode /silent put
+d (Professor, one thing.) h-say 5 step
+/state-name pa send /thinking eq (waiting for the model: thinking) check
+H /h.inf-mode /answer put
+d (Sophia, never mind him.) h-say 300 step
+/state-name pa send /idle eq /state-name sa send /idle eq and (a superseded reply leaves nobody thinking) check
+2000 step
+H /h.logs get length 0 eq (no actor refused a cue, a payload or a stop; no callback failed) check
+H /h.logs get { (LOG was: ) print = } forall
+/stats d send dup /spoken get 6 ge exch /procedural get 10 ge and (lines and reactions happened) check
+h-result

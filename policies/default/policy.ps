@@ -1,0 +1,26 @@
+%!PS
+% policies/default/policy.ps: the default social policy of a room.
+% Leaves /DirectorPolicy: plain data read by sdk/director.ps (class Director). These are
+% the budgets of docs/contracts/social.md section 4 and the director's extras; a key
+% left out takes the director's own default, which is the same value.
+%
+% Optional procedure overrides (none here):
+%   /should-comment  ( info default -- bool )   info: << /character /role /situation /relation /talkativeness >>
+%   /select-speaker  ( info default-id -- id )  info: << /text /by /to /cast [ids] >>
+
+/DirectorPolicy <<
+  /floor true                  % one speaker at a time
+  /cooldown-ticks 90           % 3 s per actor after speaking
+  /agent-chain-max 2           % consecutive character-to-character replies
+  /inference-per-minute 6      % all characters together, sliding minute
+  /inference-in-flight 1       % per actor
+  /reply-timeout-ms 12000      % then the persona's /fallback line
+  /human-priority true         % a human utterance interrupts
+  /idle-chatter-ticks 1800     % an /idle line after a quiet minute
+  /greeting true
+  /inference-named-only false
+  /chain-inference true
+  /line-probability 1.0
+  /transcript-turns 40
+  /stale-ticks 150
+>> def

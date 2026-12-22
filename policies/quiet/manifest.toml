@@ -1,0 +1,19 @@
+[package]
+id = "quiet"
+kind = "policy"
+version = "0.1.0"
+name = "Quiet room policy"
+summary = "A reserved room: long cooldowns, no idle chatter, no character-to-character replies, inference only when a character is addressed by name."
+tags = ["director", "social", "budgets", "quiet"]
+license = "MIT OR Apache-2.0"
+entry = "policy.ps"
+
+[requires]
+contract = 1
+pscat = ">=0.8.0"
+extensions = []
+packages = { }
+services = []
+
+[state]
+schema = 1

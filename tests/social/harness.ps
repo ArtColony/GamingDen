@@ -1,0 +1,332 @@
+%!PS
+% tests/social/harness.ps: a scripted host for the social tests.
+% Run it FIRST: it defines gd.request and friends, so sdk/base.ps defines no stand-ins.
+% Requests are queued; `h-pump` hands each to the responder of its service, which answers
+% with h-ok / h-part / h-err / h-later. Answers are delivered through gd-kernel-dispatch.
+% Time moves only with h-tick / h-ticks.
+%
+%   H                 the harness state (a dict)
+%   check             ( bool label -- )   prints PASS/FAIL; `h-result` prints RESULT
+%   h-director        ( policy seed -- director )   with the recording callbacks
+%   h-persona         ( id name talkativeness -- PersonaDefinition )
+%   h-join            ( director persona role -- instance actor )   add a character
+%   h-said            ( director -- array )   what its on-say callback saw
+%   FakeActor         records /cue /perform /look-at /speak /stop /tick
+
+/H 64 dict def
+H begin
+  /h.id 0 def /h.tick 0 def
+  /h.q [ ] def            % [ [id request] ... ] not yet seen by a responder
+  /h.out [ ] def          % events to deliver now
+  /h.sched [ ] def        % [ [due-tick event] ... ]
+  /h.cancelled [ ] def    % ids
+  /h.count 16 dict def    % (service.op) -> n
+  /h.last 16 dict def     % service -> last request dict
+  /h.lastid 16 dict def   % service -> id of its newest request
+  /h.reqlog [ ] def       % the first 400 request dicts, in order
+  /h.inf-ticks [ ] def    % tick of every inference request
+  /h.directors [ ] def
+  /h.store 32 dict def    % storage
+  /h.mem [ ] def          % remembered records
+  /h.recall [ ] def       % what memory recall answers
+  /h.recall-mode /ok def  % /ok /silent /unavailable
+  /h.inf-mode /answer def % /answer /unavailable /silent /failed
+  /h.inf-text (That is a fine question. Let me think about it.) def
+  /h.speech-mode /ok def  % /ok /unavailable /silent
+  /h.speaking null def    % id of the speech request in progress
+  /h.overlaps 0 def       % speak requests that started while another was in progress
+  /h.speaks 0 def
+  /h.logs [ ] def
+  /h.ok true def
+  /h.quiet-log false def
+end
+
+/gd.request { % dict -- id
+  H begin
+    /h.r exch def
+    /h.id h.id 1 add def
+    /h.q [ h.q aload pop [ h.id h.r ] ] def
+    /h.key h.r /service get gd-str (.) gd-concat h.r /op get gd-str gd-concat def
+    h.count h.key 2 copy 0 gd-get 1 add put
+    h.last h.r /service get h.r put
+    h.reqlog length 400 lt { /h.reqlog [ h.reqlog aload pop h.r ] def } if
+    h.lastid h.r /service get h.id put
+    h.r /service get /inference eq { /h.inf-ticks [ h.inf-ticks aload pop h.tick ] def } if
+    h.id
+  end
+} def
+
+/gd.cancel { % id --
+  H begin
+    /h.c exch def
+    /h.cancelled [ h.cancelled aload pop h.c ] def
+    /h.q [ h.q { dup 0 get h.c eq { pop } if } forall ] def
+    /h.sched [ h.sched { dup 1 get /id get h.c eq { pop } if } forall ] def
+    h.speaking h.c eq { /h.speaking null def } if
+    /h.out [ h.out aload pop << /Name /Service /id h.c /ok false /error /cancelled /message (cancelled) /final true >> ] def
+  end
+} def
+
+/gd.log { H begin /h.l exch def /h.logs [ h.logs aload pop h.l ] def h.quiet-log not { (LOG: ) print h.l = } if end } def
+/gd.damage { pop } def
+/gd.quit { } def
+
+(sdk/base.ps) run
+(sdk/kernel.ps) run
+(lib/oop.ps) run
+(sdk/memory.ps) run
+(sdk/characters.ps) run
+(sdk/director.ps) run
+
+/check { % bool label --
+  exch { (PASS ) print = } { (FAIL ) print = H /h.ok false put } ifelse
+} def
+
+/h-result {
+  count 0 ne { (FAIL operand stack not empty at the end: ) print count = pstack H /h.ok false put } if
+  H /h.ok get { (RESULT: PASS) } { (RESULT: FAIL) } ifelse =
+} def
+
+/h-count { % (service.op) -- n
+  H /h.count get exch 0 gd-get
+} def
+
+% ---- answers ----
+
+/h-event { % id ok? payload-or-error final? -- event
+  4 dict begin
+    /.f exch def /.p exch def /.ok exch def /.i exch def
+    .ok { << /Name /Service /id .i /ok true /payload .p /final .f >> }
+        { << /Name /Service /id .i /ok false /error .p /message (scripted) /final .f >> } ifelse
+  end
+} def
+
+/h-push { H begin /h.e exch def /h.out [ h.out aload pop h.e ] def end } def
+/h-ok   { true exch true h-event h-push } def             % id payload --
+/h-part { true exch false h-event h-push } def            % id payload --
+/h-err  { false exch true h-event h-push } def            % id errorname --
+/h-later { % id payload delay-ticks --     a final ok answer, later
+  H begin /h.d exch def /h.p exch def /h.i exch def
+    /h.sched [ h.sched aload pop [ h.tick h.d add h.i true h.p true h-event ] ] def
+  end
+} def
+
+% ---- responders: ( request id -- ) ----
+
+/h-storage {
+  4 dict begin
+    /.id exch def /.r exch def /.p .r /payload get def
+    .r /op get /put eq {
+      H /h.store get [ .p /ns get (/) .p /key get ] mem-join .p /value get put
+      .id true h-ok
+    } {
+      .r /op get /get eq {
+        .id H /h.store get [ .p /ns get (/) .p /key get ] mem-join null gd-get h-ok
+      } { .id /unavailable h-err } ifelse
+    } ifelse
+  end
+} def
+
+/h-memory {
+  4 dict begin
+    /.id exch def /.r exch def
+    .r /op get /remember eq {
+      H begin /h.mem [ h.mem aload pop .r /payload get ] def end
+      .id (mem-1) h-ok
+    } {
+      .r /op get /recall eq {
+        H /h.recall-mode get /ok eq {
+          .id H /h.recall get dup type /dicttype eq { .r /payload get /owner get [ ] gd-get } if h-ok
+        } if
+        H /h.recall-mode get /unavailable eq { .id /unavailable h-err } if
+      } {
+        .r /op get /list eq { .id H /h.mem get h-ok } { .id 0 h-ok } ifelse
+      } ifelse
+    } ifelse
+  end
+} def
+
+/h-inference {
+  4 dict begin
+    /.id exch def /.r exch def /.m H /h.inf-mode get def
+    .m /answer eq { .id << /text H /h.inf-text get /tool-calls [ ] /provider (fake) >> h-ok } if
+    .m /unavailable eq { .id /unavailable h-err } if
+    .m /failed eq { .id /failed h-err } if
+  end
+} def
+
+/h-speech {
+  4 dict begin
+    /.id exch def /.r exch def /.m H /h.speech-mode get def
+    .r /op get /speak eq {
+      H /h.speaks 2 copy get 1 add put
+      .m /ok eq {
+        H /h.speaking get null ne { H /h.overlaps 2 copy get 1 add put } if
+        H /h.speaking .id put
+        /.dur .r /payload get /text get length 50 mul def
+        .id << /started 0 /duration .dur /visemes [ [ 0 /aa ] ] /envelope [ 0.5 ] >> h-part
+        .id << /done true >> .dur 30 mul 1000 idiv 1 add h-later
+      } if
+      .m /unavailable eq { .id /unavailable h-err } if
+    } { .id true h-ok } ifelse
+  end
+} def
+
+/h-responders << /storage { h-storage } /memory { h-memory } /inference { h-inference } /speech { h-speech } >> def
+
+/h-deliver { % event --
+  dup /final get { dup /id get H /h.speaking get eq { H /h.speaking null put } if } if
+  gd-kernel-dispatch
+} def
+
+/h-pump { % --
+  20 {
+    H /h.q get length 0 eq H /h.out get length 0 eq and { exit } if
+    H /h.q get H /h.q [ ] put
+    {
+      aload pop                                    % id request
+      dup /service get h-responders exch 2 copy known {
+        get 3 1 roll exch 3 -1 roll exec           % request id proc
+      } { pop pop pop /unavailable h-err } ifelse
+    } forall
+    H /h.out get H /h.out [ ] put
+    { h-deliver } forall
+  } repeat
+} def
+
+/h-tick { % --
+  H begin
+    /h.tick h.tick 1 add def
+    /h.due [ h.sched { dup 0 get h.tick le { 1 get } { pop } ifelse } forall ] def
+    /h.sched [ h.sched { dup 0 get h.tick le { pop } if } forall ] def
+    /h.out [ h.out aload pop h.due aload pop ] def
+  end
+  h-pump
+  H /h.directors get { 1 exch /tick exch send } forall
+  h-pump
+} def
+
+/h-ticks { { h-tick } repeat } def
+
+% ---- actors, personas, directors ----
+
+/FakeActor Object << /fa-calls null /fa-last-speak null /fa-cues null /fa-speaks 0 >> classbegin
+  /init { /fa-calls 8 dict def /fa-cues 16 dict def } def
+  /fa-note { fa-calls exch 2 copy 0 gd-get 1 add put } def
+  /cue { pop pop exch pop fa-cues exch 2 copy 0 gd-get 1 add put /cue fa-note } def
+  /perform { pop /perform fa-note } def
+  /look-at { pop pop /look-at fa-note } def
+  /speak { /fa-last-speak exch def /fa-speaks fa-speaks 1 add def /speak fa-note } def
+  /tick { pop /tick fa-note } def
+  /doesNotUnderstand { /stop eq { /stop fa-note } { fa-unknown-message } ifelse } def
+  /calls { fa-calls exch 0 gd-get } def            % selector -- n
+  /cues { fa-cues exch 0 gd-get } def              % cue-name -- n
+  /last-speak { fa-last-speak } def
+classend def
+
+/h-lines { % tag -- lines-dict     four distinct lines per situation
+  4 dict begin
+    /.tag exch def
+    << [ /greet-new /greet-known /own-good-roll /own-bad-roll /opp-good-roll /hit /got-hit
+         /double-offer /take /drop /win /lose /thinking /idle /farewell /spectate /fallback ]
+       {
+         /.k exch def
+         .k [ 1 1 4 { /.i exch def
+                [ .tag ( ) .k gd-str ( ) .i gd-str .k /greet-new eq .k /greet-known eq or { ( %s) } if ] mem-join
+              } for ]
+       } forall >>
+  end
+} def
+
+/h-persona { % id name talkativeness -- def
+  3 dict begin
+    /.talk exch def /.name exch def /.id exch def
+    << /id .id /name .name /version (0.1.0)
+       /bio [ .name ( is a test persona with the secret word bio-) .id gd-str (.) ] mem-join
+       /speech-style [ (Speaks in the manner style-) .id gd-str (.) ] mem-join
+       /traits << /warmth 0.6 /mischief 0.3 /patience 0.5 /talkativeness .talk /competitiveness 0.7 >>
+       /lines .name h-lines
+       /performances << >>
+       /policy << /remember [ /match-result /user-fact /promise ] /topics-avoid [ ] /max-words 45 >> >>
+  end
+} def
+
+/h-record-say { % saydict log --
+  2 dict begin /.l exch def /.s exch def
+    .s /at H /h.tick get put
+    .l /said [ .l /said get aload pop .s ] put
+  end
+} def
+
+/h-game-ctx { % character-id -- dict-or-null    from H /h.ctx (id -> dict)
+  H /h.ctx known { H /h.ctx get exch null gd-get } { pop null } ifelse
+} def
+
+/h-director { % policy seed -- director
+  4 dict begin
+    /.seed exch def /.pol exch def
+    /.log << /said [ ] >> def
+    /.d << /policy .pol /user << /id (user-jerome) /name (Jerome) >> /room-id (room-den-1)
+       /on-say [ .log /h-record-say cvx ] cvx
+       /game-context { h-game-ctx }
+       /now-iso { (2026-12-22T15:00:00) }
+       /seed .seed >> /new Director send def
+    H /h.directors [ H /h.directors get aload pop .d ] put
+    H /h.saylogs known not { H /h.saylogs [ ] put } if
+    H /h.saylogs [ H /h.saylogs get aload pop [ .d .log ] ] put
+    .d
+  end
+} def
+
+/h-said { % director -- array of say dicts
+  null H /h.saylogs get { aload pop exch 3 index eq { exch pop /said get exit } { pop } ifelse } forall exch pop
+} def
+
+/h-join { % director persona role -- instance actor
+  4 dict begin
+    /.role exch def /.p exch def /.d exch def
+    /.inst .p null ch-new def
+    /.actor << >> /new FakeActor send def
+    << /character .inst /persona .p /actor .actor /role .role >> /add .d send
+    .inst .actor
+  end
+} def
+
+/h-contains { search { pop pop pop true } { pop false } ifelse } def    % string sub -- bool
+
+/h-game { % director event --
+  2 dict begin /.ev exch def /.d exch def
+    << /type /game /event .ev /match (m-1) >> .d
+  end
+  /notice exch send h-pump
+} def
+
+/h-say { % director text --      the human speaks
+  2 dict begin /.t exch def /.d exch def
+    << /type /said /by (user-jerome) /text .t >> .d
+  end
+  /notice exch send h-pump
+} def
+
+/h-texts { % director -- [strings]   the texts its on-say saw
+  [ exch h-said { /text get } forall ]
+} def
+
+/h-reset { % --     a fresh host: no directors, no pending answers, default modes
+  H begin
+    /h.q [ ] def /h.out [ ] def /h.sched [ ] def /h.cancelled [ ] def
+    /h.count 16 dict def /h.last 16 dict def /h.inf-ticks [ ] def /h.directors [ ] def
+    /h.mem [ ] def /h.recall [ ] def /h.recall-mode /ok def /h.inf-mode /answer def
+    /h.speech-mode /ok def /h.speaking null def /h.overlaps 0 def /h.speaks 0 def
+    /h.logs [ ] def /h.tick 0 def /h.saylogs [ ] def /h.reqlog [ ] def
+    /h.inf-text (That is a fine question. Let me think about it.) def
+  end
+} def
+
+/h-member { % array value -- bool
+  false 3 -1 roll { 2 index eq { pop true exit } if } forall exch pop
+} def
+
+/h-last-id { % service -- id of the newest request to it, or -1    (scans nothing: kept by gd.request)
+  H /h.lastid get exch -1 gd-get
+} def

@@ -1,0 +1,79 @@
+%!PS
+% Durable character instances: identity, relationships, migration, storage round trip.
+(tests/social/harness.ps) run
+
+/p1 /quill (Professor Quill) 0.5 h-persona def
+/c p1 null ch-new def
+c /id get (char-quill-1) eq (id is char-<persona>-1) check
+c /memory-ns get (char-quill-1) eq (memory namespace is the id) check
+c /name get (Professor Quill) eq (name from the persona) check
+c /persona get /quill eq c /persona-version get (0.1.0) eq and (persona id and version recorded) check
+c mem-plain? (an instance is plain data) check
+p1 (Quilly) ch-new /name get (Quilly) eq (a user-visible name wins) check
+p1 null 2 ch-new-n /id get (char-quill-2) eq (a second instance of one persona) check
+
+% relationships
+c (user-jerome) ch-known? not (a stranger is not known) check
+c (user-jerome) (Jerome) ch-rel-summary (You have not met Jerome before.) eq (summary for a stranger) check
+/r c (user-jerome) ch-rel def
+r /familiarity get 0 eq r /matches get 0 eq and (default relationship) check
+c (user-jerome) (2026-12-20T10:00:00) ch-note-seen
+c (user-jerome) ch-known? (seen once: known) check
+c (user-jerome) true ch-note-match
+c (user-jerome) false ch-note-match
+c (user-jerome) false ch-note-match
+r /matches get 3 eq r /wins get 1 eq and r /losses get 2 eq and (match counts) check
+c /stats get /matches get 3 eq (instance match total) check
+c (user-jerome) (Jerome) ch-rel-summary
+dup (You have played Jerome 3 times: you won 1 and lost 2. You last saw Jerome on 2026-12-20.) eq (relationship summary text) check
+pop
+/f1 r /familiarity get def /w1 r /warmth get def
+f1 0 gt f1 1 lt and w1 0.3 gt and w1 1 lt and (familiarity and warmth grew) check
+500 { c (user-jerome) true ch-note-match c (user-jerome) null ch-note-seen } repeat
+r /familiarity get dup 1 le exch f1 gt and r /warmth get dup 1 le exch w1 gt and and (evolution stays within 0..1) check
+r /familiarity get 0.99 gt (familiarity saturates towards 1) check
+r /last-seen get (2026-12-20T10:00:00) eq (a null date keeps the last one) check
+c (user-jerome) (Jerome) ch-rel-summary (You know Jerome well.) h-contains (well-known wording) check
+c (user-ana) (Ana) ch-rel-summary (You have not met Ana before.) eq (relationships are per person) check
+
+% migration keeps identity
+/p2 /quill (Professor Quill II) 0.5 h-persona def
+p2 /version (0.2.0) put
+/before-rel c /relationships get def
+/c2 c p2 ch-migrate def
+c2 c eq (migrate returns the same instance) check
+c2 /id get (char-quill-1) eq c2 /memory-ns get (char-quill-1) eq and (migrate keeps id and memory namespace) check
+c2 /persona-version get (0.2.0) eq (migrate takes the new version) check
+c2 /relationships get before-rel eq c2 /stats get /matches get 503 eq and (migrate keeps relationships and stats) check
+c2 /name get (Professor Quill II) eq (an unnamed character follows the persona name) check
+c2 /migrations get length 1 eq (migration recorded) check
+c2 p2 ch-migrate /migrations get length 1 eq (same version: nothing to migrate) check
+/n p1 (Quilly) ch-new def n p2 ch-migrate /name get (Quilly) eq (a named character keeps its name) check
+<< /id (char-old-1) /persona /old /name (Old) >> p2 ch-migrate
+dup /relationships known exch /memory-ns get (char-old-1) eq and (an old record is normalised) check
+
+% storage round trip
+c ch-save
+/d2 p1 null 2 ch-new-n def d2 ch-save
+h-pump
+H /h.store get (characters/index) get length 2 eq (index lists both ids) check
+H /h.store get (characters/char-quill-1) get /id get (char-quill-1) eq (instance stored under its id) check
+(storage.put) h-count 4 eq (two instance writes and two index writes) check
+/loaded null def
+{ /loaded exch def } ch-load-all
+loaded null eq (load answers later, not inside the call) check
+h-pump
+loaded length 2 eq (load-all returns every instance) check
+loaded 0 get /id get (char-quill-1) eq loaded 0 get /stats get /matches get 503 eq and (loaded in index order with its data) check
+% a missing record and a failing store
+H /h.store get (characters/index) [ (char-quill-1) (char-gone-9) ] put
+/loaded null def { /loaded exch def } ch-load-all h-pump
+loaded length 1 eq (a missing record is skipped) check
+/saved-resp h-responders /storage get def
+h-responders /storage { exch pop /unavailable h-err } put
+H /h.quiet-log true put
+/loaded null def { /loaded exch def } ch-load-all h-pump
+loaded type /arraytype eq { loaded length 0 eq } { false } ifelse (storage unavailable: an empty array, once) check
+H /h.quiet-log false put
+h-responders /storage /saved-resp load put
+h-result

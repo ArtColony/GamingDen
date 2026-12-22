@@ -1,0 +1,157 @@
+%!PS
+% Services that fail, stall or get interrupted: gameplay and conversation never block.
+(tests/social/harness.ps) run
+
+/quill /quill (Professor Quill) 0.5 h-persona def
+/fresh { % policy -- director actor
+  h-reset
+  23 h-director dup quill /opponent h-join exch pop
+} def
+/last-text { h-texts dup length 0 eq { pop () } { dup length 1 sub get } ifelse } def
+/est-ticks { length 60 mul 30 mul 1000 div ceiling cvi } def     % text -- ticks at 60 ms per character
+
+% ---- the voice works: the actor gets the host's mouth data, the floor ends with the voice
+<< /greeting false /idle-chatter-ticks 0 >> fresh /qa exch def /d exch def
+d (Hello Quill.) h-say
+/busy? d send /speaker d send (char-quill-1) eq and (the reply holds the floor) check
+/sp /last-speak qa send def
+sp /visemes known sp /envelope known and sp /duration get 0 gt and sp /text get d last-text eq and (the actor speaks with duration, visemes and envelope) check
+/speaking /cues qa send 1 eq /thinking /cues qa send 1 eq and /listening /cues qa send 1 eq and (listening, thinking, speaking) check
+/q H /h.last get /speech get /payload get def
+q /text get d last-text eq q /actor get (char-quill-1) eq and q /voice known and q /rate known and (speech request: text, voice, rate, actor) check
+/dur sp /duration get 30 mul 1000 idiv def
+dur 1 sub h-ticks /busy? d send (busy until the voice ends) check
+3 h-ticks /busy? d send not (the floor is released on the final part) check
+/idle /cues qa send 1 ge (back to idle) check
+
+% ---- human priority: an utterance cancels speech and inference
+<< /greeting false /idle-chatter-ticks 0 >> fresh /qa exch def /d exch def
+d (Hello Quill.) h-say
+/speech-id /speech h-last-id def
+/busy? d send (speaking) check
+H /h.inf-mode /silent put
+d (Wait, Quill!) h-say
+H /h.cancelled get speech-id h-member (the speech request is cancelled) check
+(speech.stop) h-count 1 eq (the voice is told to stop) check
+/stop /calls qa send 1 eq (the actor is told to stop) check
+/busy? d send not (nobody holds the floor) check
+/stats d send /interruptions get 1 eq (interruption counted) check
+/inf-id /inference h-last-id def
+/stats d send /inference-in-flight get 1 eq (an inference request is out) check
+d (Never mind.) h-say
+H /h.cancelled get inf-id h-member (a new utterance cancels the pending inference) check
+/stats d send /inference-cancelled get 1 eq (cancellation counted) check
+/n d h-texts length def
+inf-id << /text (A late answer nobody wants.) >> h-ok h-pump 30 h-ticks
+d h-texts { (A late answer nobody wants.) eq { /n -1 def } if } forall
+n 0 ge (a late answer to a cancelled request is ignored) check
+/stop-all d send /busy? d send not /stats d send /jobs get 0 eq and (stop-all leaves nothing pending) check
+H /h.cancelled get /inference h-last-id h-member (stop-all cancels the inference in flight) check
+/stop d send /busy? d send not (the director answers /stop too) check
+{ /frobnicate d send } stopped (an unknown message is an error) check
+H /h.logs get length 1 eq (and it is logged) check
+
+% ---- without human priority the speaker finishes, then the reply comes
+<< /greeting false /idle-chatter-ticks 0 /human-priority false /agent-chain-max 0 >> fresh /qa exch def /d exch def
+d (Hello Quill.) h-say
+/speech-id /speech h-last-id def
+H /h.inf-text (Second answer.) put
+d (And another thing.) h-say
+H /h.cancelled get speech-id h-member not /busy? d send and (no interruption) check
+d h-texts length 1 eq /stats d send /pending get 1 eq and (the reply waits for the floor) check
+200 h-ticks
+d last-text (Second answer.) eq d h-texts length 2 eq and (and is spoken afterwards) check
+
+% ---- inference unavailable: the persona's fallback line
+<< /greeting false /idle-chatter-ticks 0 >> fresh /qa exch def /d exch def
+H /h.inf-mode /unavailable put
+d (Hello Quill.) h-say
+d last-text (Professor Quill fallback) mem-starts? (inference unavailable: a fallback line is spoken) check
+d h-said 0 get /source get /authored eq /stats d send /inference-failed get 1 eq and (authored, failure counted) check
+/speak /calls qa send 1 eq (and voiced) check
+200 h-ticks
+H /h.inf-mode /failed put
+d (Hello again.) h-say
+d h-texts length 2 eq d last-text (Professor Quill fallback) mem-starts? and (inference failed: fallback too) check
+d h-texts 0 get d h-texts 1 get ne (a different fallback line) check
+200 h-ticks
+H /h.inf-mode /answer put H /h.inf-text (*shrugs*) put
+d (Anything?) h-say
+d last-text (Professor Quill fallback) mem-starts? /stats d send /inference-failed get 3 eq and (an empty reply after sanitising counts as a failure) check
+
+% ---- speech unavailable: text shown, procedural mouth, floor released after the estimate
+<< /greeting false /idle-chatter-ticks 0 >> fresh /qa exch def /d exch def
+H /h.speech-mode /unavailable put
+H /h.inf-text (I heard you, and I have no voice today.) put
+d (Hello Quill.) h-say
+d last-text (I heard you, and I have no voice today.) eq (speech unavailable: the text is still shown) check
+/busy? d send (the floor is held) check
+/sp /last-speak qa send def
+sp /duration get 39 60 mul eq sp /visemes known not and sp /text get d last-text eq and (procedural mouth: /speak with the estimated duration only) check
+/stats d send /speech-fallback get 1 eq (counted) check
+/e d last-text est-ticks def
+e 2 sub h-ticks /busy? d send (held for the estimated time) check
+3 h-ticks /busy? d send not (then released) check
+
+% ---- the voice never answers: a watchdog frees the floor
+<< /greeting false /idle-chatter-ticks 0 >> fresh /qa exch def /d exch def
+H /h.speech-mode /silent put
+d (Hello Quill.) h-say
+/speech-id /speech h-last-id def
+/busy? d send (held) check
+d last-text est-ticks 2 mul 150 add 2 add h-ticks
+/busy? d send not H /h.cancelled get speech-id h-member and (silent voice: released by the watchdog, the request cancelled) check
+
+% ---- timeout: no answer within /reply-timeout-ms
+<< /greeting false /idle-chatter-ticks 0 /reply-timeout-ms 2000 >> fresh /qa exch def /d exch def
+H /h.inf-mode /silent put
+d (Hello Quill.) h-say
+/inf-id /inference h-last-id def
+H /h.last get /inference get /timeout get 2000 eq (the request carries the timeout) check
+58 h-ticks d h-texts length 0 eq (waiting) check
+3 h-ticks
+d last-text (Professor Quill fallback) mem-starts? (timeout: the fallback line) check
+/stats d send dup /timeouts get 1 eq exch /inference-failed get 1 eq and H /h.cancelled get inf-id h-member and (counted, and the request cancelled) check
+% the host's own timeout answer
+200 h-ticks
+d (Hello Quill?) h-say
+/inference h-last-id /timeout h-err h-pump
+d h-texts length 2 eq (a /timeout answer from the host: fallback at once) check
+% memory that never answers does not block either
+200 h-ticks
+H /h.inf-mode /answer put H /h.inf-text (Here I am.) put H /h.recall-mode /silent put
+d (Quill?) h-say
+(inference.chat) h-count 2 eq (waiting for memory) check
+55 h-ticks
+d last-text (Here I am.) eq (silent memory: the reply goes ahead without notes) check
+H /h.recall-mode /unavailable put
+200 h-ticks d (Quill!) h-say
+d h-texts length 4 eq (memory unavailable: the reply goes ahead at once) check
+
+% ---- callbacks: outside the director, failures contained
+h-reset
+/policy (the global policy) def /seed (the global seed) def
+/seen-policy null def /said-count 0 def
+/d << /policy << /greeting false /idle-chatter-ticks 0 >> /user << /id (user-jerome) /name (Jerome) >>
+      /on-say { pop /said-count said-count 1 add def /seen-policy policy def /a-new-global seed def }
+      /game-context { pop this-name-is-not-defined }
+      /seed 5 >> /new Director send def
+H /h.directors [ d ] put
+<< /character quill null ch-new /persona quill /actor null /role /opponent >> /add d send
+H /h.quiet-log true put
+d (Hello Quill.) h-say
+H /h.quiet-log false put
+said-count 1 eq (on-say ran) check
+seen-policy (the global policy) eq a-new-global (the global seed) eq and (callbacks run outside the director: globals visible, def is global) check
+/busy? d send (a failing game-context does not stop the reply) check
+H /h.logs get length 1 ge (the failure is logged) check
+% no actor, no callbacks at all
+h-reset
+/d << /policy null /seed 1 >> /new Director send def
+H /h.directors [ d ] put
+<< /character quill null ch-new /persona quill /role (opponent) >> /add-character d send
+d (Hello Quill.) h-say 200 h-ticks
+/transcript d send length 2 eq /cast d send 0 get /role get /opponent eq and (works with no actor, no callbacks, a null policy and a string role) check
+(char-quill-1) /remove d send /cast d send length 0 eq (remove) check
+d (Anybody?) h-say /busy? d send not (an empty room is silent) check
+h-result

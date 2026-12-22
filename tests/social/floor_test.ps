@@ -1,0 +1,151 @@
+%!PS
+% The floor, cooldowns, line choice and procedural reactions.
+(tests/social/harness.ps) run
+
+/t-rng 4242 def
+/t-rand { /t-rng t-rng 127773 mod 16807 mul t-rng 127773 idiv 2836 mul sub dup 0 le { 2147483647 add } if def t-rng } def
+/t-n { t-rand exch mod } def       % n -- 0..n-1
+
+/ctx3 <<
+  (char-quill-1)  << /game-name (Backgammon) /role /opponent /seat 1 /description (d) /your-turn true >>
+  (char-sophia-1) << /game-name (Backgammon) /role /spectator /seat null /description (d) >>
+  (char-marco-1)  << /game-name (Backgammon) /role /commentator /seat null /description (d) >>
+>> def
+
+% ---- procedural reactions: every actor, every time, no budget
+H /h.ctx ctx3 put
+/d << /line-probability 0 /greeting false /idle-chatter-ticks 0 >> 3 h-director def
+d /quill (Professor Quill) 0.9 h-persona /opponent h-join /qa exch def pop
+d /sophia (Sophia) 0.9 h-persona /spectator h-join /sa exch def pop
+d /marco (Marco) 0.9 h-persona /commentator h-join /ma exch def pop
+/cast d send length 3 eq /cast d send 2 get /role get /commentator eq and (cast lists the three) check
+d << /type /rolled /seat 1 /dice [ 3 3 ] >> h-game
+/look-board /cues qa send 1 eq /look-board /cues sa send 1 eq and /look-board /cues ma send 1 eq and (a roll: everybody looks at the board) check
+/happy /cues qa send 1 eq (own doubles: happy) check
+/surprised /cues sa send 1 eq (a spectator reacts to doubles) check
+d << /type /moved /seat 0 /from 12 /to 7 /die 5 /hit true >> h-game
+/surprised /cues qa send 1 eq (got hit: surprised) check
+d << /type /doubled /seat 0 /value 2 >> h-game
+/skeptical /cues qa send 1 eq (the opponent doubles: skeptical) check
+d << /type /moved /seat 1 /from 3 /to 9 /die 6 /hit true >> h-game
+/happy /cues qa send 2 eq (own hit: happy) check
+d << /type /no-move /seat 1 >> h-game
+/sad /cues qa send 1 eq (own bad roll: sad) check
+d << /type /turn-ended /seat 0 >> h-game
+/thinking /cues qa send 1 eq (its turn: thinking) check
+d << /type /turn-ended /seat 1 >> h-game
+/look-player /cues qa send 1 eq (turn over: looks at the player) check
+d << /type /taken >> h-game
+/dry /cues qa send 1 eq (takes the cube: dry) check
+d << /type /game-won /seat 0 /kind /single /points 2 >> h-game
+/sad /cues qa send 2 eq (loses: sad) check
+d (hello there) h-say
+/look-player /cues sa send 1 eq /listening /cues qa send 1 eq and (the human speaks: looked at, the addressee listens) check
+/stats d send dup /procedural get 20 ge exch /authored get 0 eq and (reactions counted, no line at probability 0) check
+d h-texts length 1 eq (only the reply to the human was spoken) check
+% a patient character takes a blow dryly; a game package can extend the mapping
+h-reset H /h.ctx <<
+  (char-monk-1) << /seat 1 /situations { pop /type get /fumble eq { /lose true } { false } ifelse } >>
+>> put
+/d2 << /line-probability 0 /greeting false /idle-chatter-ticks 0 >> 3 h-director def
+/monk /monk (Monk) 0.5 h-persona def monk /traits get /patience 0.95 put
+d2 monk /opponent h-join /mk exch def pop
+d2 << /type /moved /seat 0 /hit true >> h-game
+/dry /cues mk send 1 eq /surprised /cues mk send 0 eq and (traits shape the expression) check
+d2 << /type /fumble /seat 0 >> h-game
+/shrug /cues mk send 1 eq (a /situations procedure in the game context extends the mapping) check
+dr-situation-table /fumble known not (the shared table is untouched) check
+
+% ---- the floor: 3 actors, 200 random events, never two speakers
+h-reset H /h.ctx ctx3 put
+/d << /cooldown-ticks 20 /greeting true /idle-chatter-ticks 150 >> 5 h-director def
+d /quill (Professor Quill) 0.9 h-persona /opponent h-join pop pop
+d /sophia (Sophia) 0.9 h-persona /spectator h-join pop pop
+d /marco (Marco) 0.9 h-persona /commentator h-join pop pop
+/busy-with-no-speaker 0 def
+/events [
+  { << /type /rolled /seat 2 t-n /dice [ 6 t-n 1 add dup ] >> }
+  { << /type /rolled /seat 2 t-n /dice [ 1 2 ] >> }
+  { << /type /moved /seat 2 t-n /from 5 /to 2 /die 3 /hit true >> }
+  { << /type /moved /seat 2 t-n /from 5 /to 2 /die 3 /hit false >> }
+  { << /type /no-move /seat 2 t-n >> }
+  { << /type /doubled /seat 2 t-n /value 2 >> }
+  { << /type /taken >> }
+  { << /type /game-won /seat 2 t-n /kind /single /points 1 >> }
+  { << /type /turn-ended /seat 2 t-n >> }
+] def
+<< /type /entered /by (user-jerome) >> /notice d send
+200 {
+  10 t-n 0 eq {
+    d [ (Nice one.) (Sophia, did you see that?) (I love this game.) (Marco what now) ] 4 t-n get h-say
+  } {
+    d events events length t-n get exec h-game
+  } ifelse
+  /busy? d send /speaker d send null eq and { /busy-with-no-speaker busy-with-no-speaker 1 add def } if
+  40 t-n 1 add h-ticks
+} repeat
+<< /idle-chatter-ticks 0 /agent-chain-max 0 >> /set-policy d send     % let the room fall silent
+900 h-ticks
+H /h.overlaps get 0 eq (200 random events, 3 actors: never two speakers at once) check
+H /h.speaks get 40 ge (and many lines were spoken) check
+busy-with-no-speaker 0 eq /busy? d send not and (busy means a speaker; the floor is free at the end) check
+/st /stats d send def
+st /spoken get H /h.speaks get eq (every spoken line went through one speech request) check
+st /pending get 0 eq st /jobs get 0 eq and (nothing left pending) check
+st /inference-requested get st /inference-completed get st /inference-failed get add st /inference-cancelled get add eq (every inference request is accounted for) check
+[ d h-said { /by get } forall ] dup (char-sophia-1) h-member 1 index (char-marco-1) h-member and exch (char-quill-1) h-member and (all three had a turn) check
+(speech.stop) h-count st /interruptions get eq st /interruptions get 0 gt and (interruptions stop the voice) check
+
+% ---- one pending line per actor, stale lines dropped
+h-reset H /h.ctx ctx3 put
+/d << /cooldown-ticks 0 /greeting false /idle-chatter-ticks 0 /agent-chain-max 0 /stale-ticks 40 >> 9 h-director def
+/chatty /quill (Professor Quill) 1.0 h-persona def
+d chatty /opponent h-join pop pop
+d /marco (Marco) 1.0 h-persona /commentator h-join pop pop
+/win { d << /type /game-won /seat 1 >> h-game } def
+/tries 0 def
+{ /busy? d send tries 40 gt or { exit } if win /tries tries 1 add def } loop
+/busy? d send /speaker d send (char-quill-1) eq and (the winner holds the floor) check
+/first d h-texts length def
+40 { win } repeat
+/stats d send /pending get 1 eq (the speaker queues nothing for itself; one line waits for the other actor) check
+/stats d send /lines-dropped get 1 ge (newer lines replace the waiting one) check
+d h-texts length first eq (nothing is spoken over the speaker) check
+{ /speaker d send (char-quill-1) ne { exit } if h-tick } loop
+d h-texts length first 1 add eq d h-said first get /by get (char-marco-1) eq and (the waiting line is spoken when the floor is free) check
+% stale: the speaker holds the floor past the waiting line's life
+{ /busy? d send not { exit } if h-tick } loop
+H /h.speech-mode /silent put
+/tries 0 def
+{ /speaker d send (char-quill-1) eq tries 200 gt or { exit } if win /busy? d send { /speaker d send (char-quill-1) ne { 400 h-ticks } if } if /tries tries 1 add def } loop
+/n1 d h-texts length def
+/dropped /stats d send /lines-dropped get def
+/tries 0 def
+{ /stats d send /pending get 1 eq tries 200 gt or { exit } if win /tries tries 1 add def } loop
+/stats d send /pending get 1 eq (a line waits behind a speaker whose voice never answers) check
+400 h-ticks
+/busy? d send not (the watchdog frees the floor when the voice never finishes) check
+d h-texts length n1 eq /stats d send /lines-dropped get dropped gt and /stats d send /pending get 0 eq and (the line that went stale meanwhile is dropped, not spoken late) check
+H /h.speech-mode /ok put
+
+% ---- cooldown and no immediate repeat
+h-reset H /h.ctx ctx3 put
+/d << /cooldown-ticks 90 /greeting false /idle-chatter-ticks 0 /agent-chain-max 0 >> 21 h-director def
+d chatty /opponent h-join pop pop
+400 { d << /type /moved /seat 1 /from 5 /to 2 /die 3 /hit true >> h-game 7 h-ticks } repeat
+200 h-ticks
+/said d h-said def
+said length 8 ge (a chatty actor speaks often) check
+said length 28 le (but not at every one of 400 events) check
+/ok1 true def /ok2 true def /ok3 true def
+1 1 said length 1 sub {
+  /i exch def
+  % the next line starts at least speech time + cooldown after the last began
+  said i get /at get said i 1 sub get /at get sub 90 lt { /ok1 false def } if
+  said i get /text get said i 1 sub get /text get eq { /ok2 false def } if
+  i 3 ge { said i get /text get said i 3 sub get /text get eq said i get /text get said i 2 sub get /text get eq or { /ok3 false def } if } if
+} for
+ok1 (cooldown: at least 90 ticks between two lines of one actor) check
+ok2 (no immediate repeat of a line) check
+ok3 (the last three lines of a situation are not repeated) check
+h-result

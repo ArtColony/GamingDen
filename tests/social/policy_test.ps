@@ -1,0 +1,138 @@
+%!PS
+% Policies are data: determinism, the quiet policy, live swaps, procedure overrides,
+% greeting and the transcript.
+(tests/social/harness.ps) run
+
+/default-pol (policies/default/) (policy.ps) gd-load-package /DirectorPolicy get def
+/quiet-pol (policies/quiet/) (policy.ps) gd-load-package /DirectorPolicy get def
+default-pol mem-plain? quiet-pol mem-plain? and (policy packages leave plain /DirectorPolicy dicts) check
+true DirectorPolicyDefaults { 2 index 3 1 roll pop default-pol exch known and exch pop } forall (the default policy names every budget) check
+default-pol /cooldown-ticks get 90 eq default-pol /agent-chain-max get 2 eq and default-pol /inference-per-minute get 6 eq and
+default-pol /inference-in-flight get 1 eq and default-pol /reply-timeout-ms get 12000 eq and default-pol /human-priority get and
+default-pol /idle-chatter-ticks get 1800 eq and default-pol /greeting get and (contract budgets in the default policy) check
+/slurp { (r) file dup 4000 string readstring pop exch closefile } def
+(policies/default/manifest.toml) slurp dup (kind = "policy") h-contains exch (id = "default") h-contains and
+(policies/quiet/manifest.toml) slurp dup (kind = "policy") h-contains exch (entry = "policy.ps") h-contains and and (manifests declare kind policy) check
+
+/ctx3 <<
+  (char-quill-1)  << /game-name (Backgammon) /role /opponent /seat 1 /description (d) /your-turn true >>
+  (char-sophia-1) << /game-name (Backgammon) /role /commentator /seat null /description (d) >>
+>> def
+
+% one script: enter, play, talk, idle. Returns the director; its transcript is the result.
+/t-rand { /t-rng t-rng 127773 mod 16807 mul t-rng 127773 idiv 2836 mul sub dup 0 le { 2147483647 add } if def t-rng } def
+/t-n { t-rand exch mod } def
+/script { % policy seed -- director
+  h-reset H /h.ctx ctx3 put
+  /t-rng 777 def
+  h-director
+  dup /quill (Professor Quill) 0.8 h-persona /opponent h-join pop pop
+  dup /sophia (Sophia) 0.8 h-persona /commentator h-join pop pop
+  dup << /type /entered /by (user-jerome) >> exch /notice exch send
+  60 {
+    dup
+    [ { << /type /rolled /seat 2 t-n /dice [ 3 3 ] >> h-game }
+      { << /type /moved /seat 2 t-n /from 5 /to 2 /die 3 /hit true >> h-game }
+      { << /type /doubled /seat 2 t-n /value 2 >> h-game }
+      { << /type /game-won /seat 2 t-n /kind /single /points 1 >> h-game }
+      { (That was lucky.) h-say }
+      { (Sophia, what do you make of it?) h-say } ] 6 t-n get exec
+    30 t-n 20 add h-ticks
+  } repeat
+  4000 h-ticks
+} def
+/flat { % director -- string    the whole transcript as one string
+  [ exch /transcript exch send { dup /by get exch dup /source get gd-str exch /text get (|) } forall ] mem-join
+} def
+
+/d1 default-pol 99 script def /said1 d1 h-said def /t1 d1 flat def /s1 /stats d1 send def /n1 H /h.speaks get def /i1 (inference.chat) h-count def
+/d2 default-pol 99 script def /t2 d2 flat def
+t1 t2 eq t1 length 200 gt and (determinism: same seed and script, same transcript) check
+/stats d2 send /spoken get s1 /spoken get eq /stats d2 send /chain-replies get s1 /chain-replies get eq and (and the same counters) check
+/d3 default-pol 100 script def
+d3 flat t1 ne (another seed, another evening) check
+
+% ---- the quiet policy: same code, same script, different room
+/dq quiet-pol 99 script def /saidq dq h-said def /sq /stats dq send def /nq H /h.speaks get def /iq (inference.chat) h-count def
+nq n1 lt (quiet: fewer lines for the same script) check
+sq /chain-replies get 0 eq s1 /chain-replies get 0 gt and (quiet: no character-to-character replies; default has them) check
+[ saidq { /text get ( idle ) h-contains } forall ] true h-member not
+[ said1 { /text get ( idle ) h-contains } forall ] true h-member and (quiet: no idle chatter; default has it) check
+iq i1 lt iq 0 gt and (quiet: inference only for the utterances that name a character) check
+[ saidq { /text get ( greet-new ) h-contains } forall ] true h-member (quiet still greets) check
+sq /procedural get s1 /procedural get eq (quiet: faces react just the same) check
+% named or not
+h-reset H /h.ctx ctx3 put
+/d quiet-pol 5 h-director def
+d /quill (Professor Quill) 0.8 h-persona /opponent h-join pop pop
+d (That was lucky.) h-say 300 h-ticks
+(inference.chat) h-count 0 eq d h-texts length 1 eq and d h-texts 0 get (Professor Quill fallback) mem-starts? and (quiet: not named, an authored answer and no inference) check
+(memory.recall) h-count 0 eq (and no recall for it) check
+d (Quill, that was lucky.) h-say 300 h-ticks
+(inference.chat) h-count 1 eq d h-said 1 get /source get /inference eq and (quiet: named, the model answers) check
+% swap while running
+default-pol /set-policy d send
+d (That was lucky again.) h-say 300 h-ticks
+(inference.chat) h-count 2 eq (set-policy: the default policy answers unnamed utterances with the model) check
+
+% ---- procedure overrides in a policy
+h-reset H /h.ctx ctx3 put
+/d << /greeting false /idle-chatter-ticks 0 /should-comment { pop pop false } >> 5 h-director def
+d /quill (Professor Quill) 1.0 h-persona /opponent h-join pop pop
+30 { d << /type /game-won /seat 1 >> h-game 100 h-ticks } repeat
+d h-texts length 0 eq /stats d send /procedural get 30 eq and (should-comment override silences lines, not faces) check
+h-reset H /h.ctx ctx3 put
+/d << /greeting false /idle-chatter-ticks 0 /select-speaker { pop pop (char-sophia-1) } >> 5 h-director def
+d /quill (Professor Quill) 1.0 h-persona /opponent h-join pop pop
+d /sophia (Sophia) 0.8 h-persona /commentator h-join pop pop
+d (Quill, hello.) h-say
+/speaker d send (char-sophia-1) eq (select-speaker override picks who answers) check
+
+% ---- greeting: new, then known; farewell
+h-reset
+/d << /idle-chatter-ticks 0 >> 5 h-director def
+/host /sophia (Sophia) 0.5 h-persona def
+d /quill (Professor Quill) 0.5 h-persona /opponent h-join pop pop
+d host /host h-join /ha exch def /hi exch def
+<< /type /entered /by (user-jerome) >> /notice d send
+d h-texts length 0 eq (the greeting waits a moment) check
+20 h-ticks
+d h-texts dup length 1 eq { 0 get dup (Sophia greet-new) mem-starts? exch ( Jerome) h-contains and } { pop false } ifelse (the host greets a newcomer by name) check
+hi (user-jerome) ch-known? hi (user-jerome) ch-rel /last-seen get (2026-12-22T15:00:00) eq and (the visit is noted on the character) check
+/happy /cues ha send 1 eq (with a smile) check
+300 h-ticks
+<< /type /left /by (user-jerome) >> /notice d send h-pump
+d h-texts 1 get (Sophia farewell) mem-starts? (farewell on leaving) check
+300 h-ticks
+<< /type /entered /by (user-jerome) >> /notice d send 20 h-ticks
+d h-texts 2 get (Sophia greet-known) mem-starts? (the next time: greeted as known) check
+h-reset
+/d << /idle-chatter-ticks 0 /greeting false >> 5 h-director def
+d host /host h-join pop pop
+<< /type /entered /by (user-jerome) >> /notice d send 60 h-ticks
+d h-texts length 0 eq (greeting off in the policy) check
+
+% ---- idle chatter
+h-reset
+/d << /idle-chatter-ticks 300 /greeting false >> 5 h-director def
+d host /host h-join pop pop
+290 h-ticks d h-texts length 0 eq (quiet before the idle time) check
+100 h-ticks d h-texts dup length 1 eq { 0 get (Sophia idle) mem-starts? } { pop false } ifelse (an idle line after a quiet spell) check
+200 h-ticks
+<< /type /pointer /x 10 /y 10 >> /notice d send
+<< /type /idle /ticks 5 >> /notice d send
+<< /type /unheard-of >> /notice d send
+<< /type /idle /ticks 1000 >> /notice d send 200 h-ticks
+d h-texts length 2 eq (an /idle event from the room brings the next one forward) check
+
+% ---- transcript: plain data, bounded, restorable
+/tr /transcript d1 send def
+tr mem-plain? tr length 40 eq and (the transcript is plain data, the last 40 turns) check
+tr 0 get dup /by known exch dup /name known exch dup /text known exch /source known and and and (turn shape) check
+h-reset
+/d null 1 h-director def
+tr /restore-transcript d send
+/transcript d send dup length 40 eq exch 39 get /text get tr 39 get /text get eq and (restore-transcript) check
+[ << /by (x) /name (X) /text (kept) >> (junk) << /text 5 >> ] /restore-transcript d send
+/transcript d send dup length 1 eq exch 0 get /source get /human eq and (restore drops malformed turns) check
+h-result
