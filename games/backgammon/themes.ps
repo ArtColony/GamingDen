@@ -1,0 +1,97 @@
+%!PS
+% games/backgammon/themes.ps: board themes for the backgammon presentation.
+%
+% A theme is a dictionary of colours (arrays [r g b]), fonts (names) and sizes.
+% board.ps reads only these keys; a key that is missing falls back to /walnut's.
+% Add a theme by adding a dictionary here, or pass a whole dictionary as the
+% /theme of the presentation's /attach context.
+%
+%   /wood /wood-dark /wood-light   frame and bar; base, grain and bevel light
+%   /inlay                         the thin line inlaid round the frame
+%   /felt /felt-shade              playing surface and the shadow at its edges
+%   /point-a /point-b /point-line  the two point tones and their outline
+%   /tray                          floor of the bear-off tray
+%   /brass /brass-dark             hinges, plaques' rims
+%   /checkers                      two dicts (seat 0, seat 1): /face /rim /hi /ink
+%   /die-face /die-pip /die-edge   dice
+%   /cube-face /cube-ink           doubling cube
+%   /plaque /plaque-edge /text /text-dim    score plaques and their lettering
+%   /accent                        legal destinations
+%   /select                        the selected or movable checker
+%   /button /button-edge /button-text /button-hot   board buttons
+%   /banner /banner-text           the game-over banner
+%   /font /font-num                lettering and numerals
+%   /checker-scale                 checker radius as a share of the point width (0.36..0.41)
+%   /grain                         grain lines per 100 units across a wooden member (0 = none)
+
+/BackgammonThemes <<
+  /walnut <<
+    /id /walnut  /name (Walnut and felt)
+    /wood [0.36 0.21 0.12]  /wood-dark [0.22 0.12 0.06]  /wood-light [0.58 0.38 0.22]
+    /inlay [0.83 0.66 0.36]
+    /felt [0.13 0.36 0.26]  /felt-shade [0.05 0.17 0.12]
+    /point-a [0.78 0.62 0.40]  /point-b [0.47 0.17 0.13]  /point-line [0.08 0.20 0.14]
+    /tray [0.09 0.26 0.19]
+    /brass [0.84 0.67 0.33]  /brass-dark [0.50 0.36 0.14]
+    /checkers [
+      << /face [0.93 0.87 0.74] /rim [0.70 0.60 0.44] /hi [1 0.98 0.92] /ink [0.35 0.26 0.14] >>
+      << /face [0.30 0.13 0.10] /rim [0.14 0.05 0.04] /hi [0.62 0.36 0.28] /ink [0.95 0.86 0.72] >>
+    ]
+    /die-face [0.96 0.93 0.85]  /die-pip [0.16 0.09 0.06]  /die-edge [0.62 0.54 0.42]
+    /cube-face [0.86 0.70 0.38]  /cube-ink [0.24 0.13 0.05]
+    /plaque [0.20 0.12 0.07]  /plaque-edge [0.62 0.46 0.22]
+    /text [0.95 0.88 0.72]  /text-dim [0.72 0.62 0.46]
+    /accent [1.0 0.84 0.30]  /select [1.0 0.95 0.62]
+    /button [0.72 0.53 0.24]  /button-edge [0.35 0.22 0.08]  /button-text [0.17 0.09 0.03]
+    /button-hot [0.95 0.76 0.38]
+    /banner [0.16 0.09 0.05]  /banner-text [0.98 0.90 0.70]
+    /font /Palatino-Bold  /font-num /Palatino-Bold
+    /checker-scale 0.40  /grain 30
+  >>
+  /midnight <<
+    /id /midnight  /name (Midnight lacquer)
+    /wood [0.07 0.11 0.22]  /wood-dark [0.03 0.05 0.12]  /wood-light [0.22 0.30 0.48]
+    /inlay [0.78 0.80 0.86]
+    /felt [0.13 0.19 0.33]  /felt-shade [0.03 0.05 0.11]
+    /point-a [0.74 0.77 0.84]  /point-b [0.72 0.56 0.26]  /point-line [0.03 0.05 0.12]
+    /tray [0.06 0.09 0.17]
+    /brass [0.80 0.66 0.36]  /brass-dark [0.42 0.33 0.14]
+    /checkers [
+      << /face [0.88 0.90 0.94] /rim [0.56 0.60 0.68] /hi [1 1 1] /ink [0.20 0.24 0.34] >>
+      << /face [0.09 0.12 0.25] /rim [0.40 0.46 0.62] /hi [0.62 0.70 0.92] /ink [0.86 0.74 0.42] >>
+    ]
+    /die-face [0.93 0.94 0.97]  /die-pip [0.08 0.11 0.24]  /die-edge [0.52 0.56 0.66]
+    /cube-face [0.80 0.66 0.36]  /cube-ink [0.06 0.08 0.18]
+    /plaque [0.05 0.08 0.17]  /plaque-edge [0.56 0.60 0.70]
+    /text [0.90 0.92 0.97]  /text-dim [0.58 0.63 0.76]
+    /accent [0.45 0.85 1.0]  /select [0.80 0.95 1.0]
+    /button [0.74 0.77 0.84]  /button-edge [0.24 0.28 0.40]  /button-text [0.06 0.09 0.20]
+    /button-hot [0.96 0.97 1.0]
+    /banner [0.04 0.06 0.14]  /banner-text [0.92 0.94 1.0]
+    /font /Helvetica-Bold  /font-num /Helvetica-Bold
+    /checker-scale 0.40  /grain 0
+  >>
+  /seaside <<
+    /id /seaside  /name (Seaside)
+    /wood [0.84 0.78 0.67]  /wood-dark [0.60 0.53 0.42]  /wood-light [0.96 0.93 0.86]
+    /inlay [0.20 0.52 0.54]
+    /felt [0.93 0.90 0.82]  /felt-shade [0.58 0.52 0.42]
+    /point-a [0.93 0.47 0.38]  /point-b [0.16 0.56 0.58]  /point-line [0.50 0.44 0.36]
+    /tray [0.86 0.82 0.72]
+    /brass [0.82 0.70 0.44]  /brass-dark [0.52 0.42 0.22]
+    /checkers [
+      << /face [0.99 0.97 0.92] /rim [0.74 0.69 0.60] /hi [1 1 1] /ink [0.20 0.42 0.44] >>
+      << /face [0.12 0.36 0.42] /rim [0.05 0.19 0.24] /hi [0.42 0.72 0.74] /ink [0.98 0.92 0.80] >>
+    ]
+    /die-face [1.0 0.99 0.96]  /die-pip [0.84 0.33 0.26]  /die-edge [0.70 0.64 0.54]
+    /cube-face [0.96 0.78 0.42]  /cube-ink [0.36 0.20 0.08]
+    /plaque [0.14 0.38 0.42]  /plaque-edge [0.80 0.72 0.56]
+    /text [0.98 0.96 0.90]  /text-dim [0.74 0.86 0.84]
+    /accent [0.98 0.70 0.12]  /select [0.10 0.30 0.36]
+    /button [0.93 0.47 0.38]  /button-edge [0.56 0.22 0.16]  /button-text [1 0.98 0.94]
+    /button-hot [1.0 0.62 0.50]
+    /banner [0.10 0.32 0.36]  /banner-text [1 0.97 0.90]
+    /font /Helvetica-Bold  /font-num /Helvetica-Bold
+    /checker-scale 0.40  /grain 22
+  >>
+>> def

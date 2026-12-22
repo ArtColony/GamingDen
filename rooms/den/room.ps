@@ -1,0 +1,303 @@
+%!PS
+% rooms/den/room.ps: The Den, an evening study. docs/contracts/social.md section 6.
+%
+% Leaves /RoomDefinition: /id /name /layout /draw (and /board-theme, a hint).
+% /layout boxes are [ x y w h ] in stage units (1280 x 800, y up):
+%   /board          where the game presentation goes (on the leather of the table)
+%   /seats          actor boxes: opponent, spectator 1, spectator 2, host/commentator
+%   /seat-roles     the role of each box of /seats, in the same order
+%   /conversation   the transcript and the text input (over the rug)
+%   /status         one line under the board
+%   /catalog        the lobby's list of games (where the board would be)
+% /draw paints the whole stage once, on the /room layer. It is plain Level 2 PostScript
+% with shfill and pscat's setalpha, needs no library and no name outside this file, and
+% leaves the graphics state as it found it.
+
+/den-env 80 dict def
+den-env begin
+  /C { setrgbcolor } bind def
+  /A { setalpha } bind def
+  /rr { % x y w h r --
+    6 dict begin /r exch def /h exch def /w exch def /y exch def /x exch def
+    newpath x r add y moveto
+    x w add y x w add y h add r arct  x w add y h add x y h add r arct
+    x y h add x y r arct  x y x w add y r arct closepath end
+  } bind def
+  /vgrad { % x y w h [bottom rgb] [top rgb] --
+    6 dict begin /c1 exch def /c0 exch def /h exch def /w exch def /y exch def /x exch def
+    gsave x y w h rectclip
+    << /ShadingType 2 /ColorSpace /DeviceRGB /Coords [ 0 y 0 y h add ]
+       /Function << /FunctionType 2 /Domain [ 0 1 ] /C0 c0 /C1 c1 /N 1 >> >> shfill
+    grestore end
+  } bind def
+  /glow { % cx cy radius [rgb] alpha --   a soft light, brightest in the middle
+    6 dict begin /a exch def /col exch def /r exch def /cy exch def /cx exch def
+    col aload pop setrgbcolor a 48 div setalpha
+    1 1 48 { 48 div dup mul r mul newpath cx cy 3 -1 roll 0 360 arc fill } for
+    1 setalpha end
+  } bind def
+  /hash { 127.1 mul sin 43758.5453 mul dup floor sub } bind def       % n -- 0..1
+  /grain { % x y w h step alpha --   wavy dark lines along x
+    8 dict begin /al exch def /st exch def /h exch def /w exch def /y exch def /x exch def
+    gsave x y w h rectclip 0.8 setlinewidth al setalpha
+    0 1 h st div cvi { /k exch def
+      /yy k st mul y add k hash st mul 0.6 mul add def
+      newpath x yy moveto
+      0 1 3 { /j exch def
+        x w 4 div j 0.33 add mul add  yy k 53 mul j 97 mul add sin 3 mul add
+        x w 4 div j 0.66 add mul add  yy k 31 mul j 61 mul add cos 3 mul add
+        x w 4 div j 1 add mul add     yy k 17 mul j 139 mul add sin 1.5 mul add
+        curveto } for stroke
+    } for grestore end
+  } bind def
+  /wallpanel { % x y w h --   a sunk panel of the wainscot
+    4 dict begin /h exch def /w exch def /y exch def /x exch def
+    0 0 0 C 0.20 A x y w h rectfill
+    0 0 0 C 0.6 A 2 setlinewidth newpath x y moveto x y h add lineto x w add y h add lineto stroke
+    1 0.8 0.55 C 0.28 A newpath x y moveto x w add y lineto x w add y h add lineto stroke
+    1 0.8 0.55 C 0.07 A 1 setlinewidth x 7 add y 7 add w 14 sub h 14 sub rectstroke
+    1 A end
+  } bind def
+  /gilt { % x y w h t --   a gilt frame whose opening is the box x y w h
+    5 dict begin /t exch def /h exch def /w exch def /y exch def /x exch def
+    0 0 0 C 0.35 A x t sub 3 add y t sub 6 sub w t 2 mul add h t 2 mul add 4 rr fill 1 A
+    0.45 0.31 0.12 C x t sub y t sub w t 2 mul add h t 2 mul add 4 rr fill
+    0.80 0.62 0.28 C x t sub 1.5 add y t sub 2 add w t 2 mul add 3 sub h t 2 mul add 3.5 sub 3 rr fill
+    0.60 0.43 0.17 C x t 0.55 mul sub y t 0.55 mul sub w t 1.1 mul add h t 1.1 mul add 2 rr fill
+    0.93 0.78 0.42 C 1 setlinewidth
+    x t 0.55 mul sub y t 0.55 mul sub w t 1.1 mul add h t 1.1 mul add 2 rr stroke
+    0.30 0.20 0.08 C x 1.5 sub y 1.5 sub w 3 add h 3 add rectfill
+    end
+  } bind def
+  /nook { % x y w h --   the lit recess an actor sits in, with the back of a chair
+    6 dict begin /h exch def /w exch def /y exch def /x exch def
+    x y w h [ 0.30 0.17 0.10 ] [ 0.16 0.10 0.09 ] vgrad
+    gsave x y w h rectclip
+      x w 2 div add y h 0.62 mul add w 0.62 mul [ 1.0 0.74 0.40 ] 0.42 glow
+      % the chair: a buttoned leather back
+      /cw w 0.66 mul def /cx x w 2 div add def /ch h 0.40 mul def
+      0 0 0 C 0.35 A newpath cx cw 2 div sub 4 add y moveto cx cw 2 div sub 4 add y ch add 4 sub lineto
+        cx y ch 1.22 mul add 4 sub cx cw 2 div add 4 add y ch add 4 sub 20 arct cx cw 2 div add 4 add y lineto closepath fill 1 A
+      0.13 0.24 0.19 C
+      newpath cx cw 2 div sub y moveto
+        cx cw 2 div sub y ch 0.8 mul add  cx cw 0.36 mul sub y ch 1.12 mul add  cx y ch 1.12 mul add curveto
+        cx cw 0.36 mul add y ch 1.12 mul add  cx cw 2 div add y ch 0.8 mul add  cx cw 2 div add y curveto
+        closepath gsave fill grestore
+      gsave clip
+        0.24 0.40 0.31 C 0.5 A 5 setlinewidth
+        newpath cx cw 2 div sub 5 add y moveto
+        cx cw 2 div sub 5 add y ch 0.8 mul add  cx cw 0.36 mul sub y ch 1.09 mul add  cx y ch 1.09 mul add curveto stroke
+        0.04 0.09 0.07 C 0.55 A 1.2 setlinewidth
+        -3 1 3 { cw 8 div mul cx add dup y moveto y ch 1.2 mul add lineto stroke } for
+        0.80 0.62 0.28 C 0.9 A
+        0 1 2 { /row exch def -3 1 3 { cw 8 div mul cx add y ch row 0.3 mul 0.22 add mul add 2.2 0 360 arc fill } for } for
+        1 A
+      grestore
+      % the frame's shadow inside the recess
+      0 0 0 C 0.5 A x y h add 8 sub w 8 rectfill x y 7 h rectfill
+      0.25 A x y h add 20 sub w 20 rectfill x y 16 h rectfill 1 A
+    grestore
+    end
+  } bind def
+  /sconce { % x y --   a wall light and its glow
+    gsave translate
+    0 26 150 [ 1.0 0.78 0.42 ] 0.50 glow
+    0 26 60 [ 1.0 0.90 0.62 ] 0.40 glow
+    0.45 0.31 0.12 C 3 setlinewidth 1 setlinecap newpath 0 -30 moveto 0 -4 lineto stroke
+    0.80 0.62 0.28 C newpath 0 -32 5.5 0 360 arc fill -9 -6 18 4 rectfill
+    0.98 0.90 0.68 C newpath -17 -2 moveto 17 -2 lineto 10 34 lineto -10 34 lineto closepath fill
+    1 1 1 C 0.5 A newpath -8 0 moveto 8 0 lineto 5 32 lineto -5 32 lineto closepath fill 1 A
+    0.70 0.50 0.22 C -17.5 -3 35 2.4 rectfill -10.5 33 21 2 rectfill
+    grestore
+  } bind def
+  /books { % x y w h seed --   a shelf of spines standing on y
+    10 dict begin /seed exch def /h exch def /w exch def /y exch def /x exch def
+    /pal [ [0.45 0.12 0.10] [0.12 0.27 0.22] [0.12 0.17 0.33] [0.66 0.47 0.18] [0.80 0.72 0.56]
+           [0.13 0.33 0.36] [0.30 0.15 0.22] [0.36 0.22 0.12] ] def
+    /bx x 3 add def /i 0 def
+    { /bw i seed add hash 9 mul 9 add def
+      bx bw add x w add 3 sub gt { exit } if
+      /bh i seed add 7 add hash 0.30 mul 0.66 add h mul def
+      /col pal i seed add 3 add hash 7.99 mul cvi get def
+      col aload pop C bx y bw 0.6 sub bh rectfill
+      0 0 0 C 0.30 A bx bw add 2.6 sub y 2 bh rectfill
+      1 1 1 C 0.12 A bx y 1.6 bh rectfill
+      0.90 0.74 0.40 C 0.85 A
+      i seed add 11 add hash 0.5 gt { bx 1.5 add y bh 0.78 mul add bw 3.6 sub 1.4 rectfill
+                                      bx 1.5 add y bh 0.72 mul add bw 3.6 sub 1.4 rectfill }
+                                    { bx 1.5 add y bh 0.18 mul add bw 3.6 sub 2.6 rectfill } ifelse
+      1 A
+      /bx bx bw add def /i i 1 add def
+    } loop
+    end
+  } bind def
+
+  /star { newpath 0 360 arc fill } bind def
+  /den-wall {
+    0 0 1280 800 [ 0.37 0.22 0.13 ] [ 0.23 0.13 0.08 ] vgrad
+    0 0 0 C 0 0 1280 800 3.2 0.10 grain
+    % stiles and sunk panels: the band above the table, then the right-hand wall
+    4 1 6 { 128 mul 12 add 620 108 170 wallpanel } for
+    836 268 205 196 wallpanel 1052 268 216 196 wallpanel
+    836 474 48 320 wallpanel 1216 474 56 320 wallpanel
+    % cornice
+    0.14 0.08 0.05 C 0 790 1280 10 rectfill
+    0.55 0.36 0.20 C 0.6 A 0 788.5 1280 1.5 rectfill 1 A
+  } bind def
+  /den-window {
+    % sky at dusk through the glass
+    268 628 330 90 [ 0.99 0.66 0.38 ] [ 0.72 0.38 0.46 ] vgrad
+    268 718 330 82 [ 0.72 0.38 0.46 ] [ 0.17 0.17 0.38 ] vgrad
+    gsave 268 628 330 172 rectclip
+      1 0.93 0.75 C 0.9 A
+      300 778 1.2 star 352 760 0.9 star 410 786 1.1 star 470 770 0.8 star
+      530 782 1.2 star 566 752 0.9 star 330 742 0.7 star 500 744 0.7 star
+      1 A
+      532 700 60 [ 1.0 0.80 0.50 ] 0.5 glow
+      1.0 0.86 0.60 C newpath 532 664 17 0 360 arc fill
+      % far hills, then the garden's trees
+      0.33 0.22 0.36 C newpath 268 628 moveto 268 650 lineto 330 668 380 640 440 656 curveto
+        500 672 540 646 598 662 curveto 598 628 lineto closepath fill
+      0.10 0.10 0.16 C newpath 268 628 moveto 268 642 lineto 300 650 320 636 350 640 curveto
+        400 648 420 632 470 638 curveto 520 646 560 634 598 644 curveto 598 628 lineto closepath fill
+      newpath 300 628 moveto 296 668 lineto 286 690 lineto 304 676 lineto 300 708 lineto 312 680 lineto
+        326 696 lineto 316 668 lineto 314 628 lineto closepath fill
+      newpath 286 696 20 0 360 arc fill newpath 306 714 22 0 360 arc fill newpath 326 700 18 0 360 arc fill
+      % the lamp's reflection on the glass
+      1 1 1 C 0.05 A newpath 268 628 moveto 360 800 lineto 420 800 lineto 328 628 lineto closepath fill 1 A
+    grestore
+    % sash and frame
+    0.20 0.11 0.06 C 5 setlinewidth 268 628 330 180 rectstroke
+    3 setlinewidth newpath 378 628 moveto 378 800 lineto stroke newpath 488 628 moveto 488 800 lineto stroke
+    newpath 268 716 moveto 598 716 lineto stroke
+    0.55 0.36 0.20 C 0.6 A 1 setlinewidth newpath 270.5 630.5 moveto 270.5 800 lineto stroke
+    newpath 270.5 630.5 moveto 596 630.5 lineto stroke 1 A
+    0.36 0.21 0.12 C 252 618 362 11 2 rr fill
+    0.60 0.40 0.22 C 0.7 A 252 627.5 362 1.5 rectfill 1 A
+    % curtains
+    [ 244 600 ] { /cx0 exch def
+      0.42 0.09 0.10 C newpath cx0 800 moveto cx0 30 add 800 lineto cx0 28 add 720 cx0 36 add 690 cx0 24 add 640 curveto
+        cx0 26 add 626 lineto cx0 2 sub 626 lineto cx0 6 sub 700 cx0 2 add 760 cx0 800 curveto closepath fill
+      0.22 0.04 0.05 C 0.6 A 2 setlinewidth
+      newpath cx0 8 add 800 moveto cx0 6 add 720 cx0 12 add 690 cx0 6 add 630 curveto stroke
+      newpath cx0 19 add 800 moveto cx0 17 add 720 cx0 24 add 690 cx0 16 add 630 curveto stroke
+      0.75 0.25 0.22 C 0.35 A newpath cx0 13 add 800 moveto cx0 11 add 720 cx0 18 add 690 cx0 11 add 630 curveto stroke
+      1 A
+    } forall
+  } bind def
+  /den-shelf {
+    0 0 0 C 0.35 A 22 606 226 200 rectfill 1 A
+    0.17 0.09 0.05 C 16 612 226 190 rectfill
+    0.10 0.05 0.03 C 24 620 210 84 rectfill 24 712 210 90 rectfill
+    24 620 210 84 [ 0.07 0.04 0.02 ] [ 0.13 0.07 0.04 ] vgrad
+    24 712 210 90 [ 0.07 0.04 0.02 ] [ 0.13 0.07 0.04 ] vgrad
+    24 620 150 76 3 books
+    24 712 118 80 21 books
+    % a leaning book, a brass pot, a small globe
+    0.66 0.47 0.18 C newpath 204 620 moveto 226 620 lineto 229 640 lineto 201 640 lineto closepath fill
+    0.90 0.74 0.40 C 200 639 30 3 rectfill
+    0.15 0.36 0.24 C newpath 215 652 13 0 360 arc fill newpath 205 660 10 0 360 arc fill newpath 226 662 9 0 360 arc fill
+    0.45 0.31 0.12 C 170 712 3 30 rectfill 158 712 27 3 rectfill
+    0.16 0.36 0.42 C newpath 171.5 752 17 0 360 arc fill
+    0.80 0.72 0.50 C 0.8 A newpath 166 757 moveto 172 764 180 758 176 750 curveto 170 744 164 750 166 757 curveto fill 1 A
+    0.80 0.62 0.28 C 1.2 setlinewidth newpath 171.5 752 18.5 0 360 arc stroke
+    192 712 40 70 40 books
+    % shelf edges
+    0.36 0.21 0.12 C 16 704 226 8 rectfill 16 612 226 8 rectfill
+    0.60 0.40 0.22 C 0.6 A 16 711 226 1.2 rectfill 16 619 226 1.2 rectfill 1 A
+    0.24 0.13 0.07 C 16 612 8 190 rectfill 234 612 8 190 rectfill
+  } bind def
+  /den-floor {
+    % boards, the rug, the skirting
+    826 0 454 256 [ 0.24 0.14 0.08 ] [ 0.17 0.10 0.06 ] vgrad
+    0 0 0 C 0.35 A 1 setlinewidth
+    0 1 6 { 38 mul 14 add newpath 826 exch moveto 454 0 rlineto stroke } for
+    0 0 0 C 826 0 454 256 4 0.10 grain 1 A
+    0 0 0 C 0.3 A 850 -8 440 232 6 rr fill 1 A
+    0.40 0.10 0.10 C 846 -6 440 232 6 rr fill
+    0.84 0.66 0.36 C 2 setlinewidth 856 -10 430 226 4 rr stroke
+    0.12 0.20 0.26 C 862 -10 430 220 rectfill
+    0.84 0.66 0.36 C 0.9 A 1.2 setlinewidth 868 -10 430 214 rectstroke
+    0 1 11 { 36 mul 880 add /dx exch def
+      newpath dx 204 moveto dx 9 add 213 lineto dx 18 add 204 lineto dx 9 add 195 lineto closepath stroke } for
+    0 1 5 { 36 mul 22 add /dy exch def
+      newpath 865 dy moveto 874 dy 9 add lineto 883 dy lineto 874 dy 9 sub lineto closepath stroke } for
+    1 A 0.44 0.12 0.11 C 892 -10 400 190 rectfill
+    0.84 0.66 0.36 C 0.55 A 1 setlinewidth
+    0 1 6 { /ry exch def 0 1 8 { /rx exch def
+      newpath rx 48 mul 920 add ry 2 mod 24 mul add ry 30 mul 6 add 2 copy moveto
+      exch 10 add exch 8 add lineto 20 0 rlineto stroke } for } for
+    1 A
+    % fringe
+    0.86 0.78 0.60 C 0.8 A 1 setlinewidth 0 1 55 { 4 mul 0 add /fy exch def newpath 846 fy moveto -7 0 rlineto stroke } for 1 A
+    0.14 0.08 0.05 C 826 250 454 14 rectfill
+    0.50 0.32 0.18 C 0.7 A 826 262.5 454 1.5 rectfill 1 A
+    0 0 0 C 0.25 A 826 240 454 10 rectfill 1 A
+  } bind def
+  /den-table {
+    % the shadow it throws, then the top
+    0 0 0 C 0.30 A -20 -20 856 646 20 rr fill 0.18 A -20 -20 866 654 24 rr fill 1 A
+    0.42 0.25 0.14 C -20 -20 846 634 16 rr fill
+    gsave -20 -20 846 634 16 rr clip
+      0.25 0.13 0.07 C -20 -20 846 634 3.6 0.30 grain
+      0.70 0.47 0.27 C -20 -18.6 846 634 7.2 0.16 grain
+      0.20 0.10 0.05 C 0.5 A 1.2 setlinewidth
+      1 1 7 { 78 mul 4 add newpath -20 exch moveto 846 0 rlineto stroke } for
+      % edge moulding
+      0.72 0.50 0.30 C 0.55 A 2.4 setlinewidth newpath -20 612.4 moveto 812 612.4 lineto 824.6 600 lineto 824.6 -20 lineto stroke
+      0.16 0.08 0.04 C 0.6 A 2 setlinewidth newpath -20 605 moveto 808 605 lineto 818 596 lineto 818 -20 lineto stroke
+      1 A
+    grestore
+    % the leather it is topped with
+    0 0 0 C 0.4 A 21 39 798 572 10 rr fill 1 A
+    0.36 0.11 0.10 C 22 40 796 570 9 rr fill
+    gsave 22 40 796 570 9 rr clip
+      24 44 520 [ 1 0.6 0.4 ] 0.10 glow
+      0 0 0 C 0.18 A 22 40 796 16 rectfill 22 40 14 570 rectfill 1 A
+    grestore
+    0.84 0.66 0.36 C 0.85 A 1.2 setlinewidth 29 47 782 556 6 rr stroke
+    0.5 A 0.7 setlinewidth 33 51 774 548 4 rr stroke 1 A
+  } bind def
+  /den-frames {
+    % the host's portrait over the table
+    640 626 150 150 9 gilt
+    640 626 150 150 [ 0.26 0.16 0.12 ] [ 0.13 0.10 0.11 ] vgrad
+    gsave 640 626 150 150 rectclip 715 720 95 [ 1.0 0.74 0.40 ] 0.35 glow
+      0 0 0 C 0.4 A 640 768 150 8 rectfill 640 626 7 150 rectfill 1 A grestore
+    0.80 0.62 0.28 C 685 603 60 10 2 rr fill
+    0.30 0.20 0.08 C 0.8 A 0.8 setlinewidth 687 605 56 6 rectstroke 1 A
+    % the opponent's alcove, between two wall lights
+    0.14 0.08 0.05 C 884 462 332 332 rectfill
+    0.50 0.32 0.18 C 890 468 320 320 rectfill
+    0.24 0.13 0.07 C 896 474 308 308 rectfill
+    900 478 300 300 nook
+    0.36 0.21 0.12 C 876 454 348 12 2 rr fill
+    0.60 0.40 0.22 C 0.7 A 876 464.6 348 1.4 rectfill 1 A
+    860 700 sconce 1240 700 sconce
+    % two smaller portraits for those who watch
+    846 270 190 190 8 gilt 846 270 190 190 nook
+    1064 270 190 190 8 gilt 1064 270 190 190 nook
+  } bind def
+  /den-draw {
+    gsave
+    den-wall den-window den-shelf den-floor den-frames den-table
+    % the evening: the corners fall away
+    0 0 0 C 0.05 A 0 1 5 { 30 mul /vv exch def 0 800 vv sub 1280 vv rectfill 0 0 vv 800 rectfill 1280 vv sub 0 vv 800 rectfill } for
+    1 A grestore
+  } bind def
+end
+
+/RoomDefinition <<
+  /id /den
+  /name (The Den)
+  /board-theme /walnut
+  /layout <<
+    /board [ 40 44 760 560 ]
+    /seats [ [ 900 478 300 300 ] [ 846 270 190 190 ] [ 1064 270 190 190 ] [ 640 626 150 150 ] ]
+    /seat-roles [ /opponent /spectator /spectator /host ]
+    /conversation [ 850 14 400 230 ]
+    /status [ 40 8 760 28 ]
+    /catalog [ 40 44 760 560 ]
+  >>
+  /draw { //den-env begin den-draw end }
+>> def

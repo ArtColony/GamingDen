@@ -1,0 +1,45 @@
+%!PS
+% rooms/den/tests/room_demo.ps: a room's static art on its own, as the /room layer has it.
+%
+%   echo '/DemoRoom (terrace) def /DemoLayout true def (rooms/den/tests/room_demo.ps) run' |
+%     .tools/bin/pscat --read-root . --png out.png -
+%
+% /DemoRoom is a room id under rooms/ (default (den)); /DemoLayout true draws the layout
+% boxes over the art with their names. Prints the time one paint took.
+
+<< /PageSize [1280 800] >> setpagedevice
+(sdk/base.ps) run
+/DemoRoom where { pop } { /DemoRoom (den) def } ifelse
+/DemoLayout where { pop } { /DemoLayout false def } ifelse
+
+/room-def (rooms/) DemoRoom gd-concat (/) gd-concat (room.ps) gd-load-package /RoomDefinition get def
+/room-t0 realtime def
+room-def /draw get exec
+(room: ) print DemoRoom print ( painted in ms: ) print realtime room-t0 sub =
+count 0 eq not { (room: FAIL the operand stack is not empty) = } if
+
+DemoLayout {
+  /room-box { % [x y w h] label r g b --
+    8 dict begin /b exch def /g exch def /r exch def /label exch def
+    aload pop /h exch def /w exch def /y exch def /x exch def
+    r g b setrgbcolor
+    gsave 0.22 setalpha x y w h rectfill grestore
+    gsave 2 setlinewidth [ 7 4 ] 0 setdash x y w h rectstroke grestore
+    /Helvetica-Bold 13 selectfont
+    gsave 0 0 0 setrgbcolor 0.6 setalpha x 3 add y 3 add label stringwidth pop 8 add 17 rectfill grestore
+    1 1 1 setrgbcolor x 7 add y 7.5 add moveto label show
+    end
+  } def
+  /room-lay room-def /layout get def
+  room-lay /board get (board) 1 0.85 0.2 room-box
+  room-lay /status get (status) 0.6 0.9 1 room-box
+  room-lay /conversation get (conversation) 0.5 1 0.6 room-box
+  0 1 room-lay /seats get length 1 sub {
+    dup room-lay /seats get exch get exch
+    room-lay /seat-roles get exch get 12 string cvs (seat: ) exch gd-concat 1 0.5 0.7 room-box
+  } for
+  % /catalog shares the board's box in both rooms; say so rather than draw it twice
+  /Helvetica-Bold 13 selectfont 1 1 1 setrgbcolor
+  room-lay /catalog get aload pop exch pop 3 -1 roll 6 add 3 1 roll add 20 sub moveto ((catalog: the same box in the lobby)) show
+} if
+showpage

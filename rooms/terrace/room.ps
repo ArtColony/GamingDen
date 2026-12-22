@@ -1,0 +1,237 @@
+%!PS
+% rooms/terrace/room.ps: The Terrace, a seaside terrace at golden hour.
+% docs/contracts/social.md section 6. Same layout keys as rooms/den/room.ps, so a
+% session can move between the two rooms without the application knowing which it is in.
+%
+% Leaves /RoomDefinition: /id /name /layout /draw (and /board-theme, a hint).
+% /draw paints the whole stage once, on the /room layer: plain Level 2 PostScript with
+% shfill and pscat's setalpha, no library, no name outside this file.
+
+/terrace-env 80 dict def
+terrace-env begin
+  /C { setrgbcolor } bind def
+  /A { setalpha } bind def
+  /rr { % x y w h r --
+    6 dict begin /r exch def /h exch def /w exch def /y exch def /x exch def
+    newpath x r add y moveto
+    x w add y x w add y h add r arct  x w add y h add x y h add r arct
+    x y h add x y r arct  x y x w add y r arct closepath end
+  } bind def
+  /vgrad { % x y w h [bottom rgb] [top rgb] --
+    6 dict begin /c1 exch def /c0 exch def /h exch def /w exch def /y exch def /x exch def
+    gsave x y w h rectclip
+    << /ShadingType 2 /ColorSpace /DeviceRGB /Coords [ 0 y 0 y h add ]
+       /Function << /FunctionType 2 /Domain [ 0 1 ] /C0 c0 /C1 c1 /N 1 >> >> shfill
+    grestore end
+  } bind def
+  /glow { % cx cy radius [rgb] alpha --   a soft light, brightest in the middle
+    6 dict begin /a exch def /col exch def /r exch def /cy exch def /cx exch def
+    col aload pop setrgbcolor a 48 div setalpha
+    1 1 48 { 48 div dup mul r mul newpath cx cy 3 -1 roll 0 360 arc fill } for
+    1 setalpha end
+  } bind def
+  /hash { 127.1 mul sin 43758.5453 mul dup floor sub } bind def       % n -- 0..1
+  /grain { % x y w h step alpha --   wavy dark lines along x
+    8 dict begin /al exch def /st exch def /h exch def /w exch def /y exch def /x exch def
+    gsave x y w h rectclip 0.8 setlinewidth al setalpha
+    0 1 h st div cvi { /k exch def
+      /yy k st mul y add k hash st mul 0.6 mul add def
+      newpath x yy moveto
+      0 1 3 { /j exch def
+        x w 4 div j 0.33 add mul add  yy k 53 mul j 97 mul add sin 3 mul add
+        x w 4 div j 0.66 add mul add  yy k 31 mul j 61 mul add cos 3 mul add
+        x w 4 div j 1 add mul add     yy k 17 mul j 139 mul add sin 1.5 mul add
+        curveto } for stroke
+    } for grestore end
+  } bind def
+  /view { % x y w h --   sea and sky through an opening, the horizon a third of the way up
+    5 dict begin /h exch def /w exch def /y exch def /x exch def /hz y h 0.36 mul add def
+    x hz w y h add hz sub [ 1.0 0.80 0.52 ] [ 0.46 0.66 0.84 ] vgrad
+    x y w hz y sub [ 0.13 0.42 0.52 ] [ 0.93 0.72 0.50 ] vgrad
+    gsave x y w h rectclip
+      1 0.95 0.80 C 0.5 A 1.4 setlinewidth
+      0 1 7 { /k exch def newpath x w 0.2 mul add k 5 mul add hz k 1 add dup mul 0.9 mul sub moveto
+              w 0.6 mul k 10 mul sub 0 rlineto stroke } for
+      1 A
+    grestore end
+  } bind def
+  /seat-arch { % x y w h --   an opening in the wall with a painted frame and a cane chair
+    8 dict begin /h exch def /w exch def /y exch def /x exch def
+    0 0 0 C 0.22 A x 10 sub y 16 sub w 24 add h 26 add 5 rr fill 1 A
+    0.12 0.44 0.48 C x 10 sub y 10 sub w 20 add h 20 add 4 rr fill
+    0.30 0.62 0.64 C x 8 sub y 7 sub w 16 add h 15.4 add 3 rr fill
+    0.09 0.34 0.38 C x 2 sub y 2 sub w 4 add h 4 add rectfill
+    x y w h view
+    gsave x y w h rectclip
+      /cw w 0.64 mul def /cx x w 2 div add def /ch h 0.40 mul def
+      0.72 0.54 0.32 C
+      newpath cx cw 2 div sub y moveto
+        cx cw 2 div sub y ch 0.9 mul add  cx cw 0.34 mul sub y ch 1.14 mul add  cx y ch 1.14 mul add curveto
+        cx cw 0.34 mul add y ch 1.14 mul add  cx cw 2 div add y ch 0.9 mul add  cx cw 2 div add y curveto
+        closepath gsave fill grestore
+      gsave clip
+        0.90 0.74 0.50 C 0.55 A 0.9 setlinewidth
+        -14 1 14 { cw 14 div mul cx add /wx exch def
+          newpath wx y moveto wx ch 0.6 mul add y ch 1.2 mul add lineto stroke
+          newpath wx y moveto wx ch 0.6 mul sub y ch 1.2 mul add lineto stroke } for
+        0.50 0.34 0.18 C 1 A 5 setlinewidth
+        newpath cx cw 2 div sub y moveto
+        cx cw 2 div sub y ch 0.9 mul add  cx cw 0.34 mul sub y ch 1.14 mul add  cx y ch 1.14 mul add curveto
+        cx cw 0.34 mul add y ch 1.14 mul add  cx cw 2 div add y ch 0.9 mul add  cx cw 2 div add y curveto stroke
+      grestore
+      0 0 0 C 0.25 A x y h add 6 sub w 6 rectfill x y 5 h rectfill 1 A
+    grestore
+    % sill
+    0.97 0.94 0.88 C x 16 sub y 20 sub w 32 add 11 2 rr fill
+    0.60 0.52 0.42 C 0.5 A x 16 sub y 20 sub w 32 add 2 rectfill 1 A
+    end
+  } bind def
+  /shutter { % x y w h --
+    5 dict begin /h exch def /w exch def /y exch def /x exch def
+    0 0 0 C 0.2 A x 3 add y 5 sub w h rectfill 1 A
+    0.12 0.44 0.48 C x y w h rectfill
+    0.30 0.62 0.64 C 0.9 A 0 1 h 12 div cvi 2 sub { 12 mul y add 8 add x 4 add exch w 8 sub 5 rectfill } for
+    0.06 0.28 0.32 C 0.6 A 0 1 h 12 div cvi 2 sub { 12 mul y add 7 add x 4 add exch w 8 sub 1.4 rectfill } for
+    1 A end
+  } bind def
+  /pot { % x y scale --   a terracotta pot with a leafy plant
+    gsave 3 1 roll translate dup scale
+    0 0 0 C 0.2 A gsave 1 0.3 scale newpath 6 -4 30 0 360 arc fill grestore 1 A
+    0.78 0.40 0.24 C newpath -20 0 moveto 20 0 lineto 26 38 lineto -26 38 lineto closepath fill
+    0.88 0.52 0.32 C -28 36 56 9 2 rr fill
+    0.60 0.28 0.16 C 0.5 A newpath 8 0 moveto 20 0 lineto 26 36 lineto 14 36 lineto closepath fill 1 A
+    0 1 11 { /k exch def
+      k 2 mod 0 eq { 0.20 0.46 0.30 C } { 0.30 0.58 0.36 C } ifelse
+      gsave 0 44 translate k 30 mul 15 add k hash 30 mul add 140 mul 360 div 20 add rotate
+        newpath 0 0 moveto 18 14 40 22 k hash 30 mul 52 add 4 curveto 36 -6 14 -8 0 0 curveto fill grestore
+    } for
+    grestore
+  } bind def
+  /terrace-sky {
+    0 640 1280 160 [ 1.0 0.80 0.52 ] [ 0.44 0.64 0.84 ] vgrad
+    0 600 1280 42 [ 0.13 0.42 0.52 ] [ 0.93 0.72 0.50 ] vgrad
+    % the sun and its road on the water
+    430 668 150 [ 1.0 0.90 0.60 ] 0.55 glow
+    1.0 0.95 0.76 C newpath 430 668 24 0 360 arc fill
+    1 0.95 0.80 C 0.6 A 1.6 setlinewidth
+    0 1 6 { /k exch def newpath 430 60 sub k 7 mul add 637 k 5 mul sub moveto 120 k 14 mul sub 0 rlineto stroke } for 1 A
+    % clouds
+    1 0.86 0.70 C 0.5 A
+    [ 120 742 70 9  200 752 90 8  620 760 80 8  560 744 60 7  330 720 50 5  720 716 70 6 ]
+    0 4 20 { /k exch def dup k get /qx exch def dup k 1 add get /qy exch def dup k 2 add get /qw exch def dup k 3 add get /qh exch def
+      gsave qx qy translate 1 qh qw div scale newpath 0 0 qw 0 360 arc fill grestore } for pop
+    1 A
+    % a headland and a sail
+    0.50 0.42 0.52 C newpath 0 641 moveto 0 676 lineto 60 690 110 664 170 660 curveto 220 656 240 644 270 641 curveto closepath fill
+    0.40 0.34 0.46 C newpath 0 641 moveto 0 658 lineto 50 662 90 648 140 641 curveto closepath fill
+    1 0.97 0.90 C newpath 610 644 moveto 610 672 lineto 628 646 lineto closepath fill
+    newpath 607 644 moveto 607 666 lineto 596 646 lineto closepath fill
+    0.30 0.24 0.28 C 594 641 36 3 rectfill
+  } bind def
+  /terrace-rail {
+    % balustrade between the terrace and the sea
+    0.80 0.74 0.66 C 0 1 32 { 26 mul 6 add /bx exch def
+      newpath bx 606 moveto bx 2 sub 618 lineto bx 4 add 628 bx 4 sub 630 bx 638 curveto
+      bx 9 add 638 lineto bx 13 add 630 bx 5 add 628 bx 11 add 618 curveto bx 9 add 606 lineto closepath fill } for
+    0.97 0.94 0.88 C 0 637 830 9 rectfill
+    0.70 0.62 0.52 C 0.6 A 0 637 830 2 rectfill 1 A
+    1 1 1 C 0.5 A 0 644.5 830 1.5 rectfill 1 A
+    % festoon lights
+    0.30 0.24 0.22 C 1 setlinewidth newpath 0 790 moveto 200 742 420 742 626 792 curveto stroke
+    0 1 9 { /k exch def /tt k 0.5 add 10 div def
+      /lx tt 626 mul def /ly 790 tt 1 tt sub mul 4 mul 47 mul sub tt 2 mul add def
+      lx ly 5 sub 22 [ 1.0 0.90 0.55 ] 0.6 glow
+      1.0 0.95 0.72 C newpath lx ly 5 sub 3.6 0 360 arc fill
+      0.30 0.24 0.22 C lx 1.5 sub ly 2.4 sub 3 3 rectfill } for
+    26 648 0.9 pot 590 648 0.75 pot
+  } bind def
+  /terrace-wall {
+    826 250 454 550 [ 0.90 0.84 0.74 ] [ 0.99 0.95 0.86 ] vgrad
+    % the plaster's unevenness
+    0.70 0.60 0.48 C 0.10 A
+    0 1 140 { /k exch def newpath k hash 454 mul 826 add k 3 add hash 550 mul 250 add k 9 add hash 9 mul 3 add 0 360 arc fill } for
+    1 0.75 0.45 C 0.10 A 826 250 454 550 rectfill 1 A
+    0 0 0 C 0.16 A 826 250 10 550 rectfill 0.08 A 826 250 22 550 rectfill 1 A
+    866 478 28 300 shutter 1206 478 28 300 shutter
+    900 478 300 300 seat-arch
+    846 270 190 190 seat-arch 1064 270 190 190 seat-arch
+    % bougainvillea over the top of the wall
+    0 1 40 { /k exch def
+      /vx k hash 440 mul 836 add def /vy 800 k 5 add hash dup mul 46 mul sub def
+      k 3 mod 0 eq { 0.24 0.50 0.30 C } { k 3 mod 1 eq { 0.86 0.20 0.50 C } { 0.95 0.36 0.60 C } ifelse } ifelse
+      newpath vx vy k 7 add hash 7 mul 6 add 0 360 arc fill } for
+    0 1 14 { /k exch def
+      k 2 mod 0 eq { 0.86 0.20 0.50 C } { 0.26 0.52 0.32 C } ifelse
+      newpath 1262 k 11 add hash 14 mul add 790 k 13 mul sub k 23 add hash 5 mul 5 add 0 360 arc fill } for
+  } bind def
+  /terrace-floor {
+    826 0 454 250 [ 0.80 0.46 0.30 ] [ 0.70 0.38 0.25 ] vgrad
+    0.50 0.24 0.15 C 0.5 A 1.2 setlinewidth
+    gsave 826 0 454 250 rectclip
+    -8 1 14 { 60 mul /k exch def newpath 826 k add 0 moveto 250 250 rlineto stroke
+                                 newpath 826 k add 250 add 0 moveto -250 250 rlineto stroke } for
+    grestore 1 A
+    0.97 0.94 0.88 C 826 244 454 10 rectfill
+    0 0 0 C 0.18 A 826 234 454 10 rectfill 1 A
+    % a jute mat
+    0 0 0 C 0.2 A 850 -8 440 232 8 rr fill 1 A
+    0.82 0.70 0.50 C 846 -6 440 232 8 rr fill
+    0.66 0.54 0.36 C 0.55 A 1 setlinewidth
+    0 1 36 { 6 mul 6 add newpath 850 exch moveto 440 0 rlineto stroke } for 1 A
+    0.14 0.46 0.50 C 3 setlinewidth 860 -10 430 222 5 rr stroke
+    0.93 0.47 0.38 C 1.4 setlinewidth 867 -10 430 215 4 rr stroke
+  } bind def
+  /terrace-table {
+    0 0 0 C 0.22 A -20 -20 858 646 16 rr fill 1 A
+    0.84 0.77 0.66 C -20 -20 846 630 10 rr fill
+    gsave -20 -20 846 630 10 rr clip
+      0.58 0.50 0.40 C -20 -20 846 630 4.2 0.30 grain
+      1 1 1 C -20 -18 846 630 8 0.28 grain
+      0.48 0.40 0.30 C 0.6 A 1.6 setlinewidth
+      1 1 7 { 78 mul 4 add newpath -20 exch moveto 846 0 rlineto stroke } for
+      1 1 1 C 0.6 A 2 setlinewidth newpath -20 608.6 moveto 824.6 608.6 lineto 824.6 -20 lineto stroke
+      1 A
+    grestore
+    % a linen runner under the board
+    0 0 0 C 0.18 A 23 37 798 574 4 rr fill 1 A
+    0.97 0.95 0.89 C 22 40 796 570 3 rr fill
+    0.14 0.46 0.50 C 0.8 A 22 48 796 5 rectfill 22 597 796 5 rectfill
+    0.93 0.47 0.38 C 22 56 796 1.6 rectfill 22 592.4 796 1.6 rectfill 1 A
+    0.80 0.76 0.66 C 0.35 A 0.6 setlinewidth
+    0 1 66 { 12 mul 26 add newpath 40 moveto 0 570 rlineto stroke } for 1 A
+  } bind def
+  /terrace-host {
+    % a hanging frame of bleached wood for the host
+    0.40 0.32 0.26 C 1.2 setlinewidth newpath 660 786 moveto 652 800 lineto stroke newpath 770 786 moveto 778 800 lineto stroke
+    0 0 0 C 0.2 A 633 614 168 168 4 rr fill 1 A
+    0.80 0.72 0.60 C 630 616 170 170 4 rr fill
+    0.95 0.90 0.80 C 632 619 166 165 3 rr fill
+    0.62 0.54 0.42 C 638 624 154 154 rectfill
+    640 626 150 150 [ 0.16 0.46 0.52 ] [ 0.10 0.32 0.40 ] vgrad
+    gsave 640 626 150 150 rectclip 715 716 90 [ 1.0 0.86 0.60 ] 0.30 glow
+      0 0 0 C 0.25 A 640 770 150 6 rectfill 640 626 5 150 rectfill 1 A grestore
+  } bind def
+  /terrace-draw {
+    gsave
+    0 640 1280 160 [ 1.0 0.80 0.52 ] [ 0.44 0.64 0.84 ] vgrad
+    gsave 0 30 translate terrace-sky grestore terrace-rail terrace-wall terrace-floor terrace-host terrace-table
+    % golden hour: everything leans warm
+    1 0.72 0.36 C 0.06 A 0 0 1280 800 rectfill 1 A
+    grestore
+  } bind def
+end
+
+/RoomDefinition <<
+  /id /terrace
+  /name (The Terrace)
+  /board-theme /seaside
+  /layout <<
+    /board [ 40 44 760 560 ]
+    /seats [ [ 900 478 300 300 ] [ 846 270 190 190 ] [ 1064 270 190 190 ] [ 640 626 150 150 ] ]
+    /seat-roles [ /opponent /spectator /spectator /host ]
+    /conversation [ 850 14 400 230 ]
+    /status [ 40 8 760 28 ]
+    /catalog [ 40 44 760 560 ]
+  >>
+  /draw { //terrace-env begin terrace-draw end }
+>> def

@@ -1,0 +1,1058 @@
+%!PS
+% games/backgammon/board.ps: the backgammon Presentation (docs/contracts/pkboardgame.md,
+% section 5) on lib/canvas.ps, lib/events.ps and lib/timeline.ps.
+%
+% Loaded by games/backgammon/game.ps with `(board.ps) gd-path run`; needs lib/oop.ps,
+% lib/canvas.ps, lib/events.ps, lib/timeline.ps and sdk/base.ps. Defines, in the current
+% dictionary:
+%
+%   BackgammonThemes   (from themes.ps, run from here)
+%   BackgammonBoard    the class
+%   presentation       ( -- object )  the factory
+%   bgp-env            the private dictionary every helper lives in
+%   bgp-flush          ( state -- ) runs the context's /damage and /submit outside bgp-env
+%
+% Messages of a BackgammonBoard:
+%   /attach          ( context -- )   /parent canvas, /timeline, /events, /theme (dict, name of a
+%                                     BackgammonThemes entry, or null), /submit proc ( action -- ),
+%                                     /seat (0, 1 or null), /damage proc ( -- ); optional
+%                                     /names [ (seat 0) (seat 1) ], /focus-on-click bool (true)
+%   /sync            ( observation legal -- )
+%   /on-event        ( game-event observation legal -- )
+%   /busy?           ( -- bool )
+%   /detach          ( -- )
+%   /paint-static    ( -- )   the board art only (frame, felt, points, plaques)
+%   /paint-dynamic   ( -- )   checkers, dice, cube, highlights, lettering, buttons
+%   /root-canvas /static-canvas /dynamic-canvas   ( -- canvas )
+%   /set-theme       ( dict-or-name -- )
+%
+% The picture is drawn in a 760 x 560 design space, scaled to fit the parent canvas and
+% centred. Nothing here decides what is legal: every action submitted is an element of the
+% `legal` array last given to /sync or /on-event. An animation is an overlay (checkers
+% hidden at their destination and drawn in flight); when it ends or is cancelled the
+% overlay is cleared, so the picture is always that of the latest observation.
+%
+% Everything is self-contained: the package dictionary need not be on the dictionary
+% stack when a message is sent, a canvas is painted or an event is delivered.
+
+(themes.ps) gd-path run
+
+/bgp-env 320 dict def
+bgp-env begin
+
+/Themes BackgammonThemes def
+/Serial 0 def
+
+% ---- geometry (design units) ----------------------------------------------
+/DW 760 def  /DH 560 def
+/Bx0 4 def   /By0 50 def  /Bx1 756 def  /By1 520 def     % board, outside of the frame
+/Fx0 22 def  /Fy0 68 def  /Fx1 738 def  /Fy1 502 def     % inside of the frame
+/PW 50.5 def /PH 176 def                                 % point width and height
+/BarX0 325 def /BarX1 371 def /BarCx 348 def
+/RightX1 674 def /TrayX0 688 def /TrayCx 713 def
+/Cy 285 def
+/DiceBx 522.5 def /DiceTx 173.5 def                      % dice centres: bottom and top player
+
+/Pips [ [ ] [ 0 0 ] [ -1 1 1 -1 ] [ -1 1 0 0 1 -1 ] [ -1 1 1 1 -1 -1 1 -1 ]
+        [ -1 1 1 1 0 0 -1 -1 1 -1 ] [ -1 1 1 1 -1 0 1 0 -1 -1 1 -1 ] ] def
+/DiceTilt [ -7 5 -4 8 ] def
+
+% ---- small things -----------------------------------------------------------
+/S! { ST 3 1 roll put } bind def                 % /Key value --   set a state variable
+/mn { 2 copy gt { exch } if pop } bind def
+/mx { 2 copy lt { exch } if pop } bind def
+/rgb { aload pop setrgbcolor } bind def
+/tc { Theme exch get aload pop setrgbcolor } bind def      % /key --
+/dmg { /Dirty true S! } bind def                  % the context's /damage runs in flush
+/flush { % state --   run the context's callbacks as plain code: userdict on top, none of this file's dictionaries open
+  dup /Dirty get {
+    dup /Dirty false put dup /DamageP get dup null eq { pop } { userdict begin exec end } ifelse
+  } if
+  dup /PendingAct get dup null eq { pop pop } {
+    exch dup /PendingAct null put /SubmitP get dup null eq { pop pop } { userdict begin exec end } ifelse
+  } ifelse
+} bind def
+/truthy { % any -- bool
+  dup null eq { pop false } {
+    dup type /booleantype eq { } {
+      dup type /integertype eq { 0 ne } { pop true } ifelse } ifelse } ifelse
+} bind def
+/thunk { % name -- proc : runs the helper with this board's dictionaries open, then flushes
+  1 dict begin /nm exch def
+  [ //bgp-env /begin cvx ST /begin cvx nm cvx /end cvx /end cvx ST //flush /exec cvx ] cvx end
+} bind def
+/rrect { % x y w h r --
+  6 dict begin /r exch def /h exch def /w exch def /y exch def /x exch def
+  newpath x r add y moveto
+  x w add y x w add y h add r arct
+  x w add y h add x y h add r arct
+  x y h add x y r arct
+  x y x w add y r arct closepath end
+} bind def
+/ctext { moveto dup stringwidth pop 2 div neg 0 rmoveto show } bind def     % str x y --
+/rtext { moveto dup stringwidth pop neg 0 rmoveto show } bind def
+/ltext { moveto show } bind def
+/numstr { 12 string cvs } bind def
+/font { Theme /font get exch selectfont } bind def         % size --
+/nfont { Theme /font-num get exch selectfont } bind def
+/arr-has { % array x -- bool
+  2 dict begin /xv exch def /res false def
+  { xv eq { /res true def exit } if } forall res end
+} bind def
+/arr-index { % array x -- i | -1
+  3 dict begin /xv exch def /res -1 def /ix 0 def
+  { xv eq { /res ix def exit } if /ix ix 1 add def } forall res end
+} bind def
+/arr-append { % array x -- array'
+  1 index length 1 add array dup 0 4 index putinterval
+  dup 3 index length 3 index put 3 1 roll pop pop
+} bind def
+/oget { Obs 2 index known { pop Obs exch get } { exch pop } ifelse } bind def   % key default -- value
+
+% ---- reading the observation and the legal array ----------------------------
+/phase { Obs /phase get } bind def
+/disp { Persp 1 eq { 23 exch sub } if } bind def           % index <-> display position
+/zi { dup type /integertype eq { } { /bar eq { 24 } { 25 } ifelse } ifelse } bind def
+/cnt { % zone seat -- n
+  exch dup type /integertype eq {
+    Obs /board get exch get exch 0 eq { dup 0 lt { pop 0 } if } { dup 0 gt { pop 0 } { neg } ifelse } ifelse
+  } {
+    /bar eq { Obs /bar get } { Obs /off get } ifelse exch get
+  } ifelse
+} bind def
+/hid { exch zi exch 26 mul add Hide exch get } bind def     % zone seat -- n
+/hide+ { exch zi exch 26 mul add Hide exch 2 copy get 1 add put } bind def
+/pipcount { % seat -- n
+  3 dict begin /s exch def /sum Obs /bar get s get 25 mul def
+  0 1 23 { /i exch def
+    Obs /board get i get
+    s 0 eq { dup 0 gt { i 1 add mul /sum exch sum add def } { pop } ifelse }
+           { dup 0 lt { neg 24 i sub mul /sum exch sum add def } { pop } ifelse } ifelse
+  } for sum end
+} bind def
+/find-type { % type -- action true | false
+  2 dict begin /ty exch def /res null def
+  Legal { dup /type get ty eq { /res exch def exit } { pop } ifelse } forall
+  res end dup null eq { pop false } { true } ifelse
+} bind def
+/has-type { find-type { pop true } { false } ifelse } bind def
+/find-move { % from to -- action true | false   (the first one listed)
+  3 dict begin /t exch def /f exch def /res null def
+  Legal { dup /type get /move eq {
+            dup /from get f eq { dup /to get t eq { /res exch def exit } { pop } ifelse } { pop } ifelse
+          } { pop } ifelse } forall
+  res end dup null eq { pop false } { true } ifelse
+} bind def
+/sources { % -- array of distinct /from values, in the order listed
+  2 dict begin /acc [ ] def
+  Legal { dup /type get /move eq {
+      /from get acc 1 index arr-has { pop } { /acc exch acc exch arr-append def } ifelse
+    } { pop } ifelse } forall
+  acc end
+} bind def
+/dests { % from -- array of distinct /to values
+  2 dict begin /f exch def /acc [ ] def
+  Legal { dup /type get /move eq { dup /from get f eq {
+      /to get acc 1 index arr-has { pop } { /acc exch acc exch arr-append def } ifelse
+    } { pop } ifelse } { pop } ifelse } forall
+  acc end
+} bind def
+
+% ---- where things are ---------------------------------------------------------
+/pt-x { % display position -- x
+  dup 12 lt {
+    dup 6 lt { 5 exch sub 0.5 add PW mul BarX1 add } { 11 exch sub 0.5 add PW mul Fx0 add } ifelse
+  } {
+    dup 18 lt { 12 sub 0.5 add PW mul Fx0 add } { 18 sub 0.5 add PW mul BarX1 add } ifelse
+  } ifelse
+} bind def
+/slot-xy { % zone seat k n -- x y    checker k (0 at the rail) of n
+  6 dict begin /n exch def /k exch def /seat exch def /zone exch def
+  zone type /integertype eq {
+    /p zone disp def
+    p pt-x
+    n 5 le { SP } { SP 4 mul n 1 sub div } ifelse k mul R add 1 add
+    p 12 lt { Fy0 add } { Fy1 exch sub } ifelse
+  } {
+    zone /bar eq {
+      BarCx
+      n 4 le { 30 } { 90 n 1 sub div } ifelse k mul 42 add
+      seat Persp eq { Cy add } { Cy exch sub } ifelse
+    } {
+      TrayCx
+      k 12.4 mul 9 add
+      seat Persp eq { Fy0 add } { Fy1 exch sub } ifelse
+    } ifelse
+  } ifelse end
+} bind def
+/top-xy { dup Local cnt Local exch dup 1 sub exch slot-xy } bind def      % zone -- x y
+/land-xy { dup Local cnt Local exch dup 1 add slot-xy } bind def          % zone -- x y
+/zone-at { % x y -- zone | null
+  2 dict begin /y exch def /x exch def
+  y Fy0 lt y Fy1 gt or x Fx0 lt or x Fx1 gt or { null } {
+    x TrayX0 ge { /off } {
+      x BarX0 ge x BarX1 le and { /bar } {
+        x RightX1 gt { null } {
+          x BarX0 lt { x Fx0 sub PW div floor cvi 5 mn } { x BarX1 sub PW div floor cvi 5 mn 6 add } ifelse
+          y Cy lt { 11 exch sub } { 12 add } ifelse disp
+        } ifelse } ifelse } ifelse } ifelse
+  end
+} bind def
+/in-cup? { % x y -- bool
+  Cy sub abs 40 le exch DiceBx sub abs 95 le and
+} bind def
+/btn-at { % x y -- type | null
+  3 dict begin /y exch def /x exch def /res null def
+  Btns { begin
+    x bx ge x bx bw add le and y by ge and y by bh add le and { /res btype store } if
+  end } forall res end
+} bind def
+/taker { % -- seat : who must answer a double
+  /take has-type { Local } { Local null ne { 1 Local sub } { Obs /turn get } ifelse } ifelse
+} bind def
+/cube-rest { % -- x y value
+  Obs /cube get begin
+    //phase exec /double-offered eq {
+      //taker exec Persp eq { DiceBx } { DiceTx } ifelse Cy
+      value 2 mul
+    } {
+      owner null eq { BarCx Cy value 1 le { 64 } { value } ifelse } {
+        BarCx owner Persp eq { Fy0 24 add } { Fy1 24 sub } ifelse value
+      } ifelse
+    } ifelse
+  end
+} bind def
+
+% ---- drawing: pieces -------------------------------------------------------------
+/checker-l { % x y seat lift --
+  4 1 roll
+  Theme /checkers get exch get begin
+  gsave translate                                    % lift
+  0 0 0 setrgbcolor dup 0.1 mul 0.30 exch sub setalpha
+  newpath dup 6 mul 1.6 add 1 index -9 mul 2.6 sub R 0.6 add 0 360 arc fill 1 setalpha
+  0.12 mul 1 add dup scale
+  rim rgb newpath 0 0 R 0 360 arc fill
+  face rgb newpath 0 0.7 R 1.5 sub 0 360 arc fill
+  rim rgb 0.5 setalpha 1.1 setlinewidth
+  newpath 0 0.5 R 0.70 mul 0 360 arc stroke
+  newpath 0 0.5 R 0.36 mul 0 360 arc stroke
+  0.22 setalpha 1.6 setlinewidth newpath 0 0.7 R 2.6 sub 285 345 arc stroke
+  hi rgb 0.8 setalpha 1.7 setlinewidth 1 setlinecap
+  newpath 0 0.7 R 3.1 sub 100 165 arc stroke
+  0.4 setalpha 1.2 setlinewidth newpath 0 0.5 R 0.70 mul 1.6 sub 105 160 arc stroke
+  1 setalpha grestore end
+} bind def
+/checker { 0 checker-l } bind def                    % x y seat --
+/tray-piece { % x y seat --   a checker on its edge
+  Theme /checkers get exch get begin
+  gsave translate
+  0 0 0 setrgbcolor 0.25 setalpha -18.5 -6.6 39 11.6 rectfill 1 setalpha
+  rim rgb -19.5 -5.6 39 11.2 rectfill
+  face rgb -18.5 -3.4 37 7.2 rectfill
+  hi rgb 0.7 setalpha -17.5 2.2 35 1.1 rectfill
+  rim rgb 0.45 setalpha -18.5 -0.5 37 0.9 rectfill
+  1 setalpha grestore end
+} bind def
+/die { % x y value angle dim scale --
+  7 dict begin /sc exch def /dim exch def /ang exch def /val exch def /y exch def /x exch def
+  /al dim { 0.42 } { 1 } ifelse def
+  gsave x y translate
+  dim not { 0 0 0 setrgbcolor 0.30 setalpha gsave 2 -3.4 translate ang rotate sc dup scale
+            -19 -19 38 38 7 rrect fill grestore } if
+  ang rotate sc dup scale
+  al setalpha
+  /die-edge tc -19 -19 38 38 7 rrect fill
+  /die-face tc -18.2 -17.2 36.4 36.2 6.4 rrect fill
+  1 1 1 setrgbcolor al 0.55 mul setalpha 1.3 setlinewidth 1 setlinecap
+  newpath -12 17.6 moveto 12 17.6 lineto stroke
+  al setalpha /die-pip tc
+  val 1 ge val 6 le and {
+    Pips val get dup length 2 idiv 0 exch 1 exch 1 sub {
+      2 mul 2 copy get 10.6 mul 3 1 roll 1 add 1 index exch get 10.6 mul
+      3 -1 roll exch newpath 3.9 0 360 arc fill
+    } for pop
+  } if
+  1 setalpha grestore end
+} bind def
+/cube { % x y value angle scale --
+  5 dict begin /sc exch def /ang exch def /val exch def /y exch def /x exch def
+  gsave x y translate
+  0 0 0 setrgbcolor 0.32 setalpha gsave 2 -3.2 translate ang rotate sc dup scale -18 -18 36 36 6 rrect fill grestore
+  1 setalpha ang rotate sc dup scale
+  /brass-dark tc -18 -18 36 36 6 rrect fill
+  /cube-face tc -17.2 -16.4 34.4 34.4 5.4 rrect fill
+  1 1 1 setrgbcolor 0.5 setalpha 1.2 setlinewidth newpath -11 16.6 moveto 11 16.6 lineto stroke
+  1 setalpha /cube-ink tc
+  val 10 lt { 22 } { 18 } ifelse nfont
+  val numstr 0 val 10 lt { -7.6 } { -6.2 } ifelse ctext
+  grestore end
+} bind def
+/cup { % x y hot --    the dice cup that asks for a roll
+  3 1 roll gsave translate
+  0 0 0 setrgbcolor 0.30 setalpha gsave 1 0.32 scale newpath 2 -84 25 0 360 arc fill grestore 1 setalpha
+  { /button-hot } { /button } ifelse tc
+  newpath -19 -26 moveto 19 -26 lineto 25 16 lineto -25 16 lineto closepath fill
+  /button-edge tc 0.55 setalpha
+  newpath -19 -26 moveto 19 -26 lineto 19.7 -21 lineto -19.7 -21 lineto closepath fill
+  1 setalpha
+  gsave 1 0.3 scale /button-edge tc newpath 0 53 25 0 360 arc fill
+        /wood-dark tc newpath 0 53 21.5 0 360 arc fill grestore
+  /button-text tc 0.6 setalpha 0.9 setlinewidth [ 3 2.4 ] 0 setdash
+  newpath -23.4 9 moveto 23.4 9 lineto stroke
+  newpath -20.4 -17 moveto 20.4 -17 lineto stroke
+  [ ] 0 setdash 1 setalpha
+  /button-text tc 11.5 font (ROLL) 0 -8 ctext
+  % two dice peeking over the rim
+  grestore
+} bind def
+
+% ---- drawing: the static board ----------------------------------------------------
+/grain-lines { % w h --   wavy lines along x inside 0 0 w h (the caller clips)
+  8 dict begin /gh exch def /gw exch def
+  /gn Theme /grain get gh mul 100 div round cvi def
+  gn 0 gt {
+    /step gh gn div def /seg gw 4 div def
+    0.7 setlinewidth
+    0 1 gn 1 sub { /k exch def
+      k 3 mod 0 eq { /wood-light tc 0.20 setalpha } { /wood-dark tc 0.34 setalpha } ifelse
+      /yy k 0.5 add step mul def
+      newpath 0 yy moveto
+      0 1 3 { /j exch def
+        seg j 0.33 add mul  yy k 53 mul j 97 mul add sin 2.6 mul add
+        seg j 0.66 add mul  yy k 31 mul j 61 mul add cos 2.6 mul add
+        seg j 1 add mul     yy k 17 mul j 1 add 139 mul add sin 1.1 mul add
+        curveto } for
+      stroke } for
+    1 setalpha } if
+  end
+} bind def
+/wood-rect { % x y w h vertical? --   a wooden member with its grain
+  5 dict begin /vert exch def /h exch def /w exch def /y exch def /x exch def
+  gsave x y w h rectclip /wood tc x y w h rectfill
+  x y translate
+  vert { [ 0 1 1 0 0 0 ] concat h w grain-lines } { w h grain-lines } ifelse
+  grestore end
+} bind def
+/inset-shadow { % x y w h --   the frame's shadow on a sunk surface
+  4 dict begin /h exch def /w exch def /y exch def /x exch def
+  /felt-shade tc
+  0.50 setalpha x y h add 2.5 sub w 2.5 rectfill  x y 2.5 h rectfill
+  0.26 setalpha x y h add 7 sub w 7 rectfill  x y 6 h rectfill
+  0.12 setalpha x y h add 15 sub w 15 rectfill  x y 13 h rectfill
+  1 1 1 setrgbcolor 0.10 setalpha x y w 1.5 rectfill  x w add 1.5 sub y 1.5 h rectfill
+  1 setalpha end
+} bind def
+/point-path { % display-position inset --
+  3 dict begin /ins exch def /p exch def
+  /hw PW 2 div 2.2 sub ins sub def
+  newpath
+  p 12 lt {
+    p pt-x hw sub Fy0 moveto p pt-x hw add Fy0 lineto p pt-x Fy0 PH add ins 2.4 mul sub lineto
+  } {
+    p pt-x hw sub Fy1 moveto p pt-x hw add Fy1 lineto p pt-x Fy1 PH sub ins 2.4 mul add lineto
+  } ifelse closepath end
+} bind def
+/screw { % x y --
+  2 copy /brass-dark tc newpath 1.9 0 360 arc fill
+  1 1 1 setrgbcolor 0.5 setalpha newpath exch 0.5 sub exch 0.5 add 0.7 0 360 arc fill 1 setalpha
+} bind def
+/hinge { % y --
+  gsave BarCx exch translate
+  0 0 0 setrgbcolor 0.3 setalpha -15 -15 32 28 3 rrect fill 1 setalpha
+  /brass-dark tc -16 -13 32 26 3 rrect fill
+  /brass tc -15.2 -12 30.4 24.6 2.6 rrect fill
+  1 1 1 setrgbcolor 0.35 setalpha -14 10.4 28 1.2 rectfill 1 setalpha
+  /brass-dark tc -3.4 -16 6.8 32 3 rrect fill
+  /brass tc -2.4 -15.2 4.8 30.6 2.2 rrect fill
+  /brass-dark tc 0.8 setlinewidth
+  newpath -2.4 -5 moveto 2.4 -5 lineto stroke newpath -2.4 5 moveto 2.4 5 lineto stroke
+  -9.5 6.5 screw 9.5 6.5 screw -9.5 -6.5 screw 9.5 -6.5 screw
+  grestore
+} bind def
+/draw-static {
+  % score strips
+  /plaque tc Bx0 526 Bx1 Bx0 sub 31 8 rrect fill
+  /plaque-edge tc 0.8 setalpha 1 setlinewidth Bx0 0.5 add 526.5 Bx1 Bx0 sub 1 sub 30 7.5 rrect stroke
+  1 setalpha /plaque tc Bx0 3 Bx1 Bx0 sub 42 8 rrect fill
+  /plaque-edge tc 0.8 setalpha Bx0 0.5 add 3.5 Bx1 Bx0 sub 1 sub 41 7.5 rrect stroke 1 setalpha
+  % the board's shadow, then the frame
+  0 0 0 setrgbcolor 0.20 setalpha Bx0 1 sub By0 4 sub Bx1 Bx0 sub 4 add By1 By0 sub 3 add 13 rrect fill
+  0.22 setalpha Bx0 1 add By0 2.5 sub Bx1 Bx0 sub By1 By0 sub 12 rrect fill 1 setalpha
+  gsave
+    Bx0 By0 Bx1 Bx0 sub By1 By0 sub 11 rrect clip
+    Bx0 By0 Bx1 Bx0 sub Fy0 By0 sub false wood-rect
+    Bx0 Fy1 Bx1 Bx0 sub By1 Fy1 sub false wood-rect
+    Bx0 Fy0 Fx0 Bx0 sub Fy1 Fy0 sub true wood-rect
+    Fx1 Fy0 Bx1 Fx1 sub Fy1 Fy0 sub true wood-rect
+    % mitres
+    /wood-dark tc 0.55 setalpha 0.9 setlinewidth
+    newpath Bx0 By0 moveto Fx0 Fy0 lineto stroke newpath Bx1 By0 moveto Fx1 Fy0 lineto stroke
+    newpath Bx0 By1 moveto Fx0 Fy1 lineto stroke newpath Bx1 By1 moveto Fx1 Fy1 lineto stroke
+    % bevel: light from the upper left
+    /wood-light tc 0.55 setalpha 1.6 setlinewidth
+    newpath Bx0 0.8 add By0 9 add moveto Bx0 0.8 add By1 10 sub lineto stroke
+    newpath Bx0 10 add By1 0.8 sub moveto Bx1 10 sub By1 0.8 sub lineto stroke
+    /wood-dark tc 0.7 setalpha
+    newpath Bx1 0.8 sub By0 9 add moveto Bx1 0.8 sub By1 10 sub lineto stroke
+    newpath Bx0 10 add By0 0.8 add moveto Bx1 10 sub By0 0.8 add lineto stroke
+    1 setalpha
+  grestore
+  /inlay tc 0.9 setalpha 1.1 setlinewidth
+  Bx0 6.5 add By0 6.5 add Bx1 Bx0 sub 13 sub By1 By0 sub 13 sub 6 rrect stroke 1 setalpha
+  % the playing surface and the tray
+  /felt tc Fx0 Fy0 RightX1 Fx0 sub Fy1 Fy0 sub rectfill
+  /tray tc TrayX0 Fy0 Fx1 TrayX0 sub Fy1 Fy0 sub rectfill
+  % points
+  0 1 23 {
+    dup 2 mod 0 eq { /point-b } { /point-a } ifelse tc
+    dup 0 point-path fill
+    dup 0 point-path /point-line tc 0.55 setalpha 0.9 setlinewidth stroke
+    dup 5.5 point-path 1 1 1 setrgbcolor 0.10 setalpha fill
+    1 setalpha pop
+  } for
+  Fx0 Fy0 BarX0 Fx0 sub Fy1 Fy0 sub inset-shadow
+  BarX1 Fy0 RightX1 BarX1 sub Fy1 Fy0 sub inset-shadow
+  % bar, divider, tray block
+  BarX0 Fy0 BarX1 BarX0 sub Fy1 Fy0 sub true wood-rect
+  RightX1 Fy0 TrayX0 RightX1 sub Fy1 Fy0 sub true wood-rect
+  TrayX0 Cy 8 sub Fx1 TrayX0 sub 16 false wood-rect
+  TrayX0 Cy 8 add Fx1 TrayX0 sub Fy1 Cy sub 8 sub inset-shadow
+  TrayX0 Fy0 Fx1 TrayX0 sub Cy Fy0 sub 8 sub inset-shadow
+  /wood-light tc 0.5 setalpha 1.2 setlinewidth
+  newpath BarX0 0.6 add Fy0 moveto BarX0 0.6 add Fy1 lineto stroke
+  newpath RightX1 0.6 add Fy0 moveto RightX1 0.6 add Fy1 lineto stroke
+  /wood-dark tc 0.75 setalpha
+  newpath BarX1 0.6 sub Fy0 moveto BarX1 0.6 sub Fy1 lineto stroke
+  newpath TrayX0 0.6 sub Fy0 moveto TrayX0 0.6 sub Fy1 lineto stroke
+  1.3 setlinewidth newpath BarCx By0 1 add moveto BarCx By1 1 sub lineto stroke
+  1 setalpha
+  Cy 128 add hinge  Cy 128 sub hinge
+  % point numbers on the rails, from the bottom player's side
+  7.5 nfont /inlay tc 0.85 setalpha
+  0 1 23 {
+    dup 1 add numstr exch dup pt-x exch 12 lt { By0 9.6 add } { By1 14.8 sub } ifelse ctext
+  } for
+  1 setalpha
+} bind def
+
+% ---- drawing: what changes ------------------------------------------------------------
+/draw-stack { % zone seat --
+  6 dict begin /seat exch def /zone exch def
+  /n zone seat cnt def
+  /vis n zone seat hid sub Dragging { zone Sel eq seat Local eq and { 1 sub } if } if def
+  zone /off eq {
+    0 1 vis 1 sub { zone seat 3 -1 roll n slot-xy seat tray-piece } for
+  } {
+    0 1 vis 1 sub { zone seat 3 -1 roll n slot-xy seat checker } for
+    vis 0 gt n zone /bar eq { 4 } { 5 } ifelse gt and {
+      Theme /checkers get seat get /ink get rgb 15 nfont
+      vis numstr zone seat vis 1 sub n slot-xy 4.6 sub ctext
+    } if
+  } ifelse end
+} bind def
+/draw-checkers {
+  0 1 23 { dup Obs /board get exch get dup 0 eq { pop pop } { 0 gt { 0 } { 1 } ifelse draw-stack } ifelse } for
+  /bar 0 draw-stack /bar 1 draw-stack /off 0 draw-stack /off 1 draw-stack
+} bind def
+/tray-box { % seat -- x y w h
+  Persp eq { TrayX0 2 add Fy0 2 add Fx1 TrayX0 sub 4 sub Cy Fy0 sub 12 sub }
+           { TrayX0 2 add Cy 10 add Fx1 TrayX0 sub 4 sub Fy1 Cy sub 12 sub } ifelse
+} bind def
+/dest-chosen? { % index zone -- bool
+  HoverZ eq exch KSel exch KDst eq and or
+} bind def
+/draw-under {            % destination glows, under the checkers
+  Local null ne Sel null ne and {
+    0 1 SelDsts length 1 sub {
+      dup SelDsts exch get                   % i zone
+      2 copy dest-chosen? { 0.62 } { 0.36 } ifelse 3 1 roll exch pop     % alpha zone
+      dup /off eq {
+        pop /accent tc setalpha Local tray-box 4 rrect fill
+        0.95 setalpha 2 setlinewidth Local tray-box 4 rrect stroke
+      } {
+        /accent tc exch setalpha
+        dup disp 0 point-path fill
+        0.95 setalpha 2 setlinewidth disp 0 point-path stroke
+      } ifelse
+      1 setalpha
+    } for
+  } if
+} bind def
+/ring { % x y radius width alpha --
+  setalpha setlinewidth newpath 0 360 arc stroke 1 setalpha
+} bind def
+/draw-hints {            % movable checkers and landing places, over the checkers
+  Local null ne Srcs length 0 gt and {
+    Sel null eq {
+      Srcs { top-xy 2 copy 0 0 0 setrgbcolor R 0.6 add 3.6 0.28 ring /select tc R 0.4 add 2 0.95 ring } forall
+    } {
+      Dragging not {
+        /accent tc Sel top-xy R 1.2 add 3.2 1 ring
+        /select tc Sel top-xy R 0.8 sub 1.2 0.9 ring
+      } if
+      0 1 SelDsts length 1 sub {
+        dup SelDsts exch get                  % i zone
+        dup /off eq { pop pop } {
+          2 copy dest-chosen? 3 1 roll exch pop          % chosen zone
+          land-xy 3 -1 roll                               % x y chosen
+          { 2 copy /accent tc 0.55 setalpha newpath R 3 sub 0 360 arc fill 1 setalpha
+            /accent tc R 2 sub 3 1 ring }
+          { 2 copy /accent tc 0.9 setalpha newpath 4.2 0 360 arc fill 1 setalpha
+            /accent tc R 2 sub 1.8 0.9 ring } ifelse
+        } ifelse
+      } for
+    } ifelse
+  } if
+} bind def
+/dice-list { % -- [ value dim? ... ] count   what the dice show at rest
+  4 dict begin
+  /d /dice [ ] oget def /left /left [ ] oget def
+  d length 2 lt { [ ] 0 } {
+    d 0 get d 1 get eq {
+      /used 4 left length sub 0 mx def
+      [ 0 1 3 { d 0 get exch used lt } for ] 4
+    } {
+      [ d 0 get left d 0 get arr-has not  d 1 get left d 1 get arr-has not ] 2
+    } ifelse
+  } ifelse end
+} bind def
+/draw-dice {
+  10 dict begin
+  dice-list /n exch def /lst exch def
+  /bottom Obs /turn get Persp eq def
+  /cx bottom { DiceBx } { DiceTx } ifelse def
+  /t DiceAnim null eq { 1 } { DiceAnim /t get } ifelse def
+  /kind DiceAnim null eq { /rest } { DiceAnim /kind get } ifelse def
+  /u 1 t sub def
+  0 1 n 1 sub { /j exch def
+    /v lst j 2 mul get def
+    /x j n 1 sub 2 div sub 48 mul cx add def
+    /y Cy j 2 mod 0 eq { -2 } { 3 } ifelse add def
+    /a DiceTilt j get def /s 1 def /dim lst j 2 mul 1 add get def
+    kind /roll eq t 1 lt and {
+      /x x u u mul 150 mul bottom { 1 } { -1 } ifelse mul add def
+      /y y t 540 mul sin abs u mul 20 mul add def
+      /a a u u mul 620 mul j 2 mod 0 eq { 1 } { -1 } ifelse mul add def
+      /s u 0.28 mul 1 add def /dim false def
+      t 0.72 lt { /v t 11 mul floor cvi 7 mul j 3 mul add v add 6 mod 1 add def } if
+    } if
+    kind /shake eq t 1 lt and {
+      /x x t 1440 mul sin u mul 7 mul add def
+      /a a t 1080 mul cos u mul 9 mul add def
+    } if
+    x y v a dim s die
+  } for
+  n 0 eq /roll has-type and Local null ne and {
+    DiceBx Cy 4 add HoverBtn /roll eq PressBtn /roll eq or cup
+  } if
+  end
+} bind def
+/draw-cube {
+  6 dict begin
+  cube-rest /v exch def /y exch def /x exch def /s 1 def
+  CubeAnim null ne {
+    CubeAnim begin
+      /u t 1 t sub mul 4 mul def
+      t 0.5 lt { /v v0 store } if
+      /x x0 x x0 sub t mul add store /y y0 y y0 sub t mul add store
+      /s u 0.32 mul 1 add store
+    end
+  } if
+  x y v //phase exec /double-offered eq { -8 } { 0 } ifelse s cube
+  end
+} bind def
+/draw-fliers {
+  Fliers {
+    begin
+      x0 x1 x0 sub t mul add
+      y0 y1 y0 sub t mul add t 180 mul sin lift mul 26 mul add
+      seat t 180 mul sin lift mul checker-l
+    end
+  } forall
+  Dragging Sel null ne and { DragX DragY Local 1 checker-l } if
+} bind def
+/seat-name { Names exch get } bind def
+/draw-plaque { % seat baseline --
+  4 dict begin /by exch def /s exch def
+  /active //phase exec dup /roll eq exch dup /rolling eq exch dup /move eq exch /double-offered eq or or or
+          Obs /turn get s eq and def
+  //phase exec /double-offered eq { /active taker s eq def } if
+  active {
+    /accent tc 0.16 setalpha 10 by 9 sub 132 25 12.5 rrect fill
+    0.9 setalpha 1.2 setlinewidth 10 by 9 sub 132 25 12.5 rrect stroke 1 setalpha
+  } if
+  gsave 24 by 3.6 add translate 0.42 dup scale 0 0 s checker grestore
+  active { /accent } { /text } ifelse tc 13 font s seat-name 38 by ltext
+  /text-dim tc 9.5 font (PIPS) 156 by 0.5 add ltext
+  /text tc 14 nfont s pipcount numstr 185 by 0.5 sub ltext
+  /text-dim tc 9.5 font (SCORE) 232 by 0.5 add ltext
+  /text tc 14 nfont Obs /score get s get numstr 271 by 0.5 sub ltext
+  end
+} bind def
+/status-text { % -- string
+  4 dict begin /ph //phase exec def /turn Obs /turn get def
+  ph /opening eq { (Opening roll) } {
+  ph /roll eq { turn Local eq { (Your roll) } { turn seat-name ( to roll) gd-concat } ifelse } {
+  ph /rolling eq { (Rolling...) } {
+  ph /move eq { turn Local eq { /end-turn has-type { (Confirm your turn) } { (Your move) } ifelse }
+                              { turn seat-name ( to move) gd-concat } ifelse } {
+  ph /double-offered eq { /take has-type { (Take or drop?) } { (Double offered) } ifelse } {
+  ph /game-over eq { (Game over) } {
+  ph /match-over eq { (Match over) } { () } ifelse } ifelse } ifelse } ifelse } ifelse } ifelse } ifelse
+  end
+} bind def
+/draw-strips {
+  6 dict begin
+  1 Persp sub 537 draw-plaque
+  Persp 19 draw-plaque
+  /gs (Game ) /game-number 1 oget numstr gd-concat def
+  /ml /match-length 0 oget def
+  /ms ml 0 gt { (Match to ) ml numstr gd-concat } { (Money game) } ifelse def
+  12 font
+  /gx 744 gs stringwidth pop sub def
+  /mx0 gx 18 sub ms stringwidth pop sub def
+  /text tc gs gx 537 ltext  ms mx0 537 ltext
+  /text-dim tc newpath gx 9 sub 541 1.6 0 360 arc fill
+  /crawford false oget true eq {
+    /accent tc mx0 88 sub 532.5 76 17 8.5 rrect fill
+    /plaque tc 9.5 font (CRAWFORD) mx0 50 sub 537.6 ctext
+  } if
+  /text-dim tc 12.5 font status-text 412 19 ctext
+  end
+} bind def
+/draw-buttons {
+  Btns { begin
+    /bgp-hot HoverBtn btype eq PressBtn btype eq or def
+    /bgp-dn PressBtn btype eq { 1.5 } { 0 } ifelse def
+    0 0 0 setrgbcolor 0.3 setalpha bx 1 add by 3 sub bw bh 8 rrect fill 1 setalpha
+    /button-edge tc bx by 2 sub bw bh 8 rrect fill
+    bgp-hot { /button-hot } { /button } ifelse tc bx by bgp-dn sub bw bh 8 rrect fill
+    1 1 1 setrgbcolor 0.35 setalpha 1 setlinewidth
+    newpath bx 8 add by bh add 1.2 sub bgp-dn sub moveto bx bw add 8 sub by bh add 1.2 sub bgp-dn sub lineto stroke
+    1 setalpha /button-text tc 13 font
+    label bx bw 2 div add by 9.6 add bgp-dn sub ctext
+  end } forall
+} bind def
+/banner-lines { % -- line1 line2
+  6 dict begin
+  /win /winner null oget def /res /result null oget def
+  /who win null eq { () } { win Local eq { (You) } { win seat-name } ifelse } ifelse def
+  //phase exec /match-over eq {
+    who win Local eq { ( win the match) } { ( wins the match) } ifelse gd-concat
+    Obs /score get dup 0 get numstr ( - ) gd-concat exch 1 get numstr gd-concat
+  } {
+    who win Local eq { ( win!) } { ( wins) } ifelse gd-concat
+    res null eq { () } {
+      res /kind get dup /gammon eq { pop (Gammon) } { /backgammon eq { (Backgammon) } { (Single game) } ifelse } ifelse
+      (  -  ) gd-concat res /points get dup numstr exch 1 eq { ( point) } { ( points) } ifelse gd-concat gd-concat
+    } ifelse
+  } ifelse
+  end
+} bind def
+/draw-banner {
+  //phase exec dup /game-over eq exch /match-over eq or {
+    4 dict begin
+    /t WinAnim null eq { 1 } { WinAnim /t get } ifelse def
+    /u 1 t sub def
+    gsave BarCx Cy translate
+    t 1 lt {
+      /accent tc 2.4 setlinewidth 1 setlinecap u setalpha
+      0 30 330 { gsave rotate newpath t 120 mul 70 add 0 moveto t 190 mul 86 add 0 lineto stroke
+                 newpath t 230 mul 60 add 12 2.6 u mul 1 add 0 360 arc fill grestore } for
+      1 setalpha
+    } if
+    1 u u mul u mul 0.45 mul sub dup scale
+    0 0 0 setrgbcolor 0.35 setalpha -158 -50 320 96 14 rrect fill 1 setalpha
+    /banner tc -160 -46 320 96 14 rrect fill
+    /accent tc 1.6 setlinewidth -155 -41 310 86 10 rrect stroke
+    banner-lines
+    /banner-text tc 15 font 0 -24 ctext
+    /accent tc 25 font 0 8 ctext
+    grestore end
+  } if
+} bind def
+/draw-dynamic {
+  Obs null ne {
+    draw-under draw-checkers draw-cube draw-dice draw-hints draw-fliers
+    draw-strips draw-buttons draw-banner
+  } if
+} bind def
+
+% ---- state ---------------------------------------------------------------------------
+/clear-overlay {
+  /Hide 52 array S! 0 1 51 { Hide exch 0 put } for
+  /Fliers [ ] S! /DiceAnim null S! /CubeAnim null S! /WinAnim null S!
+} bind def
+/cancel-anim { TL null ne { GAnim /cancel TL send } if } bind def
+/select { % zone | null --
+  dup /Sel exch S!
+  null eq { /SelDsts [ ] S! } { /SelDsts Sel dests S! } ifelse
+  /KDst 0 S! /HoverZ null S!
+} bind def
+/ungrab { EV null ne { /grabbed EV send Root eq { /release EV send } if } if } bind def
+/drop-grab { /Dragging false S! /DownZone null S! ungrab } bind def
+/refresh {               % after Obs and Legal change
+  /Srcs Local null eq { [ ] } { sources } ifelse S!
+  Sel null ne {
+    Srcs Sel arr-has { /SelDsts Sel dests S! KDst SelDsts length ge { /KDst 0 S! } if }
+                     { null select drop-grab } ifelse
+  } if
+  /PressBtn null S!
+  % buttons, laid out from the right of the bottom strip
+  4 dict begin
+  /lst [ [ /undo (Undo) ] [ /double (Double) ] [ /drop (Drop) ] [ /take (Take) ] [ /roll (Roll) ]
+         [ /end-turn (End turn) ] [ /next-game (Next game) ] ] def
+  /out [ Local null ne { lst { dup 0 get has-type not { pop } if } forall } if ] def
+  /n out length def
+  /Btns [ 0 1 n 1 sub { /i exch def
+      << /btype out i get 0 get /label out i get 1 get
+         /bx 748 n i sub 110 mul sub 6 add /by 10 /bw 104 /bh 29 >>
+    } for ] S!
+  end
+} bind def
+
+% ---- animation ------------------------------------------------------------------------
+/play-anim { % steps total --
+  2 dict begin /tot exch def /steps exch def
+  TL null eq { clear-overlay } {
+    << /chain [ << /together [ steps aload pop
+                               << /via ST /DmgViaP get /from 0 /to 1 /ticks tot >> ] >>
+                ST /DoneP get ]
+       /group GAnim >> /play TL send pop
+  } ifelse
+  end
+} bind def
+/anim-done { clear-overlay dmg } bind def
+/mk-flier { % seat x0 y0 x1 y1 lift -- dict
+  7 dict begin /lift exch def /y1 exch def /x1 exch def /y0 exch def /x0 exch def /seat exch def /t 0 def
+  currentdict end
+} bind def
+/ev-moved { % event --
+  16 dict begin /e exch def
+  /seat e /seat get def /from e /from get def /to e /to get def
+  /hit e /hit known { e /hit get truthy } { false } ifelse def
+  /nf from seat cnt def /nt to seat cnt 1 mx def
+  from seat nf nf 1 add slot-xy /fy exch def /fx exch def
+  /tk 11 def /lf 1 def
+  DropHint null ne {
+    DropHint /from get from eq DropHint /to get to eq and seat Local eq and {
+      /fx DropHint /x get def /fy DropHint /y get def /tk 5 def /lf 0.25 def
+    } if
+  } if
+  /a seat fx fy to seat nt 1 sub nt slot-xy lf mk-flier def
+  to seat hide+
+  hit {
+    /opp 1 seat sub def /nb /bar opp cnt 1 mx def
+    /b opp to opp 0 1 slot-xy /bar opp nb 1 sub nb slot-xy 1 mk-flier def
+    /bar opp hide+
+    /Fliers [ b a ] S!
+    [ << /of a /field /t /from 0 /to 1 /ticks tk /ease /sine-inout >>
+      << /of b /field /t /from 0 /to 1 /ticks 9 /delay tk 2 sub /ease /sine-inout >> ] tk 7 add play-anim
+  } {
+    /Fliers [ a ] S!
+    [ << /of a /field /t /from 0 /to 1 /ticks tk /ease /sine-inout >> ] tk play-anim
+  } ifelse
+  end
+} bind def
+/ev-undone { % event --
+  16 dict begin /e exch def
+  /seat e /seat get def /from e /from get def /to e /to get def
+  /hit e /hit known { e /hit get truthy } { false } ifelse def
+  /nf from seat cnt 1 mx def /nt to seat cnt def
+  /a seat to seat nt nt 1 add slot-xy from seat nf 1 sub nf slot-xy 1 mk-flier def
+  from seat hide+
+  hit {
+    /opp 1 seat sub def /nb /bar opp cnt def
+    /b opp /bar opp nb nb 1 add slot-xy to opp 0 1 slot-xy 1 mk-flier def
+    to opp hide+
+    /Fliers [ b a ] S!
+    [ << /of a /field /t /from 0 /to 1 /ticks 9 /ease /sine-inout >>
+      << /of b /field /t /from 0 /to 1 /ticks 9 /delay 3 /ease /sine-inout >> ] 12 play-anim
+  } {
+    /Fliers [ a ] S!
+    [ << /of a /field /t /from 0 /to 1 /ticks 9 /ease /sine-inout >> ] 9 play-anim
+  } ifelse
+  end
+} bind def
+/ev-rolled { pop
+  /DiceAnim << /kind /roll /t 0 >> S!
+  [ << /of DiceAnim /field /t /from 0 /to 1 /ticks 18 >> ] 18 play-anim
+} bind def
+/ev-no-move { pop
+  /DiceAnim << /kind /shake /t 0 >> S!
+  [ << /of DiceAnim /field /t /from 0 /to 1 /ticks 14 >> ] 14 play-anim
+} bind def
+/ev-cube { % event --   the cube travels from where it was
+  pop OldCube null ne {
+    /CubeAnim << /t 0 /x0 OldCube 0 get /y0 OldCube 1 get /v0 OldCube 2 get >> S!
+    [ << /of CubeAnim /field /t /from 0 /to 1 /ticks 15 /ease /cubic-inout >> ] 15 play-anim
+  } if
+} bind def
+/ev-won { pop
+  /WinAnim << /t 0 >> S!
+  [ << /of WinAnim /field /t /from 0 /to 1 /ticks 24 >> ] 24 play-anim
+} bind def
+/EvTable <<
+  /moved /ev-moved load  /undone /ev-undone load
+  /rolled /ev-rolled load  /opening-roll /ev-rolled load  /no-move /ev-no-move load
+  /doubled /ev-cube load  /taken /ev-cube load  /dropped /ev-cube load
+  /game-won /ev-won load  /match-won /ev-won load
+>> def
+
+% ---- input ------------------------------------------------------------------------------
+/submit { /PendingAct exch S! } bind def      % action --   handed to the context's /submit in flush
+/act { % type -- bool    submit that action if it is legal
+  find-type { submit true } { false } ifelse
+} bind def
+/on-down { % event -- bool
+  6 dict begin /e exch def /x e /X get def /y e /Y get def /res null def
+  FocusOnClick EV null ne and { Root /focus EV send } if
+  /DropHint null S!
+  x y btn-at dup null ne { /PressBtn exch S! EV null ne { Root /grab EV send } if } {
+    pop
+    Local null ne /roll has-type and x y in-cup? and { /PressBtn /roll S! EV null ne { Root /grab EV send } if } {
+      /z x y zone-at def
+      Sel null ne z null ne and { Sel z find-move { /res exch def } if } if
+      res null ne { null select } {
+        z null ne { Srcs z arr-has } { false } ifelse {
+          z select /KSel false S!
+          /DownZone z S! /DownX x S! /DownY y S! /Dragging false S!
+          EV null ne { Root /grab EV send } if
+        } { null select } ifelse
+      } ifelse
+    } ifelse
+  } ifelse
+  dmg
+  res end
+  dup null eq { pop } { submit } ifelse
+  true
+} bind def
+/on-move { % event -- bool
+  5 dict begin /e exch def /x e /X get def /y e /Y get def
+  DownZone null ne {
+    Dragging not { x DownX sub abs y DownY sub abs add 5 gt { /Dragging true S! } if } if
+    Dragging {
+      /DragX x S! /DragY y S!
+      /z x y zone-at def
+      /HoverZ z null ne { SelDsts z arr-has { z } { null } ifelse } { null } ifelse S!
+      dmg
+    } if
+    true
+  } {
+    /hb x y btn-at def
+    hb null eq { Local null ne /roll has-type and x y in-cup? and { /hb /roll def } if } if
+    /hz null def
+    Sel null ne { /z x y zone-at def z null ne { SelDsts z arr-has { /hz z def } if } if } if
+    hb HoverBtn ne hz HoverZ ne or { /HoverBtn hb S! /HoverZ hz S! dmg } if
+    false
+  } ifelse
+  end
+} bind def
+/on-up { % event -- bool
+  6 dict begin /e exch def /x e /X get def /y e /Y get def /res null def
+  DownZone null eq { ungrab } if
+  PressBtn null ne {
+    /t PressBtn def /PressBtn null S!
+    x y btn-at t eq t /roll eq x y in-cup? and or { t find-type { /res exch def } if } if
+    dmg
+  } {
+    DownZone null ne {
+      Dragging {
+        /z x y zone-at def
+        z null ne { Sel z find-move { /res exch def } if } if
+        res null ne {
+          /DropHint << /from Sel /to z /x x /y y >> S!
+          drop-grab null select
+        } {
+          % not a legal place: the checker goes back
+          /src Sel def
+          drop-grab null select
+          cancel-anim clear-overlay
+          /a Local x y src top-xy 0.5 mk-flier def
+          src Local hide+
+          /Fliers [ a ] S!
+          [ << /of a /field /t /from 0 /to 1 /ticks 7 /ease /cubic-out >> ] 7 play-anim
+        } ifelse
+      } { drop-grab } ifelse
+      dmg
+    } if
+  } ifelse
+  res end
+  dup null eq { pop } { submit } ifelse
+  true
+} bind def
+/key-select { % step --   move the keyboard's source by step
+  Srcs length 0 gt {
+    Sel null eq { 0 lt { Srcs length 1 sub } { 0 } ifelse } {
+      Srcs Sel arr-index add Srcs length add Srcs length mod
+    } ifelse
+    Srcs exch get select /KSel true S! dmg
+  } { pop } ifelse
+} bind def
+/on-key { % event -- bool
+  6 dict begin /e exch def /k e /Key get def /res null def /took true def
+  /shift e /Mods known { e /Mods get /shift arr-has } { false } ifelse def
+  k /Char eq {
+    /c e /Char known { e /Char get } { () } ifelse def
+    c length 0 gt { /c c 0 get dup 65 ge 1 index 90 le and { 32 add } if def } { /c 0 def } ifelse
+    c 32 eq { /k /Space def } if
+  } { /c 0 def } ifelse
+  Local null eq Obs null eq or { /took false def } {
+    k /Space eq k /Return eq or {
+      Sel null ne KSel and SelDsts length 0 gt and {
+        Sel SelDsts KDst get find-move { /res exch def null select } if
+      } {
+        /roll find-type { /res exch def } {
+          /end-turn find-type { /res exch def } { /took false def } ifelse } ifelse
+      } ifelse
+    } {
+    k /Tab eq { shift { -1 } { 1 } ifelse key-select } {
+    k /Left eq k /Right eq or k /Up eq or k /Down eq or {
+      Sel null eq { 1 key-select } {
+        SelDsts length 0 gt {
+          /KDst KDst k /Left eq k /Down eq or { -1 } { 1 } ifelse add SelDsts length add SelDsts length mod S!
+          /KSel true S! dmg
+        } if
+      } ifelse
+    } {
+    k /Escape eq { null select dmg } {
+    k /Backspace eq c 117 eq or { /undo find-type { /res exch def } if } {
+    c 100 eq { /double find-type { /res exch def } if } {
+    c 116 eq { /take find-type { /res exch def } if } {
+    c 112 eq { /drop find-type { /res exch def } if } {
+    c 110 eq { /next-game find-type { /res exch def } if } {
+    c 49 ge c 57 le and {
+      c 49 sub Srcs length lt { Srcs c 49 sub get select /KSel true S! dmg } if
+    } { /took false def } ifelse } ifelse } ifelse } ifelse } ifelse } ifelse } ifelse } ifelse } ifelse } ifelse
+  } ifelse
+  res took end
+  exch dup null eq { pop } { submit } ifelse
+} bind def
+
+% ---- the messages ------------------------------------------------------------------------
+/resolve-theme { % dict | name | null -- dict   a copy of walnut with the theme's keys over it
+  dup type /nametype eq { Themes exch 2 copy known { get } { pop pop null } ifelse } if
+  Themes /walnut get dup length 8 add dict copy
+  exch dup type /dicttype eq { { 2 index 3 1 roll put } forall } { pop } ifelse
+} bind def
+/apply-theme { % theme --
+  resolve-theme /Theme exch S!
+  /R PW Theme /checker-scale get mul S!
+  /SP R 2 mul 1.4 sub PH 16 add R 2 mul sub 4 div mn S!
+} bind def
+/do-attach { % context --
+  8 dict begin /ctx exch def
+  /opt { 2 dict begin /ky exch def /dv exch def ctx ky known { ctx ky get } { dv } ifelse end } def   % default key -- value
+  /Parent null /parent opt S!  /TL null /timeline opt S!  /EV null /events opt S!
+  /SubmitP null /submit opt S!  /DamageP null /damage opt S!
+  /Local null /seat opt S!
+  /Persp Local 1 eq { 1 } { 0 } ifelse S!
+  /FocusOnClick true /focus-on-click opt S!
+  /Names null /names opt dup null eq {
+    pop Local null eq { [ (Player 1) (Player 2) ] } { [ (Opponent) (Opponent) ] dup Local (You) put } ifelse
+  } if S!
+  null /theme opt apply-theme
+  //bgp-env /Serial 2 copy get 1 add put
+  /GAnim (bgp-anim-) Serial numstr gd-concat cvn S!
+  /DmgViaP [ /pop cvx //bgp-env /begin cvx ST /begin cvx /dmg cvx /end cvx /end cvx ST //flush /exec cvx ] cvx S!
+  /DoneP /anim-done thunk S!
+  /pw 760 def /ph 560 def
+  Parent null ne { { w h } Parent send /ph exch def /pw exch def } if
+  /s pw DW div ph DH div mn def
+  /Root << /x pw DW s mul sub 2 div /y ph DH s mul sub 2 div /w DW /h DH /sx s /sy s
+           /clips false /tag (backgammon) >> /new Canvas send S!
+  /StaticCv << /w DW /h DH /clips false /pickable false /tag (backgammon-static)
+               /draw /draw-static thunk >> /new Canvas send S!
+  /DynCv << /w DW /h DH /clips false /pickable false /tag (backgammon-dynamic)
+            /draw /draw-dynamic thunk >> /new Canvas send S!
+  StaticCv /adopt Root send  DynCv /adopt Root send
+  Root /bgp-down << /Name /Down >> /on-down thunk ev-on
+  Root /bgp-up << /Name /Up >> /on-up thunk ev-on
+  Root /bgp-move << /Name /Move >> /on-move thunk ev-on
+  Root /bgp-key << /Name /Key >> /on-key thunk ev-on
+  Parent null ne { Root /adopt Parent send } if
+  /Attached true S!
+  end
+  dmg
+} bind def
+/do-sync { % observation legal --
+  cancel-anim clear-overlay
+  dup null eq { pop [ ] } if /Legal exch S! /Obs exch S! /DropHint null S!
+  refresh dmg
+} bind def
+/do-event { % event observation legal --
+  cancel-anim
+  /OldCube Obs null eq { null } { [ cube-rest ] } ifelse S!
+  clear-overlay
+  dup null eq { pop [ ] } if /Legal exch S! /Obs exch S!
+  refresh
+  dup type /dicttype eq { dup /type known } { false } ifelse {
+    dup /type get EvTable exch 2 copy known { get exec } { pop pop pop } ifelse
+  } { pop } ifelse
+  /DropHint null S!
+  dmg
+} bind def
+/do-busy { TL null eq Attached not or { false } { GAnim /busy? TL send } ifelse } bind def
+/do-detach {
+  Attached {
+    cancel-anim clear-overlay drop-grab
+    EV null ne { /focused EV send Root eq { null /focus EV send } if } if
+    Root /bgp-down ev-off Root /bgp-up ev-off Root /bgp-move ev-off Root /bgp-key ev-off
+    { parent } Root send null ne { /detach Root send } if
+    /Attached false S! dmg
+    /Parent null S! /TL null S! /EV null S!
+  } if
+} bind def
+/do-paint { % canvas --
+  Attached { gsave /rootmatrix Root send concat /paint exch send grestore } { pop } ifelse
+} bind def
+/new-state { % -- dict
+  80 dict dup begin
+    /ST currentdict def
+    /Attached false def /Obs null def /Legal [ ] def /Theme null def
+    /Parent null def /TL null def /EV null def /SubmitP null def /DamageP null def
+    /Local null def /Persp 0 def /Names null def /FocusOnClick true def
+    /Root null def /StaticCv null def /DynCv null def /GAnim null def
+    /Dirty false def /PendingAct null def
+    /DmgViaP null def /DoneP null def /R 20 def /SP 38 def
+    /Sel null def /SelDsts [ ] def /Srcs [ ] def /KDst 0 def /KSel false def
+    /HoverZ null def /HoverBtn null def /PressBtn null def /Btns [ ] def
+    /DownZone null def /DownX 0 def /DownY 0 def /Dragging false def /DragX 0 def /DragY 0 def
+    /DropHint null def /OldCube null def
+    /Hide null def /Fliers [ ] def /DiceAnim null def /CubeAnim null def /WinAnim null def
+  end
+} bind def
+
+end   % bgp-env
+/bgp-flush bgp-env /flush get def
+
+/BackgammonBoard Object << /bgpst null >> classbegin
+  /attach (context --) (Build the canvases under context /parent and listen for input.) oop-doc
+  /sync (observation legal --) (Show this observation, with no animation.) oop-doc
+  /on-event (event observation legal --) (Animate one game event toward the observation.) oop-doc
+  /busy? (-- bool) (Whether an animation that should hold the next event is running.) oop-doc
+  /detach (--) (Cancel the animations and leave the parent canvas.) oop-doc
+  /paint-static (--) (Paint the board art alone, in the root's space.) oop-doc
+  /paint-dynamic (--) (Paint everything that changes, in the root's space.) oop-doc
+  /root-canvas (-- canvas) (The canvas that holds the presentation.) oop-doc
+  /static-canvas (-- canvas) (The canvas of the board art; it never changes after /attach or /set-theme.) oop-doc
+  /dynamic-canvas (-- canvas) (The canvas of the pieces, dice, lettering and buttons.) oop-doc
+  /set-theme (theme --) (Change the theme: a dictionary or the name of a BackgammonThemes entry.) oop-doc
+
+  /init { /bgpst //bgp-env begin new-state end def
+          //bgp-env begin bgpst begin clear-overlay end end } def
+  /attach { //bgp-env begin bgpst begin do-detach do-attach end end bgpst //bgp-flush exec } def
+  /sync { //bgp-env begin bgpst begin do-sync end end bgpst //bgp-flush exec } def
+  /on-event { //bgp-env begin bgpst begin do-event end end bgpst //bgp-flush exec } def
+  /busy? { //bgp-env begin bgpst begin do-busy end end } def
+  /detach { //bgp-env begin bgpst begin do-detach end end bgpst //bgp-flush exec
+            bgpst /DamageP null put bgpst /SubmitP null put bgpst /PendingAct null put } def
+  /paint-static { //bgp-env begin bgpst begin StaticCv do-paint end end } def
+  /paint-dynamic { //bgp-env begin bgpst begin DynCv do-paint end end } def
+  /root-canvas { bgpst /Root get } def
+  /static-canvas { bgpst /StaticCv get } def
+  /dynamic-canvas { bgpst /DynCv get } def
+  /set-theme { //bgp-env begin bgpst begin apply-theme dmg end end bgpst //bgp-flush exec } def
+classend def
+
+/presentation { << >> /new //BackgammonBoard send } bind def

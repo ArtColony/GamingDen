@@ -1,0 +1,25 @@
+[package]
+id = "den"
+kind = "room"
+version = "0.1.0"
+name = "The Den"
+summary = "An evening study: panelled walls, a dusk window, lamplight and a leather-topped games table."
+tags = ["room", "study", "evening", "flagship"]
+license = "MIT OR Apache-2.0"
+entry = "room.ps"
+
+[requires]
+contract = 1
+pscat = ">=0.8.0"
+extensions = []
+packages = { }
+services = []
+
+[state]
+schema = 1
+
+[room]
+residents = ["professor", "sophia"]
+games = ["backgammon"]
+theme = "walnut"
+policy = "default"
