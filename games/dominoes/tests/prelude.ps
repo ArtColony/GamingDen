@@ -1,0 +1,146 @@
+%!PS
+% games/dominoes/tests/prelude.ps: shared by the test-*.ps files. Run from the
+% repository root: .tools/bin/pscat --read-root . --headless games/dominoes/tests/test-X.ps
+(lib/oop.ps) run
+(sdk/base.ps) run
+(sdk/pkboardgame.ps) run
+/Pkg (games/dominoes/) (game.ps) gd-load-package def
+/Def Pkg /GameDefinition get def
+/Strats Pkg /Strategies get def
+
+/IDS [ (a) (b) (c) (d) ] def
+/ALL /tiles Def send def
+/TILESET 28 dict def ALL { TILESET exch true put } forall
+
+% config seed -- match      config /seats decides how many of (a) (b) (c) (d) sit
+/new-match {
+  4 dict dup /seed 4 -1 roll put dup /config 4 -1 roll put dup /definition Def put dup /id (t-1) put
+  /new Match send
+  0 1 2 index /state exch send /seats get 1 sub { dup IDS exch get /seat 3 index send } for
+} bind def
+
+% match --      draw the whole deal from the match's generator
+/deal! {
+  { dup /state exch send /current Def send /chance ne { exit } if dup /advance-chance exch send pop } loop pop
+} bind def
+
+% [ [tiles] per seat ] -- [ [7 tiles] per seat ]     the hands filled up with the tiles not named
+/fill-hands {
+  4 dict begin /fh-in exch def /fh-used 28 dict def
+  fh-in { { fh-used exch true put } forall } forall
+  /fh-free [ ALL { dup fh-used exch known { pop } if } forall ] def /fh-k 0 def
+  [ fh-in { [ exch aload length 7 exch sub { fh-free fh-k get /fh-k fh-k 1 add def } repeat ] } forall ]
+  end
+} bind def
+
+% match [ [7 tiles] per seat ] --      deal exactly these hands (tile k goes to seat k mod n)
+/force-deal {
+  3 dict begin /fd-h exch def /fd-m exch def /fd-n fd-h length def
+  0 1 fd-n 7 mul 1 sub {
+    dup fd-n mod fd-h exch get exch fd-n idiv get /force-chance fd-m send
+    /ok get not { /force-deal-failed cvx exec } if
+  } for
+  end
+} bind def
+
+% hands line turn -- state      in the /play phase of a later hand (any tile may lead)
+/st-play {
+  4 dict begin /sp-turn exch def /sp-line exch def /sp-hands exch def
+  /sp-s << /seats sp-hands length >> /new-state Def send def
+  sp-s /phase /play put sp-s /hands sp-hands put sp-s /line sp-line put
+  sp-s /turn sp-turn put sp-s /leader sp-turn put sp-s /opening false put sp-s /hand-number 2 put
+  sp-s /stock sp-hands length 4 eq { 0 } { 14 } ifelse put
+  sp-s end
+} bind def
+
+/pl { 3 dict dup /type /play put dup /end 4 -1 roll put dup /tile 4 -1 roll put } bind def   % tile end -- action
+/act { 1 dict dup /type 4 -1 roll put } bind def                                        % type -- action
+/ap { /apply Def send } bind def                                                        % state action -- events
+
+% a b -- bool     same elements, any order
+/same-set? {
+  2 copy length exch length ne { pop pop false } {
+    true 2 index { 2 index exch bg-member? not { pop false exit } if } forall
+    3 1 roll pop pop
+  } ifelse
+} bind def
+
+% match by action -- result
+/do-submit {
+  2 dict dup /action 4 -1 roll put dup /by 4 -1 roll put /submit 3 -1 roll send
+} bind def
+
+% match -- id      the participant who acts now
+/actor-id {
+  dup /state exch send /actors Def send 0 get /participant 3 -1 roll send
+} bind def
+
+% match action -- result      submitted by the acting participant
+/step! { 1 index actor-id exch do-submit } bind def
+
+% id config -- strategy      from the package's registrations
+/strategy {
+  exch null Strats { dup /id get 3 index eq { exch pop } { pop } ifelse } forall exch pop
+  /make get exec
+} bind def
+
+% [ ids ] seed -- [ strategies ]     one per seat, seeds seed, seed+1, ...
+/strategies {
+  2 dict begin /sg-seed exch def /sg-k 0 def
+  [ exch { << /seed sg-seed sg-k add >> strategy /sg-k sg-k 1 add def } forall ]
+  end
+} bind def
+
+% ---- looking for tiles in plain data
+% any dict --      every name found as a value, anywhere inside, becomes a key of dict
+/walk-names {
+  exch dup type /nametype eq { true put } {
+    dup type /arraytype eq { { 1 index walk-names } forall pop } {
+      dup type /dicttype eq { { exch pop 1 index walk-names } forall pop } { pop pop } ifelse
+    } ifelse
+  } ifelse
+} bind def
+% any -- [ tiles ]     every tile mentioned anywhere inside
+/tiles-in {
+  64 dict dup 3 1 roll walk-names [ exch { pop dup TILESET exch known not { pop } if } forall ]
+} bind def
+
+% state viewer -- dict      the tiles that viewer may see: its own hand, the line, and
+% the hands turned up at the end of a hand. Every other tile is hidden from it.
+/allowed-for {
+  3 dict begin /af-v exch def /af-s exch def /af-d 28 dict def
+  af-s /line get { 0 get af-d exch true put } forall
+  af-s /result get null ne { af-s /result get /revealed get { { af-d exch true put } forall } forall } if
+  af-v /spectator ne { af-s /hands get af-v get { af-d exch true put } forall } if
+  af-d end
+} bind def
+
+% tile reversed? -- string      the tile as /describe writes it: ([6|4]), or ([4|6]) reversed
+/tile-text {
+  exch /tile-values Def send 3 -1 roll { exch } if
+  ([0|0]) 5 string copy dup 1 5 -1 roll 48 add put dup 3 4 -1 roll 48 add put
+} bind def
+
+% state viewer -- state' true | false
+% Another state that differs from this one only in tiles hidden from the viewer: two
+% other hands exchange a tile; with two seats the other hand exchanges one with the stock.
+/twin {
+  10 dict begin /tw-v exch def /tw-s exch /clone Def send def /tw-h tw-s /hands get def
+  /tw-others [ 0 1 tw-h length 1 sub {
+    dup tw-v eq { pop } { dup tw-h exch get length 0 eq { pop } if } ifelse } for ] def
+  tw-others length 2 ge {
+    /tw-x tw-others 0 get def /tw-y tw-others 1 get def
+    /tw-a tw-h tw-x get 0 get def /tw-b tw-h tw-y get 0 get def
+    tw-h tw-x get 0 tw-b put tw-h tw-y get 0 tw-a put
+    tw-s true
+  } {
+    tw-others length 1 eq tw-h length 2 eq and {
+      /tw-used 28 dict def tw-h { { tw-used exch true put } forall } forall
+      tw-s /line get { 0 get tw-used exch true put } forall
+      /tw-free null def
+      ALL { dup tw-used exch known { pop } { /tw-free exch def exit } ifelse } forall
+      tw-free null eq { false } { tw-h tw-others 0 get get 0 tw-free put tw-s true } ifelse
+    } { false } ifelse
+  } ifelse
+  end
+} bind def

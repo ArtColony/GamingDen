@@ -1,0 +1,225 @@
+%!PS
+% Play: matching an open end, the forced pass, going out, the blocked game, scoring,
+% the next hand and the match target.
+(games/dominoes/tests/prelude.ps) run
+
+% the line is a chain: each tile's right value is the next tile's left value, and each
+% entry's two values are its tile's
+/chain? { % line -- bool
+  true exch dup length 1 sub 0 exch 1 exch {
+    /c-i exch def
+    dup c-i get dup 0 get /tile-values Def send 2 array astore /c-hl exch def
+    dup 1 get exch 2 get 2 copy
+    c-hl 0 get eq exch c-hl 1 get eq and 3 1 roll c-hl 1 get eq exch c-hl 0 get eq and or
+    not { exch pop false exch } if
+    c-i 0 gt { dup c-i get 1 get 1 index c-i 1 sub get 2 get ne { exch pop false exch } if } if
+  } for pop
+} def
+
+(a tile must match an open end) {
+  % line 3 .. 6, seat 0 to play
+  /s [ [ /t63 /t33 /t52 /t65 /t21 ] [ /t10 ] [ /t20 ] [ /t40 ] ]
+     [ [ /t43 3 4 2 ] [ /t64 4 6 3 ] ] 0 st-play def
+  s 0 /legal Def send
+  [ /t63 /left pl /t63 /right pl /t33 /left pl /t65 /right pl ]
+  (each fitting tile at each end it fits, in hand order) bg-assert-equal
+  s 1 /legal Def send [ ] (not seat 1's turn) bg-assert-equal
+  s 9 /legal Def send [ ] (no such seat) bg-assert-equal
+  s /spectator /legal Def send [ ] (a spectator has no action) bg-assert-equal
+  /ev s /t33 /left pl ap def
+  ev [ << /type /played /seat 0 /tile /t33 /end /left /entry [ /t33 3 3 0 ] /remaining 4 /visible /all >> ]
+  (the event) bg-assert-equal
+  s /line get [ [ /t33 3 3 0 ] [ /t43 3 4 2 ] [ /t64 4 6 3 ] ] (laid on the left) bg-assert-equal
+  s /origin get 1 (the first tile is now at index 1) bg-assert-equal
+  s /hands get 0 get [ /t63 /t52 /t65 /t21 ] (out of the hand) bg-assert-equal
+  s /turn get 1 (next seat) bg-assert-equal
+  % the right end, and a tile turned to fit
+  /s [ [ /t63 /t65 ] [ /t10 ] [ /t20 ] [ /t40 ] ] [ [ /t43 3 4 2 ] [ /t64 4 6 3 ] ] 0 st-play def
+  s /t65 /right pl ap pop
+  s /line get [ [ /t43 3 4 2 ] [ /t64 4 6 3 ] [ /t65 6 5 0 ] ] (laid on the right, six inward) bg-assert-equal
+  s /origin get 0 (the origin stays) bg-assert-equal
+  /s [ [ /t63 /t65 ] [ /t10 ] [ /t20 ] [ /t40 ] ] [ [ /t43 3 4 2 ] [ /t64 4 6 3 ] ] 0 st-play def
+  s /t63 /left pl ap pop
+  s /line get 0 get [ /t63 6 3 0 ] (laid on the left, three inward) bg-assert-equal
+  s /line get chain? (a chain) bg-assert
+  s 0 /observe Def send /ends get [ 6 6 ] (both ends six) bg-assert-equal
+  % both ends the same value: either end may be chosen
+  s /turn 0 put
+  s 0 /legal Def send [ /t65 /left pl /t65 /right pl ] (a choice of end) bg-assert-equal
+} bg-test
+
+(later hands: the leader may lead any tile) {
+  /s [ [ /t63 /t33 /t52 ] [ /t10 ] [ /t20 ] [ /t40 ] ] [ ] 0 st-play def
+  s 0 /legal Def send [ /t63 /right pl /t33 /right pl /t52 /right pl ] (one action per tile) bg-assert-equal
+  s /t52 /right pl ap pop
+  s /line get [ [ /t52 5 2 0 ] ] (the first tile) bg-assert-equal
+  s 0 /observe Def send /ends get [ 5 2 ] (ends) bg-assert-equal
+} bg-test
+
+(a seat that cannot play must pass, and only then) {
+  /s [ [ /t21 /t10 ] [ /t63 /t20 ] [ /t20 ] [ /t40 ] ] [ [ /t43 3 4 2 ] [ /t64 4 6 3 ] ] 0 st-play def
+  s 0 /legal Def send [ /pass act ] (pass is the only action) bg-assert-equal
+  /ev s /pass act ap def
+  ev [ << /type /passed /seat 0 /values [ 3 6 ] /visible /all >> ] (the event names the ends) bg-assert-equal
+  s /passed get [ [ 3 6 ] [ ] [ ] [ ] ] (what the table learns) bg-assert-equal
+  s /passes get 1 (one pass) bg-assert-equal
+  s /turn get 1 (next seat) bg-assert-equal
+  /lg s 1 /legal Def send def
+  lg /pass act bg-member? not (a seat that can play may not pass) bg-assert
+  lg [ /t63 /left pl /t63 /right pl ] (it must play) bg-assert-equal
+  s /t63 /right pl ap pop
+  s /passes get 0 (a play ends the run of passes) bg-assert-equal
+  s /passed get 0 get [ 3 6 ] (the inference stays) bg-assert-equal
+  % ends 3 and 3 now; passing again adds nothing new, another value is merged in order
+  s /turn 0 put
+  s /pass act ap 0 get /values get [ 3 ] (one value when both ends are equal) bg-assert-equal
+  s /passed get 0 get [ 3 6 ] (no duplicates) bg-assert-equal
+  s /line [ [ /t50 5 0 1 ] ] put s /turn 0 put s /hands get 0 [ /t21 ] put
+  s /pass act ap pop
+  s /passed get 0 get [ 0 3 5 6 ] (ascending) bg-assert-equal
+  % the match refuses a pass from a seat that can play
+  /m << /seats 4 >> 3 new-match def
+  m [ [ /t66 ] [ /t65 ] [ ] [ ] ] fill-hands force-deal
+  m (a) /t66 /right pl do-submit /ok get (lead) bg-assert
+  m (b) /pass act do-submit /error get /illegal (pass with a playable tile) bg-assert-equal
+} bg-test
+
+(going out scores every other hand) {
+  /s [ [ /t62 ] [ /t55 /t10 ] [ /t43 ] [ /t00 /t11 /t21 ] ] [ [ /t66 6 6 2 ] ] 0 st-play def
+  s /score [ 3 4 ] put
+  /ev s /t62 /right pl ap def
+  ev length 2 (played, hand-won) bg-assert-equal
+  ev 1 get << /type /hand-won /kind /out /seat 0 /team 0 /points 23 /pips [ 0 11 7 5 ]
+              /revealed [ [ ] [ /t55 /t10 ] [ /t43 ] [ /t00 /t11 /t21 ] ] /score [ 26 4 ] /visible /all >>
+  (the partner's pips count too) bg-assert-equal
+  s /phase get /hand-over (hand over) bg-assert-equal
+  s /score get [ 26 4 ] (score) bg-assert-equal
+  s /result get /revealed get [ [ ] [ /t55 /t10 ] [ /t43 ] [ /t00 /t11 /t21 ] ] (hands turned up) bg-assert-equal
+  s /hands get [ [ ] [ ] [ ] [ ] ] (no hidden hand is left) bg-assert-equal
+  s /leader get 0 (the winner leads next) bg-assert-equal
+  s /turn get null (no turn) bg-assert-equal
+  s /current Def send /simultaneous (anyone may go on) bg-assert-equal
+  s /actors Def send [ 0 1 2 3 ] (every seat) bg-assert-equal
+  0 1 3 { s exch /legal Def send [ /next-hand act ] (next-hand) bg-assert-equal } for
+  s /terminal? Def send not (not terminal) bg-assert
+  s /returns Def send [ 26 4 26 4 ] (returns by seat are team scores) bg-assert-equal
+  s 3 /observe Def send /result get /revealed get 1 get [ /t55 /t10 ] (everyone sees the hands turned up) bg-assert-equal
+  % the next hand
+  s /next-hand act ap [ << /type /hand-dealing /hand-number 3 /leader 0 /visible /all >> ] (event) bg-assert-equal
+  s /phase get /deal (dealing) bg-assert-equal
+  s /line get [ ] (table cleared) bg-assert-equal
+  s /result get null (result cleared) bg-assert-equal
+  s /stock get 28 (all tiles back) bg-assert-equal
+  s /chance-outcomes Def send length 28 (every tile may be dealt again) bg-assert-equal
+  s /score get [ 26 4 ] (score kept) bg-assert-equal
+  % deal, and the winner leads any tile
+  ALL { /tt exch def s << /type /chance /outcome tt >> ap pop } forall
+  s /phase get /play (play) bg-assert-equal
+  s /turn get 0 (the winner of the last hand leads) bg-assert-equal
+  s 0 /legal Def send length 7 (any of its seven tiles) bg-assert-equal
+} bg-test
+
+(a blocked game: the lighter side scores the other side's pips) {
+  /s [ [ /t10 ] [ /t21 /t11 ] [ /t20 ] [ /t33 ] ] [ [ /t66 6 6 2 ] ] 0 st-play def
+  s /leader 1 put
+  0 1 2 { /k exch def
+    s k /legal Def send [ /pass act ] (must pass) bg-assert-equal
+    s /pass act ap length 1 (just a pass) bg-assert-equal
+    s /phase get /play (still playing) bg-assert-equal
+  } for
+  /ev s /pass act ap def
+  ev length 2 (the fourth pass blocks the game) bg-assert-equal
+  ev 1 get << /type /hand-won /kind /blocked /seat null /team 0 /points 11 /pips [ 1 5 2 6 ]
+              /revealed [ [ /t10 ] [ /t21 /t11 ] [ /t20 ] [ /t33 ] ] /score [ 11 0 ] /visible /all >>
+  (team 0 holds 3 against 11) bg-assert-equal
+  s /phase get /hand-over (hand over) bg-assert-equal
+  s /leader get 0 (the lighter hand of the winning side leads next) bg-assert-equal
+  s /passed get [ [ 6 ] [ 6 ] [ 6 ] [ 6 ] ] (passes recorded) bg-assert-equal
+  % the other side lighter, its second seat lighter
+  /s [ [ /t65 ] [ /t21 ] [ /t20 ] [ /t10 ] ] [ [ /t33 3 3 2 ] ] 2 st-play def
+  4 { s /pass act ap pop } repeat
+  s /result get /team get 1 (team 1) bg-assert-equal
+  s /result get /points get 13 (scores 11 + 2) bg-assert-equal
+  s /score get [ 0 13 ] (score) bg-assert-equal
+  s /leader get 3 (seat 3 holds 1 against seat 1's 3) bg-assert-equal
+} bg-test
+
+(a blocked game with the pips level scores nothing) {
+  /s [ [ /t10 ] [ /t11 ] [ /t30 ] [ /t20 ] ] [ [ /t66 6 6 2 ] ] 0 st-play def
+  s /leader 3 put s /score [ 5 7 ] put
+  3 { s /pass act ap pop } repeat
+  /ev s /pass act ap def
+  ev 1 get << /type /hand-tied /kind /tie /seat null /team null /points 0 /pips [ 1 2 3 2 ]
+              /revealed [ [ /t10 ] [ /t11 ] [ /t30 ] [ /t20 ] ] /score [ 5 7 ] /visible /all >>
+  (tied at 4 each) bg-assert-equal
+  s /score get [ 5 7 ] (nothing scored) bg-assert-equal
+  s /phase get /hand-over (hand over) bg-assert-equal
+  s /leader get 3 (the same leader leads again) bg-assert-equal
+  s /result get /kind get /tie (kind) bg-assert-equal
+} bg-test
+
+(the match ends when a side reaches the target) {
+  /s [ [ /t62 ] [ /t55 /t10 ] [ /t43 ] [ /t00 /t11 /t21 ] ] [ [ /t66 6 6 2 ] ] 0 st-play def
+  s /target 30 put s /score [ 6 29 ] put
+  s /t62 /right pl ap pop
+  s /score get [ 29 29 ] (one short) bg-assert-equal
+  s /phase get /hand-over (not yet) bg-assert-equal
+  /s [ [ /t62 ] [ /t55 /t10 ] [ /t43 ] [ /t00 /t11 /t21 ] ] [ [ /t66 6 6 2 ] ] 0 st-play def
+  s /target 30 put s /score [ 7 29 ] put
+  /ev s /t62 /right pl ap def
+  ev length 3 (played, hand-won, match-won) bg-assert-equal
+  ev 2 get << /type /match-won /team 0 /score [ 30 29 ] /visible /all >> (match-won) bg-assert-equal
+  s /phase get /match-over (match over) bg-assert-equal
+  s /winner get 0 (winner) bg-assert-equal
+  s /terminal? Def send (terminal) bg-assert
+  s /current Def send /terminal (current) bg-assert-equal
+  s /actors Def send [ ] (nobody acts) bg-assert-equal
+  0 1 3 { s exch /legal Def send [ ] (nothing legal) bg-assert-equal } for
+  s /returns Def send [ 30 29 30 29 ] (returns) bg-assert-equal
+  s 1 /observe Def send /result get /revealed get 3 get [ /t00 /t11 /t21 ] (the last hands stay turned up) bg-assert-equal
+} bg-test
+
+(two seats: the stock is not counted, two passes block) {
+  /s [ [ /t62 ] [ /t55 /t10 ] ] [ [ /t66 6 6 1 ] ] 0 st-play def
+  s /t62 /left pl ap 1 get /points get 11 (going out scores the other hand only) bg-assert-equal
+  s /score get [ 11 0 ] (score) bg-assert-equal
+  s /returns Def send [ 11 0 ] (returns) bg-assert-equal
+  s /actors Def send [ 0 1 ] (both may go on) bg-assert-equal
+  s /next-hand act ap pop
+  14 { s << /type /chance /outcome s /chance-outcomes Def send 0 get 0 get >> ap pop } repeat
+  s /phase get /play (fourteen tiles dealt again) bg-assert-equal
+  s /turn get 0 (the winner leads) bg-assert-equal
+  s /stock get 14 (stock) bg-assert-equal
+  /s [ [ /t10 /t20 ] [ /t11 ] ] [ [ /t66 6 6 1 ] ] 1 st-play def
+  s /pass act ap length 1 (first pass) bg-assert-equal
+  s /turn get 0 (the other seat) bg-assert-equal
+  /ev s /pass act ap def
+  ev 1 get /kind get /blocked (blocked) bg-assert-equal
+  ev 1 get /team get 1 (2 pips against 3) bg-assert-equal
+  ev 1 get /points get 3 (scores the other hand) bg-assert-equal
+  s /leader get 1 (and leads) bg-assert-equal
+} bg-test
+
+(texts) {
+  /s [ [ /t63 /t33 ] [ /t10 ] [ /t20 ] [ /t40 ] ] [ [ /t43 3 4 2 ] [ /t64 4 6 3 ] ] 0 st-play def
+  s /t63 /left pl /describe-action Def send (plays [6|3] on the left) (play) bg-assert-equal
+  s /pass act /describe-action Def send (passes) (pass) bg-assert-equal
+  s /next-hand act /describe-action Def send (starts the next hand) (next hand) bg-assert-equal
+  /d s 0 /observe Def send /describe Def send def
+  d ([3|4] [4|6]) search { pop pop pop true } { pop false } ifelse (the line as it lies) bg-assert
+  d (Open ends: 3 and 6) search { pop pop pop true } { pop false } ifelse (the ends) bg-assert
+  d (Your hand \(seat 0\): [6|3] [3|3].) search { pop pop pop true } { pop false } ifelse (the viewer's hand) bg-assert
+  d (Seat 0 is to play.) search { pop pop pop true } { pop false } ifelse (the turn) bg-assert
+  /e s 0 /observe Def send 0 /evaluate Def send def
+  e /hand-pips get 15 (pips) bg-assert-equal
+  e /playable get 2 (playable) bg-assert-equal
+  e /doubles get 1 (doubles) bg-assert-equal
+  e /summary get type /stringtype (summary) bg-assert-equal
+  % another seat's facts from this observation: only what is public
+  /e s 0 /observe Def send 1 /evaluate Def send def
+  e /hand-pips get null (no pips of a hidden hand) bg-assert-equal
+  e /tiles get 1 (its count) bg-assert-equal
+  e bg-plain? (plain) bg-assert
+} bg-test
+
+bg-test-summary

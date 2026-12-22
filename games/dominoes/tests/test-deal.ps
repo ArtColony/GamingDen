@@ -1,0 +1,173 @@
+%!PS
+% The deal as a sequence of chance nodes, the opening lead, and the two-seat game.
+(games/dominoes/tests/prelude.ps) run
+
+(meta and a new state) {
+  /mt /meta Def send def
+  mt /id get /dominoes (id) bg-assert-equal
+  mt /seats get [ 2 4 ] (seats) bg-assert-equal
+  mt /capabilities get [ /chance /hidden /teams ] (capabilities) bg-assert-equal
+  /s << /seats 4 >> /new-state Def send def
+  s bg-plain? (plain data) bg-assert
+  s /phase get /deal (starts in the deal) bg-assert-equal
+  s /target get 100 (default target) bg-assert-equal
+  s /teams get [ [ 0 2 ] [ 1 3 ] ] (partnerships) bg-assert-equal
+  s /current Def send /chance (a chance node) bg-assert-equal
+  s /actors Def send [ ] (nobody acts) bg-assert-equal
+  s /terminal? Def send not (not terminal) bg-assert
+  s /returns Def send [ 0 0 0 0 ] (returns per seat) bg-assert-equal
+  << >> /new-state Def send /seats get 2 (two seats by default, as Match assumes) bg-assert-equal
+  << /seats 2 /target 25 >> /new-state Def send dup /target get 25 (target option) bg-assert-equal
+  /teams get [ [ 0 ] [ 1 ] ] (no partners with two seats) bg-assert-equal
+  % an error raised inside the engine leaves its dictionary open: close it again
+  /ds0 countdictstack def
+  { << /seats 3 >> /new-state Def send } stopped
+  countdictstack ds0 sub { end } repeat
+  (three seats are refused) bg-assert
+  ALL length 28 (28 tiles) bg-assert-equal
+  /t64 /tile-values Def send 2 array astore [ 6 4 ] (tile values) bg-assert-equal
+} bg-test
+
+(the deal is 28 chance nodes and every tile is dealt once) {
+  [ 1 2 3 42 1000 ] {
+    /seed exch def
+    /m << /seats 4 >> seed new-match def
+    0 1 27 {
+      /k exch def
+      /state m send /current Def send /chance (chance) bg-assert-equal
+      /outs /state m send /chance-outcomes Def send def
+      outs length 28 k sub (one outcome per tile left) bg-assert-equal
+      true outs { 1 get 1 ne { pop false } if } forall (weight 1 each) bg-assert
+      /r /advance-chance m send def
+      r /ok get (dealt) bg-assert
+      /state m send /hands get k 4 mod get length k 4 idiv 1 add (the tile went to seat k mod 4) bg-assert-equal
+      /state m send /stock get 27 k sub (stock) bg-assert-equal
+    } for
+    /s /state m send def
+    s /phase get /play (play begins) bg-assert-equal
+    s /chance-outcomes Def send [ ] (no chance outcome outside the deal) bg-assert-equal
+    /advance-chance m send /error get /not-chance (not a chance node any more) bg-assert-equal
+    /seen 28 dict def
+    s /hands get { dup length 7 (seven each) bg-assert-equal { seen exch true put } forall } forall
+    seen length 28 (28 distinct tiles) bg-assert-equal
+    s /hands get tiles-in ALL same-set? (exactly the set) bg-assert
+  } forall
+  /m1 << /seats 4 >> 1 new-match def m1 deal!
+  /m2 << /seats 4 >> 2 new-match def m2 deal!
+  /m3 << /seats 4 >> 1 new-match def m3 deal!
+  /state m1 send /state m2 send bg-equal not (another seed, another deal) bg-assert
+  /state m1 send /state m3 send (the same seed, the same deal) bg-assert-equal
+} bg-test
+
+(deal events carry their visibility) {
+  /m << /seats 4 >> 7 new-match def
+  /r /t53 /force-chance m send def
+  r /events get
+  [ << /type /dealt-tile /seat 0 /tile /t53 /visible [ 0 ] >>
+    << /type /dealt /seat 0 /count 1 /stock 27 /visible /all >> ] (the two events of a dealt tile) bg-assert-equal
+  r /events get 0 /events-for Def send length 2 (the seat sees both) bg-assert-equal
+  r /events get 1 /events-for Def send [ << /type /dealt /seat 0 /count 1 /stock 27 /visible /all >> ]
+  (another seat sees the tile-less one) bg-assert-equal
+  r /events get /spectator /events-for Def send tiles-in [ ] (a spectator is shown no tile) bg-assert-equal
+  /t53 /force-chance m send /error get /illegal (a tile is dealt once) bg-assert-equal
+  /r /t10 /force-chance m send def
+  r /events get 0 get /seat get 1 (the second tile is seat 1's) bg-assert-equal
+  /state m send << /type /chance /outcome /t66 >> /describe-action Def send (deals a tile)
+  (the text of a deal names no tile) bg-assert-equal
+} bg-test
+
+(during the deal a seat sees its own tiles so far) {
+  /m << /seats 4 >> 9 new-match def
+  0 1 27 {
+    /k exch def
+    /advance-chance m send pop
+    /s /state m send def
+    0 1 3 {
+      /v exch def
+      /o s v /observe Def send def
+      o /hand get s /hands get v get (its own hand) bg-assert-equal
+      o tiles-in s /hands get v get same-set? (and no other tile) bg-assert
+      o /counts get [ s /hands get { length } forall ] (counts) bg-assert-equal
+      o /hands known not (no /hands) bg-assert
+      k 27 lt { s v /legal Def send [ ] (nothing legal in the deal) bg-assert-equal } if
+    } for
+    /o s /spectator /observe Def send def
+    o tiles-in [ ] (the spectator sees no tile) bg-assert-equal
+    o /hand known not (the spectator has no hand) bg-assert
+    o /public get (public) bg-assert
+    o /stock get 27 k sub (stock count) bg-assert-equal
+  } for
+} bg-test
+
+(the double six leads the first hand) {
+  [ 0 1 2 3 ] {
+    /who exch def
+    /m << /seats 4 >> 3 new-match def
+    /hs [ [ ] [ ] [ ] [ ] ] def hs who [ /t66 ] put
+    /r null def
+    m hs fill-hands force-deal
+    /s /state m send def
+    s /turn get who (the holder is to play) bg-assert-equal
+    s /leader get who (and is the leader) bg-assert-equal
+    s /current Def send who (current) bg-assert-equal
+    s /actors Def send [ who ] (actors) bg-assert-equal
+    s who /legal Def send [ /t66 /right pl ] (only the double six may be led) bg-assert-equal
+    0 1 3 { dup who ne { s exch /legal Def send [ ] (nothing for the others) bg-assert-equal } { pop } ifelse } for
+    /log m bg-match-log def
+    log log length 1 sub get /events get
+    dup length 3 (the last deal ends with /hand-started) bg-assert-equal
+    2 get << /type /hand-started /hand-number 1 /leader who /visible /all >> (hand-started) bg-assert-equal
+    % another tile is refused by the match
+    /other s /hands get who get 0 get dup /t66 eq { pop s /hands get who get 1 get } if def
+    m IDS who get other /right pl do-submit /error get /illegal (another lead is illegal) bg-assert-equal
+    m IDS who get /t66 /left pl do-submit /error get /illegal (the lead has one form) bg-assert-equal
+    m IDS who get /t66 /right pl do-submit /ok get (the double six is played) bg-assert
+    /state m send /line get [ [ /t66 6 6 who ] ] (on the table) bg-assert-equal
+    /state m send /turn get who 1 add 4 mod (clockwise) bg-assert-equal
+  } forall
+} bg-test
+
+(two seats: seven each, a stock that stays hidden and unused) {
+  /m << /seats 2 >> 5 new-match def
+  0 1 13 {
+    /k exch def
+    /state m send /chance-outcomes Def send length 28 k sub (outcomes) bg-assert-equal
+    /advance-chance m send /ok get (dealt) bg-assert
+  } for
+  /s /state m send def
+  s /phase get /play (14 nodes) bg-assert-equal
+  s /hands get 0 get length 7 (seven) bg-assert-equal
+  s /hands get 1 get length 7 (seven) bg-assert-equal
+  s /stock get 14 (fourteen left) bg-assert-equal
+  s /hands get tiles-in length 14 (fourteen distinct tiles dealt) bg-assert-equal
+  /o s 0 /observe Def send def
+  o /stock get 14 (the stock is a count) bg-assert-equal
+  o tiles-in s /hands get 0 get same-set? (and its tiles are in no observation) bg-assert
+  s /spectator /observe Def send tiles-in [ ] (nor the spectator's) bg-assert-equal
+} bg-test
+
+(two seats: the highest double held leads, or the heaviest tile) {
+  /m << /seats 2 >> 5 new-match def
+  m [ [ /t44 /t65 ] [ /t55 /t64 ] ] fill-hands
+  % keep the double six out of both hands
+  dup { { /t66 ne (the double six stays in the stock) bg-assert } forall } forall
+  force-deal
+  /s /state m send def
+  s /turn get 1 (the double five's holder leads) bg-assert-equal
+  s 1 /legal Def send [ /t55 /right pl ] (with the double five) bg-assert-equal
+  % no double in either hand: the heaviest tile, the higher end first
+  /m << /seats 2 >> 5 new-match def
+  m [ [ /t64 /t63 /t62 /t61 /t60 /t54 /t53 ] [ /t65 /t52 /t51 /t50 /t43 /t42 /t41 ] ] force-deal
+  /s /state m send def
+  s /turn get 1 (the heaviest tile's holder leads) bg-assert-equal
+  s 1 /legal Def send [ /t65 /right pl ] (with the 6-5) bg-assert-equal
+  /m << /seats 2 >> 5 new-match def
+  m [ [ /t64 /t63 /t62 /t61 /t60 /t54 /t53 ] [ /t55 /t52 /t51 /t50 /t43 /t42 /t41 ] ] force-deal
+  /state m send /turn get 1 (a double outranks a heavier tile) bg-assert-equal
+  /m << /seats 2 >> 5 new-match def
+  m [ [ /t64 /t21 /t62 /t61 /t60 /t20 /t53 ] [ /t10 /t52 /t51 /t50 /t43 /t42 /t41 ] ] force-deal
+  /state m send dup /turn get 0 (6-4 against 5-3 and 5-2) bg-assert-equal
+  0 /legal Def send [ /t64 /right pl ] (6-4 leads) bg-assert-equal
+} bg-test
+
+bg-test-summary

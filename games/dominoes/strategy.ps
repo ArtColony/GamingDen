@@ -1,0 +1,129 @@
+%!PS
+% games/dominoes/strategy.ps: three computer players for dominoes
+% (docs/contracts/pkboardgame.md section 4). Needs rules.ps loaded (same package).
+% Leaves /Strategies in the current (package) dictionary: an array of
+%   << /id /name /games [ids] /levels [...] /make { config -- strategy } >>
+% config: /seed int (1).
+%
+%   /random   a random legal action. Seeded.
+%   /greedy   plays the heaviest tile, prefers doubles (they fit one value only), and
+%             keeps variety: it counts the tiles left in its hand that would still fit
+%             the ends it leaves, and the different values it keeps.
+%   /partner  greedy, plus what the table has shown (the observation's /passed and who
+%             laid each tile of the line): it leaves ends the next opponent has passed
+%             on, avoids ends its partner has passed on, does not cover the end its
+%             partner opened, and likes ends whose value it holds most of.
+%
+% Hidden information: a strategy works from the observation it is given and nothing
+% else. It reads /hand (its own), /line, /ends, /passed, /counts and /seats; it never
+% builds a state, never asks the definition for one, and never guesses a hand.
+
+/dms 80 dict def
+dms begin
+
+/TV //dmn /TV get def
+/has-val? { exch TV exch get aload pop 2 index eq 3 1 roll eq or } bind def      % tile v -- bool
+/other-val { exch TV exch get aload pop 3 -1 roll 2 index eq { exch pop } { pop } ifelse } bind def
+/has? { false 3 -1 roll { 2 index eq { pop true exit } if } forall exch pop } bind def
+
+/score-play { % action -- score
+  /sp-a exch def
+  /sp-t sp-a /tile get def
+  /sp-hl TV sp-t get def
+  /sp-line c-obs /line get def
+  % the two ends this play leaves, and who laid the tile it covers
+  sp-line length 0 eq {
+    /sp-e0 sp-hl 0 get def /sp-e1 sp-hl 1 get def /sp-cover null def
+  } {
+    sp-a /end get /left eq {
+      /sp-e0 sp-t sp-line 0 get 1 get other-val def
+      /sp-e1 sp-line dup length 1 sub get 2 get def
+      /sp-cover sp-line 0 get 3 get def
+    } {
+      /sp-e0 sp-line 0 get 1 get def
+      /sp-e1 sp-t sp-line dup length 1 sub get 2 get other-val def
+      /sp-cover sp-line dup length 1 sub get 3 get def
+    } ifelse
+  } ifelse
+  % weight, doubles first
+  /sp-s sp-hl 0 get sp-hl 1 get add 0.0 add def
+  sp-hl 0 get sp-hl 1 get eq { /sp-s sp-s 6 add def } if
+  % variety: what is left in the hand that fits the new ends, and the values kept
+  /sp-fit 0 def /sp-seen 7 array def /sp-own0 0 def /sp-own1 0 def
+  c-obs /hand get {
+    dup sp-t eq { pop } {
+      dup sp-e0 has-val? { /sp-own0 sp-own0 1 add def } if
+      dup sp-e1 has-val? { /sp-own1 sp-own1 1 add def } if
+      dup sp-e0 has-val? 1 index sp-e1 has-val? or { /sp-fit sp-fit 1 add def } if
+      TV exch get { sp-seen exch true put } forall
+    } ifelse
+  } forall
+  /sp-s sp-s sp-fit 2 mul add def
+  sp-seen { null ne { /sp-s sp-s 0.5 add def } if } forall
+  style /partner eq {
+    /sp-n c-obs /seats get def
+    /sp-next c-seat 1 add sp-n mod def
+    /sp-passed c-obs /passed get def
+    [ sp-e0 sp-e1 ] {
+      /sp-v exch def
+      sp-passed sp-next get sp-v has? { /sp-s sp-s 7 add def } if
+      sp-n 4 eq {
+        sp-passed c-seat 3 add 4 mod get sp-v has? { /sp-s sp-s 3 add def } if
+        sp-passed c-seat 2 add 4 mod get sp-v has? { /sp-s sp-s 5 sub def } if
+      } if
+    } forall
+    sp-cover null ne sp-n 4 eq and {
+      sp-cover c-seat 2 add 4 mod eq { /sp-s sp-s 4 sub def } {
+        sp-cover c-seat ne { /sp-s sp-s 2 add def } if
+      } ifelse
+    } if
+    /sp-s sp-s sp-own0 sp-own1 add add def
+  } if
+  sp-s
+} bind def
+
+/k-choose { % observation legal context -- action
+  /c-ctx exch def /c-legal exch def /c-obs exch def
+  /c-seat c-ctx /seat get def
+  /rs rs c-ctx /rng-seed known { c-ctx /rng-seed get add } if bg-rng-seed bg-rng-next store
+  c-legal length 1 eq { c-legal 0 get } {
+    style /random eq { c-legal rs c-legal length mod get } {
+      /c-best null def /c-score 0 def
+      c-legal {
+        /c-a exch def
+        c-a /type get /play eq {
+          c-a score-play /c-s exch def
+          c-best null eq { true } { c-s c-score gt } ifelse { /c-best c-a def /c-score c-s def } if
+        } if
+      } forall
+      c-best null eq { c-legal 0 get } { c-best } ifelse
+    } ifelse
+  } ifelse
+} bind def
+
+end % dms
+
+/DominoStrategy Object << /style /greedy /seed 1 /rs 1 >> classbegin
+  [ Strategy ] oop-implements
+  /init { /rs seed bg-rng-seed store } def
+  /choose { //dms begin k-choose end } def
+classend def
+
+/dm-make-strategy { % style config -- strategy
+  2 dict begin
+    /k-config exch def /k-values 2 dict def
+    k-values /style 3 -1 roll put
+    k-config /seed known { k-values /seed k-config /seed get put } if
+    k-values
+  end
+  /new //DominoStrategy send
+} bind def
+
+/Strategies [
+  << /id /random /name (Random) /games [ /dominoes ] /levels [ 1 ]
+     /make { /random exch //dm-make-strategy exec } >>
+  << /id /greedy /name (Greedy) /games [ /dominoes ] /levels [ 1 ]
+     /make { /greedy exch //dm-make-strategy exec } >>
+  << /id /partner /name (Partner) /games [ /dominoes ] /levels [ 1 ]
+     /make { /partner exch //dm-make-strategy exec } >>
+] def

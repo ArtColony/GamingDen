@@ -1,0 +1,166 @@
+%!PS
+% Hidden-information isolation. In random games, at every step (every dealt tile, every
+% play, pass and hand end) and for every viewer (each seat and the spectator):
+%   - the observation, walked to its leaves, names no tile outside what that viewer may
+%     see: its own hand, the line, and hands turned up at a hand's end;
+%   - /describe of the observation writes no hidden tile;
+%   - /legal computed from the observation alone equals /legal on the state;
+%   - a state that differs only in tiles hidden from the viewer gives an EQUAL
+%     observation, the same legal actions, the same text and the same evaluation;
+%   - the strategies, given the observation only, never fail and answer a legal action;
+%   - the events of every action, filtered by /events-for for each viewer, name no tile
+%     hidden from that viewer.
+(games/dominoes/tests/prelude.ps) run
+
+/tally 12 dict def
+/t+ { tally exch 2 copy known { 2 copy get 1 add put } { 1 put } ifelse } def     % key --
+/t? { tally exch 2 copy known { get } { pop pop 0 } ifelse } def                  % key -- n
+/in-text? { search { pop pop pop true } { pop false } ifelse } def                % text sub -- bool
+
+/Three [ /random /greedy /partner ] 5 strategies def
+
+% state --      every check for every viewer of this state
+/check-state {
+  /cs-s exch def /cs-n cs-s /seats get def
+  /steps t+
+  [ 0 1 cs-n 1 sub { } for /spectator ] {
+    /cs-v exch def
+    /views t+
+    /cs-o cs-s cs-v /observe Def send def
+    /cs-ok cs-s cs-v allowed-for def
+    % 1. no hidden tile anywhere in the observation
+    cs-o tiles-in { cs-ok exch known not { /leak t+ } if } forall
+    cs-o /hands known { /leak t+ } if
+    cs-o bg-plain? not { /not-plain t+ } if
+    cs-v /spectator eq {
+      cs-o /hand known { /leak t+ } if
+      cs-o /public get not { /flag t+ } if
+    } {
+      cs-o /hand get cs-s /hands get cs-v get bg-equal not { /own-hand t+ } if
+      cs-o /public get { /flag t+ } if
+    } ifelse
+    28 cs-ok length sub 0 gt { /views-with-hidden t+ } if
+    % 2. no hidden tile in the text
+    /cs-text cs-o /describe Def send def
+    ALL { /cs-t exch def
+      cs-ok cs-t known not {
+        cs-text cs-t false tile-text in-text? cs-text cs-t true tile-text in-text? or { /text-leak t+ } if
+      } if
+    } forall
+    % 3. legal from the observation alone
+    /cs-legal cs-s cs-v /legal Def send def
+    cs-o /legal-from-observation Def send cs-legal bg-equal not { /legal-diff t+ } if
+    % 4. a twin state the viewer cannot tell apart
+    cs-s cs-v twin {
+      /cs-w exch def
+      /twins t+
+      cs-w cs-s bg-equal { /twin-same t+ } if
+      cs-w cs-v /observe Def send cs-o bg-equal not { /twin-obs t+ } if
+      cs-w cs-v /legal Def send cs-legal bg-equal not { /twin-legal t+ } if
+      cs-w cs-v /observe Def send /describe Def send cs-text ne { /twin-text t+ } if
+      cs-v /spectator ne {
+        cs-w cs-v /observe Def send cs-v /evaluate Def send
+        cs-o cs-v /evaluate Def send bg-equal not { /twin-eval t+ } if
+      } if
+    } if
+    % 5. strategies on the observation only
+    cs-v /spectator ne { cs-legal length 0 gt } { false } ifelse {
+      Three {
+        /cs-st exch def
+        /cs-ctx << /definition Def /seat cs-v /rng-seed 11 /budget-ms 50 >> def
+        /chosen t+
+        { cs-o bg-copy cs-o /legal-from-observation Def send cs-ctx /choose cs-st send } stopped
+        { /choose-error t+ } {
+          /cs-a exch def
+          cs-legal cs-a bg-member? not { /choose-illegal t+ } if
+        } ifelse
+      } forall
+    } if
+  } forall
+} def
+
+% seats target seed --      a random game, checked at every step
+/walk {
+  /wk-seed exch def /wk-target exch def /wk-n exch def
+  /wk-m << /seats wk-n /target wk-target >> wk-seed new-match def
+  /wk-st [ wk-n { /random } repeat ] wk-seed 100 add strategies def
+  /state wk-m send check-state
+  {
+    /wk-r wk-m wk-st bg-play-step def
+    wk-r /ok get not { exit } if
+    % 6. the events of the action, as each viewer may be shown them, name no hidden tile
+    [ 0 1 wk-n 1 sub { } for /spectator ] {
+      /wk-v exch def
+      /wk-ok /state wk-m send wk-v allowed-for def
+      /event-views t+
+      wk-r /events get wk-v /events-for Def send tiles-in { wk-ok exch known not { /event-leak t+ } if } forall
+    } forall
+    wk-r /events get tiles-in length 0 gt { /events-with-tiles t+ } if
+    /state wk-m send check-state
+  } loop
+  /state wk-m send /terminal? Def send not { /unfinished t+ } if
+} def
+
+/report { % names --      assert each tally is zero
+  { dup t? 0 3 -1 roll 24 string cvs bg-assert-equal } forall
+} def
+/Zero [ /leak /not-plain /flag /own-hand /text-leak /legal-diff /twin-same /twin-obs /twin-legal
+        /twin-text /twin-eval /choose-error /choose-illegal /unfinished /event-leak ] def
+
+(four seats: random games, every step, every viewer) {
+  [ 1 2 3 4 ] { 4 exch 40 exch walk } forall
+  Zero report
+  /steps t? 300 gt (hundreds of steps) bg-assert
+  /views t? /steps t? 5 mul (five viewers a step) bg-assert-equal
+  /views-with-hidden t? /views t? 2 idiv gt (most views have something hidden from them) bg-assert
+  /twins t? /steps t? gt (twin states were compared) bg-assert
+  /chosen t? 300 gt (strategies were asked) bg-assert
+  /events-with-tiles t? 300 gt (events that name tiles were filtered for every viewer) bg-assert
+} bg-test
+
+(two seats: random games, the stock stays hidden) {
+  /tally 12 dict store
+  [ 5 6 7 8 ] { 2 exch 40 exch walk } forall
+  Zero report
+  /steps t? 200 gt (steps) bg-assert
+  /views t? /steps t? 3 mul (three viewers a step) bg-assert-equal
+  /twins t? /steps t? gt (twin states were compared) bg-assert
+} bg-test
+
+(the checks themselves can fail) {
+  % a state whose observation is given another seat's hand must be caught by the walk
+  /m << /seats 4 >> 3 new-match def m deal!
+  /s /state m send def
+  /o s 0 /observe Def send def
+  /ok s 0 allowed-for def
+  /bad o bg-copy def bad /peek s /hands get 1 get put
+  0 bad tiles-in { ok exch known not { 1 add } if } forall 7 (seven hidden tiles are found in a leaking observation) bg-assert-equal
+  0 o tiles-in { ok exch known not { 1 add } if } forall 0 (none in the real one) bg-assert-equal
+  % nested deeper, as a dictionary value inside an array
+  /bad o bg-copy def bad /deep [ 1 << /x [ s /hands get 2 get 3 get ] >> ] put
+  0 bad tiles-in { ok exch known not { 1 add } if } forall 1 (a tile nested in the data is found) bg-assert-equal
+  % the text check: the viewer's own hand is written, so its tiles are found by the search
+  /text o /describe Def send def
+  text s /hands get 0 get 0 get false tile-text in-text? (the text search finds a tile that is written) bg-assert
+  % twins differ in the state
+  s 0 twin (a twin exists) bg-assert
+  dup s bg-equal not (and is another state) bg-assert
+  /hands get 0 get s /hands get 0 get (with the viewer's hand untouched) bg-assert-equal
+  % a twin for the viewer is NOT equal for the seat whose hand changed
+  s 0 twin pop 1 /observe Def send s 1 /observe Def send bg-equal not (the changed seat sees the difference) bg-assert
+} bg-test
+
+(there is no way from an observation back to a state) {
+  /from-observation /understands? Def send not (no /from-observation) bg-assert
+  /m << /seats 4 >> 3 new-match def m deal!
+  % what a seat may learn about the other hands is their sizes
+  /o (a) /observe m send def
+  o /counts get [ 7 7 7 7 ] (counts) bg-assert-equal
+  o tiles-in length 7 (seven tiles, its own) bg-assert-equal
+  % the opening leader is public, the tile it must lead is not written for the others
+  /lead /state m send /turn get def
+  /other lead 1 add 4 mod def
+  IDS other get /observe m send tiles-in /t66 bg-member? not (the double six is not shown to the others) bg-assert
+} bg-test
+
+bg-test-summary

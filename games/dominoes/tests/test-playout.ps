@@ -1,0 +1,126 @@
+%!PS
+% Whole matches played by the strategies through the Match, with the invariants of the
+% game checked after every action.
+(games/dominoes/tests/prelude.ps) run
+
+/chain? { % line -- bool     neighbours match, and each entry shows its own tile's values
+  /ch-l exch def /ch-ok true def
+  0 1 ch-l length 1 sub {
+    /ch-i exch def /ch-e ch-l ch-i get def
+    ch-e 0 get /tile-values Def send /ch-lo exch def /ch-hi exch def
+    ch-e 1 get ch-hi eq ch-e 2 get ch-lo eq and ch-e 1 get ch-lo eq ch-e 2 get ch-hi eq and or not { /ch-ok false def } if
+    ch-i 0 gt { ch-l ch-i 1 sub get 2 get ch-e 1 get ne { /ch-ok false def } if } if
+  } for
+  ch-ok
+} def
+
+/bad 0 def /hands-won 0 def /blocked 0 def /ties 0 def /passes 0 def /max-line 0 def
+/check-entry { % entry --     (a listener: the match is in /pm)
+  /ce-e exch def
+  /ce-s /state pm send def /ce-n ce-s /seats get def
+  % 28 tiles, each in one place
+  /ce-all [ ce-s /hands get { aload pop } forall ce-s /line get { 0 get } forall
+            ce-s /result get null ne { ce-s /result get /revealed get { aload pop } forall } if ] def
+  /ce-set 28 dict def ce-all { ce-set exch true put } forall
+  ce-set length ce-all length ne { /bad bad 1 add def } if
+  ce-all length ce-s /phase get /deal eq { 28 ce-s /stock get sub } { ce-n 7 mul } ifelse ne { /bad bad 1 add def } if
+  ce-s /line get chain? not { /bad bad 1 add def } if
+  ce-s /line get length max-line gt { /max-line ce-s /line get length def } if
+  ce-s /origin get dup 0 lt exch ce-s /line get length 1 sub 0 2 copy lt { exch } if pop gt or { /bad bad 1 add def } if
+  ce-s bg-plain? not { /bad bad 1 add def } if
+  ce-e /events get {
+    dup /visible known not { /bad bad 1 add def } if
+    /type get
+    dup /hand-won eq { /hands-won hands-won 1 add def
+                       ce-s /result get /kind get /blocked eq { /blocked blocked 1 add def } if } if
+    dup /hand-tied eq { /ties ties 1 add def } if
+    /passed eq { /passes passes 1 add def } if
+  } forall
+} def
+
+% seats target ids seed -- match n
+/play-match {
+  /pm-seed exch def /pm-ids exch def /pm-target exch def /pm-n exch def
+  /pm << /seats pm-n /target pm-target >> pm-seed new-match def
+  { check-entry } /listen pm send
+  pm pm-ids pm-seed 7 mul strategies 100000 bg-play
+  pm exch
+} def
+
+(four strategies play a match to 100) {
+  /bad 0 def
+  [ 1 2 3 ] {
+    /seed exch def
+    4 100 [ /partner /greedy /partner /greedy ] seed play-match /n exch def /m exch def
+    /s /state m send def
+    s /terminal? Def send (terminal) bg-assert
+    s /phase get /match-over (match over) bg-assert-equal
+    s /score get s /winner get get 100 ge (the winner reached the target) bg-assert
+    s /score get 1 s /winner get sub get 100 lt (the loser did not) bg-assert
+    s /returns Def send [ s /score get aload pop 2 copy ] (returns) bg-assert-equal
+    n 100 gt (many actions) bg-assert
+    m bg-match-log length n (log) bg-assert-equal
+    % the last hand's result adds up
+    /res s /result get def
+    res /kind get /out eq {
+      res /points get 0 res /pips get { add } forall (going out scores all the pips left) bg-assert-equal
+      res /pips get res /seat get get 0 (the winner's hand is empty) bg-assert-equal
+    } {
+      res /points get res /pips get dup 1 res /team get sub get exch 3 res /team get sub get add
+      (a block scores the other side's pips) bg-assert-equal
+    } ifelse
+  } forall
+  bad 0 (invariants held after every action) bg-assert-equal
+  hands-won 10 gt (hands were won) bg-assert
+  passes 10 gt (passes happened) bg-assert
+  max-line 20 gt (long lines happened) bg-assert
+} bg-test
+
+(every strategy in every seat, and mixed) {
+  /bad 0 def
+  [ [ /random /random /random /random ] [ /greedy /greedy /greedy /greedy ]
+    [ /partner /partner /partner /partner ] [ /random /partner /greedy /partner ] ] {
+    /ids exch def
+    4 60 ids 17 play-match pop
+    /state exch send /terminal? Def send (terminal) bg-assert
+  } forall
+  bad 0 (invariants) bg-assert-equal
+} bg-test
+
+(two seats heads-up) {
+  /bad 0 def
+  [ [ /partner /greedy ] [ /greedy /random ] [ /random /partner ] ] {
+    /ids exch def
+    2 60 ids 23 play-match pop /m exch def
+    /state m send /terminal? Def send (terminal) bg-assert
+    /state m send /returns Def send length 2 (two returns) bg-assert-equal
+  } forall
+  bad 0 (invariants) bg-assert-equal
+} bg-test
+
+(blocked games happen and are scored) {
+  blocked ties add 0 gt (some game was blocked) bg-assert
+} bg-test
+
+(the same seeds give the same match) {
+  4 50 [ /partner /greedy /partner /random ] 5 play-match pop /snapshot exch send /a exch def
+  4 50 [ /partner /greedy /partner /random ] 5 play-match pop /snapshot exch send /b exch def
+  a b (deterministic) bg-assert-equal
+  4 50 [ /partner /greedy /partner /random ] 6 play-match pop /snapshot exch send /c exch def
+  a /log get c /log get bg-equal not (another seed, another match) bg-assert
+} bg-test
+
+(playing with thought beats playing at random) {
+  % partners 0 and 2 think, 1 and 3 are random; then the seats are exchanged
+  /wins 0 def /played 0 def
+  1 1 6 {
+    /seed exch def
+    4 60 [ /partner /random /partner /random ] seed play-match pop /state exch send /winner get 0 eq { /wins wins 1 add def } if
+    4 60 [ /random /partner /random /partner ] seed play-match pop /state exch send /winner get 1 eq { /wins wins 1 add def } if
+    /played played 2 add def
+  } for
+  (  partner pair against random pair: ) print wins 4 string cvs print ( of ) print played 4 string cvs print ( matches\n) print
+  wins played 2 idiv gt (the thinking pair wins most matches) bg-assert
+} bg-test
+
+bg-test-summary

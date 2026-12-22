@@ -1,0 +1,430 @@
+%!PS
+% games/dominoes/rules.ps: double-six block dominoes for two or four seats as a
+% GameDefinition (docs/contracts/pkboardgame.md section 2). Rules and schema:
+% games/dominoes/SCHEMA.md. Needs lib/oop.ps and sdk/pkboardgame.ps.
+% Leaves /GameDefinition in the current (package) dictionary.
+%
+% The engine is a set of plain procedures in the dictionary `dmn`; each method of the
+% definition opens `dmn` and calls one. The engine keeps its working names in `dmn`, so
+% it is not reentrant, and it never calls out.
+%
+% Hidden information. The state holds every hand in /hands. Nothing but `k-observe`
+% reads another seat's hand on behalf of a viewer, and `k-legal` is `k-observe` followed
+% by `legal-obs`, which reads the observation alone: what a seat may do is computed from
+% what that seat may see, by construction. There is no /from-observation.
+%
+% A tile is a literal name /tHL (H >= L, the two pip values): /t64, /t00. A name cannot
+% be mistaken for a score or a count, so "does this observation hold tile X" is a walk
+% over its names. `TV` maps a tile to [H L].
+
+/dmn 260 dict def
+dmn begin
+
+/TILES 28 array def  /TV 28 dict def
+/tile-n 0 def
+0 1 6 { /tile-h exch def 0 1 tile-h { /tile-l exch def
+  /tile-nm (t00) 3 string copy dup 1 tile-h 48 add put dup 2 tile-l 48 add put cvn def
+  TILES tile-n tile-nm put  TV tile-nm [ tile-h tile-l ] put
+  /tile-n tile-n 1 add def
+} for } for
+
+% ---- small things
+/hi-of { TV exch get 0 get } bind def                       % tile -- H
+/lo-of { TV exch get 1 get } bind def                       % tile -- L
+/pips-of { TV exch get aload pop add } bind def             % tile -- H+L
+/double? { TV exch get aload pop eq } bind def              % tile -- bool
+/has-val? { exch TV exch get aload pop 2 index eq 3 1 roll eq or } bind def   % tile v -- bool
+/other-val { exch TV exch get aload pop 3 -1 roll 2 index eq { exch pop } { pop } ifelse } bind def   % tile v -- the other end's value
+/hand-pips { 0 exch { pips-of add } forall } bind def       % [tiles] -- n
+/has? { false 3 -1 roll { 2 index eq { pop true exit } if } forall exch pop } bind def   % array x -- bool
+/arr-add { % array x -- array'
+  1 index length 1 add array dup 0 4 index putinterval
+  dup 3 index length 3 index put 3 1 roll pop pop
+} bind def
+/arr-del { % array x -- array'     without the first element eq to x
+  /ad-x exch def /ad-done false def
+  [ exch { dup ad-x eq ad-done not and { pop /ad-done true def } if } forall ]
+} bind def
+/s+ { % a b -- ab
+  2 copy length exch length add string
+  dup 0 4 index putinterval
+  dup 3 index length 3 index putinterval
+  3 1 roll pop pop
+} bind def
+/n2s { 12 string cvs } bind def
+/tstr { % tile -- ([H|L])
+  ([0|0]) 5 string copy dup 1 3 index hi-of 48 add put dup 3 4 -1 roll lo-of 48 add put
+} bind def
+/estr { % line entry [tile a b seat] -- ([a|b])     as it lies, left to right
+  ([0|0]) 5 string copy dup 1 3 index 1 get 48 add put dup 3 4 -1 roll 2 get 48 add put
+} bind def
+/ends-of { % line -- [a b] or [ ]
+  dup length 0 eq { pop [ ] } { dup 0 get 1 get exch dup length 1 sub get 2 get 2 array astore } ifelse
+} bind def
+
+% The opening lead: the highest double; with no double (possible with two seats, when
+% the doubles lie in the boneyard) the heaviest tile, the higher end breaking a tie.
+/lead-rank { dup double? { hi-of 100 add } { dup pips-of 7 mul exch hi-of add } ifelse } bind def   % tile -- n
+/lead-tile { % [tiles] -- tile
+  /lt-best null def /lt-rank -1 def
+  { dup lead-rank dup lt-rank gt { /lt-rank exch def /lt-best exch def } { pop pop } ifelse } forall
+  lt-best
+} bind def
+
+% ---- state
+/k-new-state { % config -- state
+  /ns-c exch def
+  /ns-n ns-c /seats known { ns-c /seats get } { 2 } ifelse def
+  ns-n 2 ne ns-n 4 ne and { /dominoes-seats-must-be-2-or-4 cvx exec } if
+  /ns-target ns-c /target known { ns-c /target get } { 100 } ifelse def
+  << /schema 1 /game /dominoes /variant /block
+     /seats ns-n /target ns-target
+     /teams ns-n 4 eq { [ [ 0 2 ] [ 1 3 ] ] } { [ [ 0 ] [ 1 ] ] } ifelse
+     /phase /deal /hand-number 1 /opening true
+     /leader null /turn null
+     /hands [ ns-n { [ ] } repeat ]
+     /stock 28
+     /line [ ] /origin 0
+     /passed [ ns-n { [ ] } repeat ] /passes 0
+     /score [ 0 0 ] /result null /winner null >>
+} bind def
+
+/k-current { % state -- actor
+  dup /phase get
+  dup /deal eq { pop pop /chance } {
+    dup /match-over eq { pop pop /terminal } {
+      /hand-over eq { pop /simultaneous } { /turn get } ifelse
+    } ifelse
+  } ifelse
+} bind def
+
+/k-actors { % state -- [seats]
+  dup /phase get
+  dup /play eq { pop [ exch /turn get ] } {
+    /hand-over eq { [ exch /seats get 1 sub 0 exch 1 exch { } for ] } { pop [ ] } ifelse
+  } ifelse
+} bind def
+
+/k-chance-outcomes { % state -- [[tile 1] ...]     the tiles in nobody's hand
+  /co-s exch def
+  co-s /phase get /deal ne { [ ] } {
+    /co-used 28 dict def
+    co-s /hands get { { co-used exch true put } forall } forall
+    [ TILES { dup co-used exch known { pop } { 1 2 array astore } ifelse } forall ]
+  } ifelse
+} bind def
+
+% ---- observation: the one place a hand leaves the state
+/k-observe { % state viewer -- observation
+  /ob-v exch def /ob-s exch def
+  /ob-o ob-s length 6 add dict def
+  ob-s { 1 index /hands eq { pop pop } { bg-copy ob-o 3 1 roll put } ifelse } forall
+  ob-o /viewer ob-v put
+  ob-o /public ob-v /spectator eq put
+  ob-o /counts [ ob-s /hands get { length } forall ] put
+  ob-o /ends ob-s /line get ends-of put
+  ob-v /spectator ne { ob-o /hand ob-s /hands get ob-v get bg-copy put } if
+  ob-o
+} bind def
+
+% ---- legal actions, from an observation and nothing else
+/mk-play { % tile end -- action
+  3 dict dup /type /play put dup /end 4 -1 roll put dup /tile 4 -1 roll put
+} bind def
+/legal-obs { % observation -- [actions]
+  /lo-o exch def
+  /lo-v lo-o /viewer get def
+  lo-v /spectator eq { [ ] } {
+    lo-o /phase get /hand-over eq { [ 1 dict dup /type /next-hand put ] } {
+      lo-o /phase get /play ne { [ ] } {
+        lo-o /turn get lo-v ne { [ ] } {
+          /lo-h lo-o /hand get def /lo-l lo-o /line get def
+          lo-l length 0 eq {
+            lo-o /opening get { [ lo-h lead-tile /right mk-play ] } { [ lo-h { /right mk-play } forall ] } ifelse
+          } {
+            /lo-a lo-l 0 get 1 get def /lo-b lo-l dup length 1 sub get 2 get def
+            [ lo-h { /lo-t exch def
+                lo-t lo-a has-val? { lo-t /left mk-play } if
+                lo-t lo-b has-val? { lo-t /right mk-play } if } forall ]
+            dup length 0 eq { pop [ 1 dict dup /type /pass put ] } if
+          } ifelse
+        } ifelse
+      } ifelse
+    } ifelse
+  } ifelse
+} bind def
+
+/k-legal { % state seat -- [actions]
+  dup type /integertype ne { pop pop [ ] } {
+    dup 0 lt 1 index 3 index /seats get ge or { pop pop [ ] } { k-observe legal-obs } ifelse
+  } ifelse
+} bind def
+
+% ---- apply
+/ev-all { dup /visible /all put } bind def       % event -- event
+/next-seat { ap-s /turn get 1 add ap-n mod } bind def
+
+/start-play { % -- event
+  ap-s /opening get {
+    /sp-best -1 def
+    0 1 ap-n 1 sub { /sp-i exch def
+      ap-s /hands get sp-i get lead-tile lead-rank
+      dup sp-best gt { /sp-best exch def ap-s /leader sp-i put } { pop } ifelse
+    } for
+  } if
+  ap-s /phase /play put ap-s /turn ap-s /leader get put
+  << /type /hand-started /hand-number ap-s /hand-number get /leader ap-s /leader get >> ev-all
+} bind def
+
+/finish { % kind seat -- events...     seat: who went out, or null when blocked
+  /fn-seat exch def /fn-kind exch def
+  /fn-hands ap-s /hands get def
+  /fn-pips [ fn-hands { hand-pips } forall ] def
+  /fn-tp [ 0 0 ] def
+  0 1 ap-n 1 sub { dup 2 mod exch fn-pips exch get fn-tp 2 index get add fn-tp 3 1 roll put } for
+  /fn-team null def /fn-points 0 def
+  fn-kind /out eq {
+    /fn-team fn-seat 2 mod def /fn-points fn-tp 0 get fn-tp 1 get add def
+    ap-s /leader fn-seat put
+  } {
+    fn-tp 0 get fn-tp 1 get eq { /fn-kind /tie def } {
+      /fn-team fn-tp 0 get fn-tp 1 get lt { 0 } { 1 } ifelse def
+      /fn-points fn-tp 1 fn-team sub get def
+      % the lead passes to the winning team's lighter hand (the lower seat when level)
+      /fn-lead fn-team def
+      ap-n 4 eq { fn-pips fn-team 2 add get fn-pips fn-team get lt { /fn-lead fn-team 2 add def } if } if
+      ap-s /leader fn-lead put
+    } ifelse
+  } ifelse
+  fn-team null ne { ap-s /score get fn-team 2 copy get fn-points add put } if
+  ap-s /result << /kind fn-kind /seat fn-seat /team fn-team /points fn-points
+                  /pips fn-pips /revealed fn-hands >> put
+  ap-s /hands [ ap-n { [ ] } repeat ] put
+  ap-s /turn null put
+  << /type fn-team null eq { /hand-tied } { /hand-won } ifelse
+     /kind fn-kind /seat fn-seat /team fn-team /points fn-points
+     /pips fn-pips bg-copy /revealed fn-hands bg-copy /score ap-s /score get bg-copy >> ev-all
+  fn-team null ne { ap-s /score get fn-team get ap-s /target get ge } { false } ifelse {
+    ap-s /phase /match-over put ap-s /winner fn-team put
+    << /type /match-won /team fn-team /score ap-s /score get bg-copy >> ev-all
+  } { ap-s /phase /hand-over put } ifelse
+} bind def
+
+/k-apply { % state action -- events
+  /ap-a exch def /ap-s exch def /ap-n ap-s /seats get def
+  /ap-type ap-a /type get def
+  [
+  ap-type /chance eq {
+    % one tile, to the seats in turn: tile k of the deal goes to seat k mod n
+    /ap-t ap-a /outcome get def
+    /ap-seat 28 ap-s /stock get sub ap-n mod def
+    ap-s /hands get ap-seat 2 copy get ap-t arr-add put
+    ap-s /stock ap-s /stock get 1 sub put
+    << /type /dealt-tile /seat ap-seat /tile ap-t /visible [ ap-seat ] >>
+    << /type /dealt /seat ap-seat /count ap-s /hands get ap-seat get length /stock ap-s /stock get >> ev-all
+    28 ap-s /stock get sub ap-n 7 mul eq { start-play } if
+  } if
+  ap-type /play eq {
+    /ap-seat ap-s /turn get def /ap-t ap-a /tile get def /ap-line ap-s /line get def
+    ap-s /hands get ap-seat 2 copy get ap-t arr-del put
+    ap-line length 0 eq {
+      /ap-e [ ap-t ap-t hi-of ap-t lo-of ap-seat ] def
+      ap-s /line [ ap-e ] put ap-s /origin 0 put
+    } {
+      ap-a /end get /left eq {
+        /ap-v ap-line 0 get 1 get def
+        /ap-e [ ap-t ap-t ap-v other-val ap-v ap-seat ] def
+        ap-s /line [ ap-e ap-line aload pop ] put
+        ap-s /origin ap-s /origin get 1 add put
+      } {
+        /ap-v ap-line dup length 1 sub get 2 get def
+        /ap-e [ ap-t ap-v ap-t ap-v other-val ap-seat ] def
+        ap-s /line ap-line ap-e arr-add put
+      } ifelse
+    } ifelse
+    ap-s /passes 0 put
+    << /type /played /seat ap-seat /tile ap-t /end ap-a /end get /entry ap-e bg-copy
+       /remaining ap-s /hands get ap-seat get length >> ev-all
+    ap-s /hands get ap-seat get length 0 eq { /out ap-seat finish } { ap-s /turn next-seat put } ifelse
+  } if
+  ap-type /pass eq {
+    /ap-seat ap-s /turn get def
+    /ap-vals ap-s /line get ends-of def
+    /ap-old ap-s /passed get ap-seat get def
+    ap-s /passed get ap-seat
+      [ 0 1 6 { dup ap-old exch has? ap-vals 2 index has? or not { pop } if } for ] put
+    ap-s /passes ap-s /passes get 1 add put
+    << /type /passed /seat ap-seat
+       /values ap-vals 0 get ap-vals 1 get eq { [ ap-vals 0 get ] } { ap-vals bg-copy } ifelse >> ev-all
+    ap-s /passes get ap-n eq { /blocked null finish } { ap-s /turn next-seat put } ifelse
+  } if
+  ap-type /next-hand eq {
+    ap-s /hand-number ap-s /hand-number get 1 add put
+    ap-s /opening false put ap-s /line [ ] put ap-s /origin 0 put
+    ap-s /passed [ ap-n { [ ] } repeat ] put ap-s /passes 0 put
+    ap-s /result null put ap-s /stock 28 put ap-s /phase /deal put
+    << /type /hand-dealing /hand-number ap-s /hand-number get /leader ap-s /leader get >> ev-all
+  } if
+  ]
+} bind def
+
+/k-returns { % state -- [number per seat]     each seat's team score
+  /rt-s exch def
+  [ 0 1 rt-s /seats get 1 sub { 2 mod rt-s /score get exch get } for ]
+} bind def
+
+/k-events-for { % events viewer -- events'     the events that viewer may be shown
+  /ef-v exch def
+  [ exch {
+    dup /visible known {
+      dup /visible get dup /all eq { pop } {
+        ef-v type /integertype eq { ef-v has? } { pop false } ifelse not { pop } if
+      } ifelse
+    } if
+  } forall ]
+} bind def
+
+% ---- text
+/k-describe-action { % state action -- string
+  /da-a exch def pop
+  /da-t da-a /type get def
+  da-t /chance eq { (deals a tile) } {
+    da-t /play eq {
+      (plays ) da-a /tile get tstr s+ da-a /end get /left eq { ( on the left) } { ( on the right) } ifelse s+
+    } {
+      da-t /pass eq { (passes) } {
+        da-t /next-hand eq { (starts the next hand) } { da-t 32 string cvs } ifelse
+      } ifelse
+    } ifelse
+  } ifelse
+} bind def
+
+/seat-list { % [ per-seat things ] proc -- string     (seat 0: x, seat 1: y); proc: thing -- string
+  /sl-p exch def /sl-a exch def
+  () 0 1 sl-a length 1 sub {
+    /sl-i exch def
+    sl-i 0 gt { (, ) s+ } if
+    (seat ) s+ sl-i n2s s+ (: ) s+ sl-a sl-i get sl-p s+
+  } for
+} bind def
+
+/k-describe { % observation -- string
+  /ds-o exch def
+  /ds-n ds-o /seats get def
+  /ds-p ds-o /phase get def
+  (Dominoes \(double-six block, ) ds-n n2s s+
+  ds-n 4 eq { ( seats, seats 0 and 2 against seats 1 and 3\)) } { ( seats\)) } ifelse s+
+  (, hand ) s+ ds-o /hand-number get n2s s+
+  (, score ) s+ ds-o /score get 0 get n2s s+ ( to ) s+ ds-o /score get 1 get n2s s+
+  (, playing to ) s+ ds-o /target get n2s s+ (.\n) s+
+  ds-o /line get length 0 eq { (No tile has been played.) s+ } {
+    (Line, left to right:) s+ ds-o /line get { ( ) exch estr s+ s+ } forall
+    (. Open ends: ) s+ ds-o /ends get 0 get n2s s+ ( and ) s+ ds-o /ends get 1 get n2s s+ (.) s+
+  } ifelse
+  (\n) s+
+  ds-p /deal eq { (The tiles are being dealt.) } {
+    ds-p /play eq {
+      (Seat ) ds-o /turn get n2s s+ ( is to play) s+
+      ds-o /line get length 0 eq ds-o /opening get and { ( and must lead its highest double) s+ } if
+      (.) s+
+    } {
+      ds-o /result get /kind get
+      dup /out eq { pop (Seat ) ds-o /result get /seat get n2s s+ ( went out; team ) s+ } {
+        /tie eq { (The game was blocked with the pips level: nobody scores. Team ) } { (The game was blocked; team ) } ifelse
+      } ifelse
+      ds-o /result get /team get dup null eq { pop (none) } { n2s } ifelse s+
+      ( scores ) s+ ds-o /result get /points get n2s s+ (.) s+
+      ds-p /match-over eq { ( Team ) s+ ds-o /winner get n2s s+ ( wins the match.) s+ } if
+      ( Tiles left in hand: ) s+
+      ds-o /result get /revealed get { dup length 0 eq { pop (none) } { () exch { tstr s+ } forall } ifelse } seat-list s+ (.) s+
+    } ifelse
+  } ifelse s+
+  ds-p /deal eq ds-p /play eq or {
+    (\nTiles held: ) s+ ds-o /counts get { n2s } seat-list s+
+    ds-n 2 eq ds-p /deal eq or { (; stock ) s+ ds-o /stock get n2s s+ } if
+    (.) s+
+    false ds-o /passed get { length 0 gt or } forall {
+      (\nPassed on: ) s+
+      ds-o /passed get { dup length 0 eq { pop (nothing) } { () exch { n2s ( ) s+ s+ } forall } ifelse } seat-list s+ (.) s+
+    } if
+    ds-o /hand known {
+      (\nYour hand \(seat ) s+ ds-o /viewer get n2s s+ (\):) s+
+      ds-o /hand get dup length 0 eq { pop ( empty) s+ } { { ( ) exch tstr s+ s+ } forall } ifelse
+      (.) s+
+    } if
+  } if
+} bind def
+
+% Facts for coaching, from the observation alone. With `seat` the viewer the seat's own
+% hand is counted; for any other seat only what is public.
+/k-evaluate { % observation seat -- dict
+  /ev-seat exch def /ev-o exch def
+  /ev-own ev-o /hand known { ev-o /viewer get ev-seat eq } { false } ifelse def
+  /ev-ends ev-o /ends get def
+  /ev-pips null def /ev-play null def /ev-doubles null def
+  ev-own {
+    /ev-pips ev-o /hand get hand-pips def
+    /ev-doubles 0 ev-o /hand get { double? { 1 add } if } forall def
+    /ev-play 0 ev-o /hand get {
+      ev-ends length 0 eq { pop 1 add } {
+        dup ev-ends 0 get has-val? exch ev-ends 1 get has-val? or { 1 add } if
+      } ifelse
+    } forall def
+  } if
+  /ev-team ev-seat 2 mod def
+  <<
+    /tiles ev-o /counts get ev-seat get
+    /counts ev-o /counts get bg-copy
+    /ends ev-ends bg-copy
+    /passed-on ev-o /passed get ev-seat get bg-copy
+    /team ev-team
+    /team-score ev-o /score get ev-team get
+    /opponent-score ev-o /score get 1 ev-team sub get
+    /to-go ev-o /target get ev-o /score get ev-team get sub
+    /hand-pips ev-pips /doubles ev-doubles /playable ev-play
+    /summary
+      (Seat ) ev-seat n2s s+ ( holds ) s+ ev-o /counts get ev-seat get n2s s+ ( tiles) s+
+      ev-own {
+        ( worth ) s+ ev-pips n2s s+ ( pips, ) s+ ev-play n2s s+ ( playable now) s+
+        ev-doubles 0 gt { (, ) s+ ev-doubles n2s s+ ev-doubles 1 eq { ( double) } { ( doubles) } ifelse s+ } if
+      } if
+      (. ) s+
+      ev-o /passed get ev-seat get length 0 gt {
+        (It has passed on) s+ ev-o /passed get ev-seat get { n2s ( ) exch s+ s+ } forall (. ) s+
+      } if
+      (Its side has ) s+ ev-o /score get ev-team get n2s s+ ( points to the other side's ) s+
+      ev-o /score get 1 ev-team sub get n2s s+ (, playing to ) s+ ev-o /target get n2s s+ (.) s+
+  >>
+} bind def
+
+/META << /id /dominoes /name (Dominoes) /version (0.1.0) /seats [ 2 4 ]
+         /variants [ /block ] /capabilities [ /chance /hidden /teams ]
+         /state-schema 1 >> def
+
+end % dmn
+
+% The definition: every message opens the engine dictionary and calls into it.
+/DominoesDefinition Object << >> classbegin
+  /meta             { //dmn begin META bg-copy end } def
+  /new-state        { //dmn begin k-new-state end } def
+  /current          { //dmn begin k-current end } def
+  /actors           { //dmn begin k-actors end } def
+  /legal            { //dmn begin k-legal end } def
+  /chance-outcomes  { //dmn begin k-chance-outcomes end } def
+  /apply            { //dmn begin k-apply end } def
+  /clone            { bg-copy } def
+  /observe          { //dmn begin k-observe end } def
+  /terminal?        { /phase get /match-over eq } def
+  /returns          { //dmn begin k-returns end } def
+  /describe-action  { //dmn begin k-describe-action end } def
+  /describe         { //dmn begin k-describe end } def
+  /evaluate         { //dmn begin k-evaluate end } def
+  % additions for a game with hidden information and teams
+  /legal-from-observation { //dmn begin legal-obs end } def      % observation -- [actions]
+  /events-for       { //dmn begin k-events-for end } def         % events viewer -- events'
+  /tiles            { //dmn /TILES get dup length array copy } def   % -- [28 tiles]
+  /tile-values      { //dmn /TV get exch get aload pop } def     % tile -- H L
+  /team-of          { 2 mod } def                                % seat -- team
+classend def
+
+/GameDefinition << >> /new DominoesDefinition send def

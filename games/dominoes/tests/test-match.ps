@@ -1,0 +1,184 @@
+%!PS
+% The Match authority with four participants: who may act, errors, keys, versions,
+% observation by identity, the log with the recorded deal, replay, snapshot and restore.
+(games/dominoes/tests/prelude.ps) run
+
+/submit-with { 2 dict begin /w-cmd exch def /w-m exch def w-cmd /submit w-m send end } def
+
+% a match dealt so that (c) leads the double six, (d) can follow, (a) cannot
+/dealt-match {
+  /m << /seats 4 /target 40 >> 42 new-match def
+  m [ [ /t10 /t20 /t21 /t11 /t00 /t22 /t41 ] [ /t65 /t40 ] [ /t66 /t64 ] [ /t63 /t62 /t55 /t54 /t53 /t52 /t51 ] ] fill-hands force-deal
+  m
+} def
+
+(four participants are seated) {
+  /m << /seats 4 >> 42 new-match def
+  0 1 3 { dup /participant m send exch IDS exch get (seat) bg-assert-equal } for
+  /state m send /seats get 4 (four seats) bg-assert-equal
+  /snapshot m send /seats get [ (a) (b) (c) (d) ] (seats in the snapshot) bg-assert-equal
+  (a) /legal-for m send [ ] (nothing legal at a chance node) bg-assert-equal
+  m (a) /pass act do-submit /error get /not-your-turn (chance node: nobody's turn) bg-assert-equal
+} bg-test
+
+(submit errors) {
+  dealt-match pop
+  /version m send 28 (28 deals applied) bg-assert-equal
+  /state m send /turn get 2 ((c) holds the double six) bg-assert-equal
+  m (nobody) /t66 /right pl do-submit << /ok false /error /not-seated /version 28 >> (not seated) bg-assert-equal
+  [ (a) (b) (d) ] { m exch /t66 /right pl do-submit /error get /not-your-turn (out of turn) bg-assert-equal } forall
+  m (c) /t64 /right pl do-submit /error get /illegal (not the double six) bg-assert-equal
+  m (c) /pass act do-submit /error get /illegal (pass with the lead in hand) bg-assert-equal
+  m (c) /t65 /right pl do-submit /error get /illegal (a tile of another hand) bg-assert-equal
+  m (c) << /type /play /tile /t66 /end /right /extra 1 >> do-submit /error get /illegal (extra key) bg-assert-equal
+  m (c) /next-hand act do-submit /error get /illegal (next-hand mid-hand) bg-assert-equal
+  /version m send 28 (nothing applied) bg-assert-equal
+  m << /by (c) /action /t66 /right pl /expect 27 >> submit-with
+  << /ok false /error /stale /version 28 >> (stale) bg-assert-equal
+  /r m << /by (c) /action /t66 /right pl /expect 28 /key (k-1) >> submit-with def
+  r /ok get (applied) bg-assert
+  r /version get 29 (version 29) bg-assert-equal
+  r /entry get << /seq 28 /actor 2 /by (c) /action /t66 /right pl
+                  /events [ << /type /played /seat 2 /tile /t66 /end /right /entry [ /t66 6 6 2 ]
+                               /remaining 6 /visible /all >> ] >> (log entry) bg-assert-equal
+  % the same key again: the first result, nothing applied
+  /d m << /by (d) /action /t63 /left pl /key (k-1) >> submit-with def
+  d /ok get (duplicate ok) bg-assert
+  d /duplicate get true (flagged) bg-assert-equal
+  d /entry get r /entry get (same entry) bg-assert-equal
+  /version m send 29 (nothing applied) bg-assert-equal
+  /state m send /line get length 1 (one tile on the table) bg-assert-equal
+  % a failed command does not use up its key
+  m << /by (d) /action /t63 /left pl /expect 3 /key (k-2) >> submit-with /error get /stale (stale with key) bg-assert-equal
+  m << /by (c) /action /t64 /left pl /key (k-2) >> submit-with /error get /not-your-turn (not (c)'s turn now) bg-assert-equal
+  m << /by (d) /action /t63 /left pl /expect 29 /key (k-2) >> submit-with /ok get (key free after a failure) bg-assert
+  % (a) cannot follow: only a pass is accepted
+  /state m send /turn get 0 ((a) is next) bg-assert-equal
+  (a) /legal-for m send [ /pass act ] (must pass) bg-assert-equal
+  m (a) /t10 /right pl do-submit /error get /illegal (a tile that does not fit) bg-assert-equal
+  m (a) /pass act do-submit /ok get (pass) bg-assert
+  m (a) /pass act do-submit /error get /not-your-turn (once) bg-assert-equal
+  /state m send /passed get 0 get [ 3 6 ] (the table saw it) bg-assert-equal
+  /advance-chance m send /error get /not-chance (no chance mid-hand) bg-assert-equal
+  /t00 /force-chance m send /error get /not-chance (nor a forced one) bg-assert-equal
+} bg-test
+
+(observation by identity) {
+  dealt-match pop
+  m (c) /t66 /right pl do-submit pop
+  /s /state m send def
+  0 1 3 {
+    /v exch def
+    /o IDS v get /observe m send def
+    o /viewer get v (the participant's own view) bg-assert-equal
+    o /hand get s /hands get v get (with its own hand) bg-assert-equal
+    o s v /observe Def send (the definition's view for that seat) bg-assert-equal
+    o /public get not (not public) bg-assert
+  } for
+  /o (nobody) /observe m send def
+  o /viewer get /spectator (an unknown id is a spectator) bg-assert-equal
+  o /hand known not (without a hand) bg-assert
+  o tiles-in [ /t66 ] (it sees the table only) bg-assert-equal
+  o s /spectator /observe Def send (the spectator view) bg-assert-equal
+  null /observe m send o (and so does no id) bg-assert-equal
+  (d) /legal-for m send [ /t63 /left pl /t63 /right pl /t62 /left pl /t62 /right pl ] ((d)'s legal actions) bg-assert-equal
+  [ (a) (b) (c) (nobody) ] { /legal-for m send [ ] (nothing for the others) bg-assert-equal } forall
+} bg-test
+
+(a listener hears every entry; the log is plain data) {
+  /m << /seats 4 /target 30 >> 5 new-match def
+  /heard 0 def
+  { pop /heard heard 1 add def } /listen m send
+  /n m [ /greedy /partner /random /greedy ] 3 strategies 100000 bg-play def
+  /state m send /terminal? Def send (played to the end) bg-assert
+  heard n (one call per action) bg-assert-equal
+  /log m bg-match-log def
+  log length n (one entry per action) bg-assert-equal
+  log bg-plain? (plain data) bg-assert
+  true 0 1 log length 1 sub { dup log exch get /seq get ne { pop false } if } for (seq counts from 0) bg-assert
+  % the deal is in the log: 28 chance entries before the first play, each naming its tile
+  /deal [ 0 1 27 { log exch get } for ] def
+  true deal { dup /actor get /chance ne exch /by get null ne or { pop false } if } forall (28 chance entries) bg-assert
+  [ deal { /action get /outcome get } forall ] ALL same-set? (which record the whole deal) bg-assert
+  log 28 get /actor get type /integertype (then a seat) bg-assert-equal
+} bg-test
+
+(replay from the log reproduces the deal and the state) {
+  [ 4 2 ] {
+    /n exch def
+    /m << /seats n /target 60 >> 77 new-match def
+    m n 4 eq { [ /partner /greedy /partner /greedy ] } { [ /partner /greedy ] } ifelse 9 strategies 100000 bg-play pop
+    /snap /snapshot m send def
+    snap bg-plain? (snapshot is plain data) bg-assert
+    snap /game get /dominoes (game) bg-assert-equal
+    /r Def snap bg-match-replay def
+    /state r send /state m send (same state) bg-assert-equal
+    /version r send /version m send (same version) bg-assert-equal
+    r bg-match-log m bg-match-log (same log) bg-assert-equal
+    % the deal comes from the log, not from the seed
+    /snap2 snap bg-copy def snap2 /seed 31337 put
+    /r2 Def snap2 bg-match-replay def
+    /state r2 send /state m send (replayed under another seed) bg-assert-equal
+    % a log with a tile changed in the deal does not replay to this state
+    /snap3 snap bg-copy def
+    /e0 snap3 /log get 0 get /action get def
+    /e1 snap3 /log get 1 get /action get def
+    e0 /outcome get e1 /outcome get e0 exch /outcome exch put e1 exch /outcome exch put
+    /ds0 countdictstack def
+    { Def snap3 bg-match-replay pop } stopped
+    countdictstack ds0 sub { end } repeat
+    (a different deal is detected) bg-assert
+  } forall
+} bg-test
+
+(snapshot and restore in the middle of a hand) {
+  /m << /seats 4 /target 50 >> 8 new-match def
+  /sa [ /partner /greedy /partner /random ] 21 strategies def
+  /sb [ /partner /greedy /partner /random ] 21 strategies def
+  m sa 40 bg-play 40 (forty actions) bg-assert-equal
+  /state m send /phase get /play (mid-hand) bg-assert-equal
+  /state m send /line get length 0 gt (tiles on the table) bg-assert
+  /snap /snapshot m send def
+  snap bg-plain? (plain) bg-assert
+  /r Def snap bg-match-restore def
+  /state r send /state m send (restored state) bg-assert-equal
+  /version r send 40 (restored version) bg-assert-equal
+  r bg-match-log m bg-match-log (restored log) bg-assert-equal
+  0 1 3 { /v exch def IDS v get /observe r send IDS v get /observe m send (same views) bg-assert-equal } for
+  % the restored match is independent
+  /before /state m send bg-copy def
+  r sb 1 bg-play pop
+  /state m send before (the original did not move) bg-assert-equal
+  % both play on to the same end: the generator is part of the snapshot
+  /r2 Def snap bg-match-restore def
+  /sc [ /partner /greedy /partner /random ] 55 strategies def
+  /sd [ /partner /greedy /partner /random ] 55 strategies def
+  m sc 100000 bg-play /n1 exch def
+  r2 sd 100000 bg-play /n2 exch def
+  n1 n2 (same number of actions) bg-assert-equal
+  /state r2 send /state m send (same final state) bg-assert-equal
+  /state m send /terminal? Def send (finished) bg-assert
+  % snapshot during the deal, too
+  /m << /seats 2 /target 20 >> 8 new-match def
+  5 { /advance-chance m send pop } repeat
+  /r Def /snapshot m send bg-match-restore def
+  9 { /advance-chance m send pop /advance-chance r send pop } repeat
+  /state r send /state m send (the rest of the deal is the same) bg-assert-equal
+  /state m send /phase get /play (dealt) bg-assert-equal
+} bg-test
+
+(events for each participant) {
+  dealt-match pop
+  /log m bg-match-log def
+  % what each viewer is shown of the whole deal
+  0 1 3 {
+    /v exch def
+    /shown [ log { /events get v /events-for Def send aload pop } forall ] def
+    shown tiles-in /state m send /hands get v get same-set? (a seat is shown its own seven tiles) bg-assert
+  } for
+  [ log { /events get /spectator /events-for Def send aload pop } forall ] tiles-in [ ]
+  (a spectator is shown none) bg-assert-equal
+  true log { /events get { /visible known not { pop false } if } forall } forall (every event says who may see it) bg-assert
+} bg-test
+
+bg-test-summary

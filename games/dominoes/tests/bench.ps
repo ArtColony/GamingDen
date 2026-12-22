@@ -1,0 +1,51 @@
+%!PS
+% games/dominoes/tests/bench.ps: timings, not a test.
+%   .tools/bin/pscat --read-root . --headless games/dominoes/tests/bench.ps
+(games/dominoes/tests/prelude.ps) run
+
+/us { % proc n -- microseconds per run
+  2 dict begin /b-n exch def /b-p exch def
+  realtime b-n { b-p } repeat realtime exch sub 1000 mul b-n div end
+} def
+/line { exch print (: ) print 24 string cvs print ( us\n) print } def      % label number --
+
+% a mid-hand position from a real game: seat to play with several tiles in hand
+/m << /seats 4 >> 4 new-match def
+/st [ /partner /greedy /partner /greedy ] 3 strategies def
+{ /state m send dup /phase get /play eq { dup /line get length 8 ge exch dup /turn get /legal Def send length 4 ge and } { pop false } ifelse { exit } if m st bg-play-step pop } loop
+/s /state m send def /seat s /turn get def
+/o s seat /observe Def send def
+(position: line of ) print s /line get length 4 string cvs print (, seat ) print seat 4 string cvs print ( holds ) print
+s /hands get seat get length 4 string cvs print (, ) print s seat /legal Def send length 4 string cvs print ( legal actions\n) print
+(/legal state seat) { s seat /legal Def send pop } 2000 us line
+(/legal-from-observation) { o /legal-from-observation Def send pop } 2000 us line
+(/observe for a seat) { s seat /observe Def send pop } 2000 us line
+(/observe for a spectator) { s /spectator /observe Def send pop } 2000 us line
+(/clone) { s /clone Def send pop } 2000 us line
+(/describe) { o /describe Def send pop } 500 us line
+(/evaluate) { o seat /evaluate Def send pop } 500 us line
+(/apply of a play (with the /clone it is applied to)) { s /clone Def send s seat /legal Def send 0 get /apply Def send pop } 1000 us line
+/d << /seats 4 >> /new-state Def send def
+(/chance-outcomes, first deal node) { d /chance-outcomes Def send pop } 1000 us line
+/ctx << /definition Def /seat seat /rng-seed 1 /budget-ms 50 >> def
+/lg s seat /legal Def send def
+[ /random /greedy /partner ] {
+  /id exch def /stg id << /seed 1 >> strategy def
+  (/choose, ) id 12 string cvs gd-concat { o lg ctx /choose stg send pop } 1000 us line
+} forall
+
+% whole matches through the Match (observe, legal-for, choose, submit, log)
+/match-time { % seats target ids label --
+  print (: ) print
+  /ids exch def /tg exch def /ns exch def
+  /t0 realtime def /acts 0 def /n 5 def
+  1 1 n { /sd exch def
+    /mm << /seats ns /target tg >> sd new-match def
+    /acts mm ids sd strategies 100000 bg-play acts add def
+  } for
+  acts n idiv 8 string cvs print ( actions and ) print
+  realtime t0 sub n div 8 string cvs print ( ms a match \(mean of ) print n 2 string cvs print (\)\n) print
+} def
+4 100 [ /partner /greedy /partner /greedy ] (four seats to 100, partner+greedy pairs) match-time
+4 100 [ /random /random /random /random ] (four seats to 100, random) match-time
+2 100 [ /partner /greedy ] (two seats to 100) match-time

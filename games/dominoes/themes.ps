@@ -1,0 +1,86 @@
+%!PS
+% games/dominoes/themes.ps: table themes for the dominoes presentation.
+%
+% A theme is a dictionary of colours (arrays [r g b]), fonts (names) and sizes.
+% board.ps reads only these keys; a key that is missing falls back to /club's.
+% Add a theme by adding a dictionary here, or pass a whole dictionary as the
+% /theme of the presentation's /attach context.
+%
+%   /wood /wood-dark /wood-light   the table's rim: base, shade and bevel light
+%   /inlay                         the thin line inlaid in the rim
+%   /felt /felt-shade /felt-light  the cloth, the shadow at its edges, the light in its middle
+%   /felt-line                     the line drawn on the cloth round the playing area
+%   /tile-face /tile-edge          a tile's face and its rim
+%   /tile-line /tile-pin           the divider across a tile and the pin in its middle
+%   /pips                          seven colours, by pip value 0..6 (0 is not drawn)
+%   /back /back-edge /back-mark    a face-down tile: body, rim and motif
+%   /plaque /plaque-edge /text /text-dim    score plaques, name tags and their lettering
+%   /accent                        playable tiles, the seat to play, the places a tile may go
+%   /select                        the tile chosen and the end chosen
+%   /pass /pass-text               the PASS tag
+%   /button /button-edge /button-text /button-hot   table buttons
+%   /banner /banner-text           the hand-over banner
+%   /font /font-num                lettering and numerals
+
+/DominoThemes <<
+  /club <<
+    /id /club  /name (Club felt)
+    /wood [0.36 0.21 0.12]  /wood-dark [0.20 0.11 0.05]  /wood-light [0.60 0.40 0.23]
+    /inlay [0.83 0.66 0.36]
+    /felt [0.10 0.38 0.27]  /felt-shade [0.03 0.15 0.10]  /felt-light [0.42 0.72 0.52]
+    /felt-line [0.72 0.84 0.62]
+    /tile-face [0.96 0.93 0.84]  /tile-edge [0.66 0.60 0.47]
+    /tile-line [0.36 0.31 0.22]  /tile-pin [0.80 0.63 0.30]
+    /pips [ [0 0 0] [0.10 0.10 0.11] [0.10 0.10 0.11] [0.10 0.10 0.11] [0.10 0.10 0.11]
+            [0.10 0.10 0.11] [0.10 0.10 0.11] ]
+    /back [0.47 0.13 0.12]  /back-edge [0.26 0.06 0.05]  /back-mark [0.86 0.68 0.36]
+    /plaque [0.04 0.17 0.12]  /plaque-edge [0.66 0.56 0.30]
+    /text [0.96 0.91 0.76]  /text-dim [0.62 0.76 0.62]
+    /accent [1.0 0.84 0.30]  /select [1.0 0.97 0.70]
+    /pass [0.80 0.26 0.20]  /pass-text [1 0.95 0.88]
+    /button [0.80 0.62 0.30]  /button-edge [0.36 0.24 0.08]  /button-text [0.17 0.09 0.03]
+    /button-hot [0.97 0.80 0.44]
+    /banner [0.05 0.16 0.11]  /banner-text [0.98 0.92 0.74]
+    /font /Palatino-Bold  /font-num /Palatino-Bold
+  >>
+  /midnight <<
+    /id /midnight  /name (Midnight lacquer)
+    /wood [0.08 0.10 0.20]  /wood-dark [0.03 0.04 0.10]  /wood-light [0.26 0.32 0.50]
+    /inlay [0.78 0.80 0.88]
+    /felt [0.12 0.17 0.32]  /felt-shade [0.03 0.04 0.11]  /felt-light [0.40 0.50 0.82]
+    /felt-line [0.60 0.68 0.92]
+    /tile-face [0.94 0.95 0.98]  /tile-edge [0.52 0.56 0.68]
+    /tile-line [0.30 0.34 0.48]  /tile-pin [0.80 0.66 0.36]
+    /pips [ [0 0 0] [0.07 0.10 0.24] [0.07 0.10 0.24] [0.07 0.10 0.24] [0.07 0.10 0.24]
+            [0.07 0.10 0.24] [0.07 0.10 0.24] ]
+    /back [0.74 0.60 0.30]  /back-edge [0.40 0.31 0.12]  /back-mark [0.10 0.13 0.28]
+    /plaque [0.04 0.06 0.15]  /plaque-edge [0.56 0.60 0.74]
+    /text [0.92 0.94 0.99]  /text-dim [0.60 0.66 0.84]
+    /accent [0.45 0.86 1.0]  /select [0.84 0.96 1.0]
+    /pass [0.86 0.36 0.44]  /pass-text [1 0.96 0.97]
+    /button [0.76 0.79 0.88]  /button-edge [0.24 0.28 0.42]  /button-text [0.06 0.09 0.20]
+    /button-hot [0.97 0.98 1.0]
+    /banner [0.03 0.05 0.13]  /banner-text [0.93 0.95 1.0]
+    /font /Helvetica-Bold  /font-num /Helvetica-Bold
+  >>
+  /cantina <<
+    /id /cantina  /name (Cantina)
+    /wood [0.80 0.69 0.52]  /wood-dark [0.55 0.43 0.28]  /wood-light [0.95 0.89 0.76]
+    /inlay [0.72 0.26 0.18]
+    /felt [0.74 0.33 0.22]  /felt-shade [0.36 0.11 0.07]  /felt-light [1.0 0.72 0.50]
+    /felt-line [0.98 0.82 0.60]
+    /tile-face [0.99 0.97 0.91]  /tile-edge [0.70 0.62 0.50]
+    /tile-line [0.50 0.42 0.32]  /tile-pin [0.78 0.62 0.32]
+    /pips [ [0 0 0] [0.13 0.42 0.62] [0.16 0.52 0.30] [0.80 0.22 0.18] [0.46 0.26 0.56]
+            [0.10 0.36 0.40] [0.84 0.50 0.10] ]
+    /back [0.10 0.36 0.40]  /back-edge [0.04 0.19 0.22]  /back-mark [0.98 0.86 0.60]
+    /plaque [0.28 0.09 0.06]  /plaque-edge [0.94 0.76 0.50]
+    /text [1.0 0.95 0.84]  /text-dim [0.98 0.78 0.62]
+    /accent [1.0 0.88 0.36]  /select [1.0 0.98 0.80]
+    /pass [0.10 0.36 0.40]  /pass-text [1 0.96 0.86]
+    /button [0.98 0.84 0.52]  /button-edge [0.50 0.30 0.10]  /button-text [0.30 0.10 0.05]
+    /button-hot [1.0 0.94 0.72]
+    /banner [0.26 0.08 0.05]  /banner-text [1 0.95 0.82]
+    /font /Helvetica-Bold  /font-num /Helvetica-Bold
+  >>
+>> def

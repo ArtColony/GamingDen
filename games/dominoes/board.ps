@@ -1,0 +1,965 @@
+%!PS
+% games/dominoes/board.ps: the dominoes Presentation (docs/contracts/pkboardgame.md,
+% section 5) on lib/canvas.ps, lib/events.ps and lib/timeline.ps.
+%
+% Loaded by games/dominoes/game.ps with `(board.ps) gd-path run`; needs lib/oop.ps,
+% lib/canvas.ps, lib/events.ps, lib/timeline.ps and sdk/base.ps. It does not need
+% rules.ps. Defines, in the current dictionary:
+%
+%   DominoThemes       (from themes.ps, run from here)
+%   DominoesBoard      the class
+%   presentation       ( -- object )  the factory
+%   dmp-env            the private dictionary every helper lives in
+%   dmp-flush          ( state -- ) runs the context's /damage and /submit outside dmp-env
+%
+% Messages of a DominoesBoard:
+%   /attach          ( context -- )   /parent canvas, /timeline, /events, /theme (dict, name of a
+%                                     DominoThemes entry, or null), /submit proc ( action -- ),
+%                                     /seat (a seat or null), /damage proc ( -- ); optional
+%                                     /names [ one string per seat ], /focus-on-click bool (true)
+%   /sync            ( observation legal -- )
+%   /on-event        ( game-event observation legal -- )
+%   /busy?           ( -- bool )
+%   /detach          ( -- )
+%   /paint-static    ( -- )   the table alone (rim, cloth)
+%   /paint-dynamic   ( -- )   tiles, hands, lettering, buttons
+%   /root-canvas /static-canvas /dynamic-canvas   ( -- canvas )
+%   /set-theme       ( dict-or-name -- )
+%
+% The picture is drawn in a 760 x 560 design space, scaled to fit the parent canvas and
+% centred. The local seat sits at the bottom; play goes clockwise, so the next seat is on
+% the left, the partner across and the last seat on the right. With two seats the
+% opponent sits across and the boneyard lies face down on the left.
+%
+% Hidden information. Everything drawn comes from the observation given to /sync or
+% /on-event: tile faces are read from the observation's /hand (the viewer's own), /line
+% and, after a hand, /result /revealed. Another seat's hand is drawn as /counts backs. An
+% event is used only to choose an animation, never for a tile face, and an event that
+% carries /visible (see SCHEMA.md) and is not for this presentation's seat is ignored.
+% Nothing here decides what is legal: every action submitted is an element of the `legal`
+% array last given, playable tiles are those named in it, and the choice of end is
+% offered only when `legal` holds both ends for the tile.
+%
+% Input: click a lifted tile to play it; when it fits both ends, click it and then one of
+% the two marked places. Keys: Left/Right/Tab choose a tile (or the end, once a tile that
+% fits both is chosen), Return or Space plays, passes when passing is the only action and
+% starts the next hand; P passes, N starts the next hand, Escape lets go.
+
+(themes.ps) gd-path run
+
+/dmp-env 260 dict def
+dmp-env begin
+
+/Themes DominoThemes def
+/Serial 0 def
+
+% ---- geometry (design units) ----------------------------------------------
+/DW 760 def  /DH 560 def
+/LCx 380 def /LCy 287 def                       % where the first tile of a hand lies
+/XL 98 def /XR 662 def /YB 130 def /YT 446 def % the playing area the line must stay in
+/U 25 def                                       % a tile on the table is 2U long and U wide
+/UH 34 def /HP 40 def                           % the local hand: tile width and pitch
+/US 18 def /SP 22 def                           % the other hands
+
+/Pips [ [ ] [ 0 0 ] [ -1 1 1 -1 ] [ -1 1 0 0 1 -1 ] [ -1 1 1 1 -1 -1 1 -1 ]
+        [ -1 1 1 1 0 0 -1 -1 1 -1 ] [ -1 1 1 1 -1 0 1 0 -1 -1 1 -1 ] ] def
+
+% ---- small things -----------------------------------------------------------
+/S! { ST 3 1 roll put } bind def                 % /Key value --   set a state variable
+/mn { 2 copy gt { exch } if pop } bind def
+/mx { 2 copy lt { exch } if pop } bind def
+/rgb { aload pop setrgbcolor } bind def
+/tc { Theme exch get aload pop setrgbcolor } bind def      % /key --
+/dmg { /Dirty true S! } bind def                  % the context's /damage runs in flush
+/flush { % state --   run the context's callbacks as plain code: userdict on top, none of this file's dictionaries open
+  dup /Dirty get {
+    dup /Dirty false put dup /DamageP get dup null eq { pop } { userdict begin exec end } ifelse
+  } if
+  dup /PendingAct get dup null eq { pop pop } {
+    exch dup /PendingAct null put /SubmitP get dup null eq { pop pop } { userdict begin exec end } ifelse
+  } ifelse
+} bind def
+/thunk { % name -- proc : runs the helper with this board's dictionaries open, then flushes
+  1 dict begin /nm exch def
+  [ //dmp-env /begin cvx ST /begin cvx nm cvx /end cvx /end cvx ST //flush /exec cvx ] cvx end
+} bind def
+/rrect { % x y w h r --
+  6 dict begin /r exch def /h exch def /w exch def /y exch def /x exch def
+  newpath x r add y moveto
+  x w add y x w add y h add r arct
+  x w add y h add x y h add r arct
+  x y h add x y r arct
+  x y x w add y r arct closepath end
+} bind def
+/ctext { moveto dup stringwidth pop 2 div neg 0 rmoveto show } bind def     % str x y --
+/rtext { moveto dup stringwidth pop neg 0 rmoveto show } bind def
+/ltext { moveto show } bind def
+/numstr { 12 string cvs } bind def
+/font { Theme /font get exch selectfont } bind def         % size --
+/nfont { Theme /font-num get exch selectfont } bind def
+/arr-has { % array x -- bool
+  2 dict begin /xv exch def /res false def
+  { xv eq { /res true def exit } if } forall res end
+} bind def
+/arr-index { % array x -- i | -1
+  3 dict begin /xv exch def /res -1 def /ix 0 def
+  { xv eq { /res ix def exit } if /ix ix 1 add def } forall res end
+} bind def
+/TVc 28 dict def
+/tv { % tile -- hi lo      a tile is the name /tHL
+  dup //TVc exch known not {
+    dup dup dup length string cvs dup 1 get 48 sub exch 2 get 48 sub 2 array astore //TVc 3 1 roll put
+  } if
+  //TVc exch get aload pop
+} bind def
+/rank { tv exch 10 mul add } bind def             % tile -- n
+/sort-tiles { % [tiles] -- [tiles]   a new array, heaviest first
+  5 dict begin dup length array copy /a exch def
+  1 1 a length 1 sub { /i exch def /xt a i get def /j i 1 sub def
+    { j 0 lt { exit } if a j get rank xt rank ge { exit } if
+      a j 1 add a j get put /j j 1 sub def } loop
+    a j 1 add xt put } for
+  a end
+} bind def
+
+% ---- reading the observation and the legal array ----------------------------
+/phase { Obs /phase get } bind def
+/nseats { Obs /seats get } bind def
+/pos-of { % seat -- 0 bottom, 1 left, 2 top, 3 right
+  Persp sub nseats add nseats mod nseats 2 eq { 2 mul } if
+} bind def
+% The observation given with an event is the one after the whole action, so the last
+% tile of a hand arrives with /result already set. The result (banner, hands turned up)
+% is held back while that tile is still in the air or the last PASS is being shown.
+/shown-result { Flier null ne PassAnim null ne or { null } { Obs /result get } ifelse } bind def   % -- result | null
+/find-type { % type -- action true | false
+  2 dict begin /ty exch def /res null def
+  Legal { dup /type get ty eq { /res exch def exit } { pop } ifelse } forall
+  res end dup null eq { pop false } { true } ifelse
+} bind def
+/has-type { find-type { pop true } { false } ifelse } bind def
+/acts-of { % tile -- [actions]   the legal plays of that tile
+  Play exch 2 copy known { get } { pop pop [ ] } ifelse
+} bind def
+/find-play { % tile end -- action true | false
+  3 dict begin /en exch def /res null def
+  acts-of { dup /end get en eq { /res exch def exit } { pop } ifelse } forall
+  res end dup null eq { pop false } { true } ifelse
+} bind def
+/my-turn? { Local null ne { phase /play eq { Obs /turn get Local eq } { false } ifelse } { false } ifelse } bind def
+/target-tile { Sel null ne { Sel } { KT null ne { KT } { HoverT } ifelse } ifelse } bind def   % -- tile | null
+
+% ---- where things are ---------------------------------------------------------
+/hand-slot { % pos k n -- x y ang u     tile k of n in the hand at that side of the table
+  4 dict begin /n exch def /k exch def /p exch def
+  /off k n 1 sub 2 div sub def
+  p 0 eq { off HP mul LCx add 64 90 UH } {
+    p 2 eq { off neg SP mul LCx add 500 90 US } {
+      p 1 eq { 52 290 off SP mul sub 0 US } { 708 290 off SP mul add 0 US } ifelse
+    } ifelse
+  } ifelse
+  end
+} bind def
+/hand-count { % seat -- n     tiles to lay out for that seat
+  Obs /result get null ne { Obs /result get /revealed get exch get length } {
+    Obs /counts get exch get
+  } ifelse
+} bind def
+/layout-n { phase /deal eq { pop 7 } { hand-count } ifelse } bind def      % seat -- n
+/tag-xy { % pos -- cx cy halfwidth      the name tag
+  dup 0 eq { pop 128 80 75 } { dup 2 eq { pop 540 512 55 } { 1 eq { 62 416 42 } { 698 416 42 } ifelse } ifelse } ifelse
+} bind def
+/pass-xy { % pos -- cx cy      the PASS tag
+  dup 0 eq { pop 590 88 } { dup 2 eq { pop 380 462 } { 1 eq { 62 196 } { 698 196 } ifelse } ifelse } ifelse
+} bind def
+/passed-xy { % pos -- cx cy      the "passed on" line
+  dup 0 eq { pop 128 38 } { dup 2 eq { pop 540 490 } { 1 eq { 62 176 } { 698 176 } ifelse } ifelse } ifelse
+} bind def
+/tile-lift { % tile -- lift      in the local hand
+  dup Sel eq 1 index KT eq or { pop 15 } {
+    Play exch known { 8 } { 0 } ifelse
+  } ifelse
+} bind def
+/tile-at { % x y -- tile | null     a tile of the local hand
+  8 dict begin /py exch def /px exch def /res null def
+  Local null ne Obs null ne and {
+    Obs /result get null eq phase /deal ne and {
+      /n MyTiles length def
+      0 1 n 1 sub { /k exch def
+        0 k n hand-slot pop pop /sy exch def /sx exch def
+        /lf MyTiles k get tile-lift def
+        px sx sub abs UH 2 div 2 add le py sy UH sub 2 sub ge and py sy UH add lf add 2 add le and {
+          /res MyTiles k get def
+        } if
+      } for
+    } if
+  } if
+  res end
+} bind def
+/ghost-of { % tile end -- [x y ang ...]     where that tile would lie at that end
+  exch tv eq { /left eq { GhostLD } { GhostRD } ifelse } { /left eq { GhostL } { GhostR } ifelse } ifelse
+} bind def
+/ghost-at { % x y -- end | null     an end offered for the target tile
+  6 dict begin /py exch def /px exch def /res null def
+  /tt target-tile def
+  tt null ne {
+    tt acts-of {
+      /en exch /end get def
+      tt en ghost-of dup 0 get px sub abs exch 1 get py sub abs 2 copy lt { exch } if pop
+      LU 1.25 mul le { /res en def } if
+    } forall
+  } if
+  res end
+} bind def
+/btn-at { % x y -- type | null
+  3 dict begin /y exch def /x exch def /res null def
+  Btns { begin
+    x bx ge x bx bw add le and y by ge and y by bh add le and { /res btype store } if
+  end } forall res end
+} bind def
+
+% ---- the line of play: a snake ----------------------------------------------------
+% One arm of the line, from the first tile outwards. entries: [ [near far] ... ], the
+% value nearer the first tile first. The arm runs along a row (hdir: 1 right, -1 left);
+% a double lies crosswise. When the next tile would pass the edge it turns: one tile
+% goes down (vdir -1) or up (vdir 1), the one after it starts a row going back. A double
+% never turns a corner: it is laid straight on and the turn is made by the next tile
+% (two doubles never follow each other in a line).
+/lay-arm { % entries hdir vdir px -- [ [x y ang near far] ... ]
+  14 dict begin /px exch def /vdir exch def /hdir exch def /ents exch def
+  /py LCy def /dx hdir def /dy 0 def /mode /row def
+  [ ents {
+      aload pop /far exch def /near exch def
+      /dbl near far eq def
+      /len dbl { U } { U 2 mul } ifelse def
+      mode /row eq {
+        dbl not hdir 0 gt { px len add XR U 2 mul sub gt } { px len sub XL U 2 mul add lt } ifelse and {
+          /px px U 2 div dx mul add def /py py U 2 div vdir mul sub def
+          /dx 0 def /dy vdir def /mode /drop def
+        } if
+      } {
+        dbl not {
+          /hdir hdir neg def
+          /py py U 2 div vdir mul add def /px px U 2 div hdir mul sub def
+          /dx hdir def /dy 0 def /mode /row def
+        } if
+      } ifelse
+      [ px len 2 div dx mul add  py len 2 div dy mul add  dy dx atan dbl { 90 add } if  near far ]
+      /px px len dx mul add def /py py len dy mul add def
+  } forall ]
+  end
+} bind def
+/compute-layout { % --   Place (one per line entry), the four ghosts and LU, from Obs
+  20 dict begin
+  /line Obs /line get def /n line length def
+  n 0 eq {
+    /pl [ ] def
+    /gl [ LCx LCy 0 -1 -2 ] def /gr gl def
+    /gld [ LCx LCy 90 -1 -1 ] def /grd gld def
+  } {
+    /org Obs /origin get 0 mx n 1 sub mn def
+    /e0 line org get def
+    /half e0 1 get e0 2 get eq { U 2 div } { U } ifelse def
+    /arm-r [ org 1 add 1 n 1 sub { line exch get dup 1 get exch 2 get 2 array astore } for ] def
+    /arm-l [ org 1 sub -1 0 { line exch get dup 2 get exch 1 get 2 array astore } for ] def
+    /ra [ arm-r aload pop [ -1 -2 ] ] 1 -1 LCx half add lay-arm def
+    /la [ arm-l aload pop [ -1 -2 ] ] -1 1 LCx half sub lay-arm def
+    /gr ra ra length 1 sub get def /gl la la length 1 sub get def
+    /grd [ arm-r aload pop [ -1 -1 ] ] 1 -1 LCx half add lay-arm dup length 1 sub get def
+    /gld [ arm-l aload pop [ -1 -1 ] ] -1 1 LCx half sub lay-arm dup length 1 sub get def
+    /pl [ la length 2 sub -1 0 { la exch get } for
+          [ LCx LCy e0 1 get e0 2 get eq { 90 } { 0 } ifelse e0 1 get e0 2 get ]
+          0 1 ra length 2 sub { ra exch get } for ] def
+  } ifelse
+  % keep the whole line, and the places a tile may go next, inside the playing area
+  /x0 XR def /x1 XL def /y0 YT def /y1 YB def
+  [ pl aload pop gl gr ] {
+    dup 0 get dup U sub x0 mn /x0 exch def U add x1 mx /x1 exch def
+    1 get dup U sub y0 mn /y0 exch def U add y1 mx /y1 exch def
+  } forall
+  /sc 1 def
+  x0 XL lt x1 XR gt or y0 YB lt or y1 YT gt or {
+    /sc 1 XR XL sub x1 x0 sub div mn YT YB sub y1 y0 sub div mn def
+    /bx x0 x1 add 2 div def /by y0 y1 add 2 div def
+    [ pl aload pop gl gr gld grd ] {
+      dup 0 2 copy get bx sub sc mul XL XR add 2 div add put
+      dup 1 2 copy get by sub sc mul YB YT add 2 div add put pop
+    } forall
+  } if
+  pl gl gr gld grd sc U mul
+  end
+  /LU exch S! /GhostRD exch S! /GhostLD exch S! /GhostR exch S! /GhostL exch S! /Place exch S!
+} bind def
+
+% ---- drawing: a tile -----------------------------------------------------------------
+/tile-shape { -1 -0.5 2 1 0.13 rrect } bind def             % unit space: 2 x 1 about the origin
+/half-pips { % value cx --
+  2 dict begin /hx exch def /v exch def
+  v 0 gt v 6 le and {
+    Theme /pips get v get rgb
+    Pips v get dup length 2 idiv 0 exch 1 exch 1 sub {
+      2 mul 2 copy get 0.27 mul hx add 3 1 roll 1 add 1 index exch get 0.27 mul
+      3 -1 roll exch newpath 0.092 0 360 arc fill
+    } for pop
+  } if
+  end
+} bind def
+/face-up { % va vb --     va on the left half
+  2 dict begin /vb exch def /va exch def
+  /tile-edge tc tile-shape fill
+  /tile-face tc -0.965 -0.45 1.93 0.92 0.11 rrect fill
+  1 1 1 setrgbcolor 0.6 setalpha 0.03 setlinewidth newpath -0.84 0.435 moveto 0.84 0.435 lineto stroke 1 setalpha
+  /tile-line tc 0.6 setalpha 0.035 setlinewidth newpath 0 -0.36 moveto 0 0.38 lineto stroke 1 setalpha
+  /tile-pin tc newpath 0 0.01 0.055 0 360 arc fill
+  va -0.5 half-pips vb 0.5 half-pips
+  end
+} bind def
+/face-down {
+  /back-edge tc tile-shape fill
+  /back tc -0.965 -0.45 1.93 0.92 0.11 rrect fill
+  /back-mark tc 0.55 setalpha 0.035 setlinewidth -0.82 -0.32 1.64 0.66 0.07 rrect stroke
+  0.8 setalpha newpath -0.16 0.01 moveto 0 0.17 lineto 0.16 0.01 lineto 0 -0.15 lineto closepath fill
+  1 1 1 setrgbcolor 0.22 setalpha 0.03 setlinewidth newpath -0.84 0.435 moveto 0.84 0.435 lineto stroke
+  1 setalpha
+} bind def
+/draw-tile { % x y ang u lift va vb --      va null: face down
+  8 dict begin /vb exch def /va exch def /lift exch def /u exch def /ang exch def /y exch def /x exch def
+  gsave x y translate
+  gsave 0 0 0 setrgbcolor 0.30 setalpha lift 0.2 mul 1.4 add lift 0.45 mul 2.1 sub translate
+        ang rotate u dup scale tile-shape fill grestore
+  1 setalpha 0 lift translate ang rotate u dup scale
+  va null eq { face-down } { va vb face-up } ifelse
+  grestore end
+} bind def
+/tile-ring { % x y ang u lift key width alpha --      an outline round a tile
+  9 dict begin /al exch def /wd exch def /ky exch def /lift exch def /u exch def /ang exch def /y exch def /x exch def
+  gsave x y lift add translate ang rotate u dup scale
+  ky tc al setalpha wd u div setlinewidth -1.07 -0.57 2.14 1.14 0.18 rrect stroke
+  1 setalpha grestore end
+} bind def
+/tile-wash { % x y ang u lift key alpha --      a wash over a tile
+  8 dict begin /al exch def /ky exch def /lift exch def /u exch def /ang exch def /y exch def /x exch def
+  gsave x y lift add translate ang rotate u dup scale
+  ky tc al setalpha tile-shape fill 1 setalpha grestore end
+} bind def
+
+% ---- drawing: the table ----------------------------------------------------------------
+/draw-static {
+  % the table's shadow and rim
+  0 0 0 setrgbcolor 0.22 setalpha 3 -2 DW 4 sub DH 2 sub 34 rrect fill 1 setalpha
+  /wood-dark tc 2 2 DW 4 sub DH 4 sub 32 rrect fill
+  /wood tc 3.2 3.6 DW 6.4 sub DH 6.8 sub 31 rrect fill
+  /wood-light tc 0.55 setalpha 1.6 setlinewidth 4.4 4.6 DW 8.8 sub DH 9 sub 30 rrect stroke
+  /wood-dark tc 0.5 setalpha 1.2 setlinewidth 13.4 13.4 DW 26.8 sub DH 26.8 sub 23 rrect stroke
+  /inlay tc 0.9 setalpha 1 setlinewidth 8.6 8.6 DW 17.2 sub DH 17.2 sub 27 rrect stroke 1 setalpha
+  % the cloth
+  /felt tc 15 15 DW 30 sub DH 30 sub 22 rrect fill
+  gsave 15 15 DW 30 sub DH 30 sub 22 rrect clip
+    % light in the middle
+    /felt-light tc
+    1 1 7 { /dmp-i exch def 0.022 setalpha
+      gsave LCx LCy translate 1 0.62 scale newpath 0 0 430 dmp-i 52 mul sub 0 360 arc fill grestore } for
+    % the rim's shadow on the cloth
+    /felt-shade tc
+    [ [ 2.5 0.50 ] [ 7 0.26 ] [ 15 0.13 ] [ 28 0.07 ] ] {
+      aload pop setalpha /dmp-i exch def
+      15 DH 15 sub dmp-i sub DW 30 sub dmp-i rectfill  15 15 dmp-i DH 30 sub rectfill
+      DW 15 sub dmp-i 0.6 mul sub 15 dmp-i 0.6 mul DH 30 sub rectfill  15 15 DW 30 sub dmp-i 0.5 mul rectfill
+    } forall
+    1 setalpha
+  grestore
+  % a line on the cloth round the playing area
+  /felt-line tc 0.30 setalpha 1.1 setlinewidth
+  XL 6 sub YB 6 sub XR XL sub 12 add YT YB sub 12 add 30 rrect stroke
+  0.14 setalpha XL 11 sub YB 11 sub XR XL sub 22 add YT YB sub 22 add 34 rrect stroke
+  1 setalpha
+} bind def
+
+% ---- drawing: what changes ------------------------------------------------------------
+/pill { % cx cy halfwidth halfheight --      a path
+  4 dict begin /hh exch def /hw exch def /cy exch def /cx exch def
+  cx hw sub cy hh sub hw 2 mul hh 2 mul hh rrect end
+} bind def
+/seat-name { Names exch get } bind def
+/team-has-you? { Local null eq { pop false } { Local 2 mod eq } ifelse } bind def      % team -- bool
+/team-label { % team -- string
+  nseats 4 eq {
+    dup team-has-you? { pop Local seat-name ( & ) gd-concat Local 2 add 4 mod seat-name gd-concat }
+                      { dup seat-name ( & ) gd-concat exch 2 add seat-name gd-concat } ifelse
+  } { seat-name } ifelse
+} bind def
+/passing-seats { % -- [seats]     who has just passed: the run of passes before the turn
+  phase /play eq {
+    [ 1 1 Obs /passes get { Obs /turn get exch sub nseats 4 mul add nseats mod } for ]
+  } {
+    Obs /result get null ne {
+      Obs /result get /kind get /out eq { [ ] } { [ 0 1 nseats 1 sub { } for ] } ifelse
+    } { [ ] } ifelse
+  } ifelse
+} bind def
+
+/draw-line {
+  0 1 Place length 1 sub {
+    dup HideLine eq { pop } { Place exch get aload pop LU 0 4 2 roll draw-tile } ifelse
+  } for
+} bind def
+/draw-ghost { % placement chosen --
+  exch aload pop pop pop 4 -1 roll                 % x y ang chosen
+  4 dict begin /ch exch def /ang exch def /y exch def /x exch def
+  x y ang LU 0 /accent ch { 0.50 } { 0.22 } ifelse tile-wash
+  gsave x y translate ang rotate LU dup scale
+  ch { /select } { /accent } ifelse tc ch { 2.4 } { 1.6 } ifelse LU div setlinewidth
+  [ 5 LU div 3.5 LU div ] 0 setdash -1 -0.5 2 1 0.13 rrect stroke grestore
+  end
+} bind def
+/draw-ghosts {
+  my-turn? {
+    4 dict begin /tt target-tile def
+    tt null ne {
+      tt acts-of {
+        /en exch /end get def
+        tt en ghost-of en SelEnd eq en HoverEnd eq or draw-ghost
+      } forall
+    } if
+    end
+  } if
+} bind def
+/draw-stock {
+  6 dict begin
+  phase /deal eq {
+    /left Obs /stock get nseats 2 eq { 14 sub } if def
+    left 0 gt {
+      0 1 left 1 sub 5 mn { /i exch def
+        LCx i 1.5 mul sub LCy i 2.2 mul add i 37 mul 11 mod 5 sub 24 0 null null draw-tile } for
+      /text tc 12 nfont left numstr LCx LCy 36 sub ctext
+    } if
+  } if
+  nseats 2 eq phase /deal ne and {
+    % the boneyard: fourteen tiles nobody may look at
+    0 1 Obs /stock get 1 sub { /i exch def
+      i 2 mod 0 eq { 37 } { 67 } ifelse  350 i 2 idiv 17 mul sub  i 29 mul 7 mod 3 sub 13 0 null null draw-tile } for
+    /plaque tc 0.85 setalpha 52 382 34 9 pill fill 1 setalpha
+    /text-dim tc 8 font (BONEYARD) 52 379.2 ctext
+  } if
+  end
+} bind def
+/draw-hand { % seat --
+  16 dict begin /s exch def /p s pos-of def
+  /res shown-result def
+  /tiles res null ne { res /revealed get s get sort-tiles } { s Local eq { MyTiles } { null } ifelse } ifelse def
+  /cnt tiles null eq { s hand-count } { tiles length } ifelse def
+  /vis cnt HideSeat s eq { 1 sub } if def
+  /n phase /deal eq { 7 } { cnt } ifelse def
+  /mine s Local eq res null eq and def
+  0 1 vis 1 sub { /k exch def
+    p k n hand-slot /u exch def /ang exch def /y exch def /x exch def
+    tiles null eq { x y ang u 0 null null draw-tile } {
+      /tl tiles k get def
+      /lift mine { tl tile-lift } { 0 } ifelse def
+      mine { Play tl known } { false } ifelse {
+        x y ang u lift /accent 5 0.22 tile-ring
+      } if
+      x y ang u lift tl tv ang 90 eq { exch } if draw-tile
+      mine {
+        Play tl known {
+          tl Sel eq tl KT eq or { x y ang u lift /select 2.6 1 tile-ring } { x y ang u lift /accent 1.8 0.95 tile-ring } ifelse
+        } {
+          my-turn? { x y ang u lift /felt-shade 0.34 tile-wash } if
+        } ifelse
+      } if
+    } ifelse
+  } for
+  end
+} bind def
+/draw-hands { 0 1 nseats 1 sub { draw-hand } for } bind def
+/local-line { % -- string     what the local seat is told
+  phase /deal eq { (Dealing) } {
+    phase /play eq {
+      Obs /turn get Local eq {
+        /pass has-type { (No tile fits: you must pass) } {
+          Sel null ne { (Choose an end) } { (Your turn) } ifelse } ifelse
+      } { (Waiting for ) Obs /turn get seat-name gd-concat } ifelse
+    } { phase /match-over eq { (Match over) } { (Hand over) } ifelse } ifelse
+  } ifelse
+} bind def
+/draw-tags {
+  12 dict begin
+  /passing passing-seats def
+  0 1 nseats 1 sub { /s exch def /p s pos-of def
+    /active phase /play eq { Obs /turn get s eq } { false } ifelse def
+    p tag-xy /hw exch def /cy exch def /cx exch def
+    0 0 0 setrgbcolor 0.25 setalpha cx 1 add cy 1.5 sub hw 10 pill fill 1 setalpha
+    /plaque tc cx cy hw 10 pill fill
+    active { /accent tc 1 setalpha 1.6 setlinewidth } { /plaque-edge tc 0.7 setalpha 0.9 setlinewidth } ifelse
+    cx cy hw 0.5 sub 9.5 pill stroke 1 setalpha
+    active { /accent tc newpath cx hw sub 10 add cy 3.2 0 360 arc fill } if
+    active { /accent } { /text } ifelse tc 11 font
+    s seat-name cx active { 5 add } if cy 3.8 sub ctext
+    % what the table has learnt about the seat
+    Obs /passed get s get length 0 gt Obs /result get null eq and {
+      /text-dim tc 8.5 font
+      (passed on) Obs /passed get s get { numstr ( ) exch gd-concat gd-concat } forall
+      p passed-xy ctext
+    } if
+    passing s arr-has {
+      p pass-xy /py exch def /px exch def
+      /sc PassAnim null ne { PassAnim /seat get s eq { PassAnim /t get dup 180 mul sin 0.35 mul exch 0.5 mul 0.5 add add } { 1 } ifelse } { 1 } ifelse def
+      gsave px py translate sc dup scale
+      0 0 0 setrgbcolor 0.3 setalpha 1 -1.5 23 9.5 pill fill 1 setalpha
+      /pass tc 0 0 23 9.5 pill fill
+      /pass-text tc 10.5 font (PASS) 0 -3.7 ctext
+      grestore
+    } if
+  } for
+  % the local seat's line
+  Local null ne {
+    /text tc 0.9 setalpha 10 font local-line 128 56 ctext 1 setalpha
+  } if
+  end
+} bind def
+/draw-plaques {
+  8 dict begin
+  % scores, the viewer's side first
+  0 0 0 setrgbcolor 0.25 setalpha 25 488.5 196 48 9 rrect fill 1 setalpha
+  /plaque tc 24 490 196 48 9 rrect fill
+  /plaque-edge tc 0.8 setalpha 1 setlinewidth 24.5 490.5 195 47 8.5 rrect stroke 1 setalpha
+  /ta Persp 2 mod def
+  [ ta 1 ta sub ] { /tm exch def
+    /by tm ta eq { 520 } { 501 } ifelse def
+    Obs /winner get tm eq { /accent } { /text } ifelse tc
+    10.5 font tm team-label 36 by ltext
+    15 nfont Obs /score get tm get numstr 210 by 1 sub rtext
+  } forall
+  % the hand and the target
+  0 0 0 setrgbcolor 0.25 setalpha 619 488.5 118 48 9 rrect fill 1 setalpha
+  /plaque tc 618 490 118 48 9 rrect fill
+  /plaque-edge tc 0.8 setalpha 618.5 490.5 117 47 8.5 rrect stroke 1 setalpha
+  /text tc 12 font (Hand ) Obs /hand-number get numstr gd-concat 677 519 ctext
+  /text-dim tc 10 font (playing to ) Obs /target get numstr gd-concat 677 502 ctext
+  end
+} bind def
+/draw-buttons {
+  Btns { begin
+    /dmp-hot HoverBtn btype eq PressBtn btype eq or def
+    /dmp-dn PressBtn btype eq { 1.5 } { 0 } ifelse def
+    0 0 0 setrgbcolor 0.3 setalpha bx 1 add by 3 sub bw bh 8 rrect fill 1 setalpha
+    /button-edge tc bx by 2 sub bw bh 8 rrect fill
+    dmp-hot { /button-hot } { /button } ifelse tc bx by dmp-dn sub bw bh 8 rrect fill
+    1 1 1 setrgbcolor 0.35 setalpha 1 setlinewidth
+    newpath bx 8 add by bh add 1.2 sub dmp-dn sub moveto bx bw add 8 sub by bh add 1.2 sub dmp-dn sub lineto stroke
+    1 setalpha /button-text tc 13 font
+    label bx bw 2 div add by 9.8 add dmp-dn sub ctext
+  end } forall
+} bind def
+/draw-flier {
+  Flier null ne {
+    Flier begin
+      x0 x1 x0 sub t mul add
+      y0 y1 y0 sub t mul add
+      a0 a1 a0 sub t mul add
+      u0 u1 u0 sub t mul add
+      t 180 mul sin 12 mul
+      va vb
+    end
+    draw-tile
+  } if
+} bind def
+/banner-lines { % -- line1 line2
+  8 dict begin
+  /res Obs /result get def /kind res /kind get def /tm res /team get def
+  /scored tm null eq { (Nobody scores) } {
+    tm team-label
+    nseats 2 eq tm team-has-you? not and { ( scores ) } { ( score ) } ifelse gd-concat
+    res /points get numstr gd-concat
+  } ifelse def
+  phase /match-over eq {
+    Obs /winner get team-label
+    nseats 2 eq Obs /winner get team-has-you? not and { ( wins the match) } { ( win the match) } ifelse gd-concat
+    Obs /score get Persp 2 mod get numstr ( - ) gd-concat Obs /score get 1 Persp 2 mod sub get numstr gd-concat
+  } {
+    kind /out eq {
+      res /seat get Local eq { (You go out!) } { res /seat get seat-name ( goes out) gd-concat } ifelse
+    } { kind /tie eq { (Blocked, pips level) } { (Blocked!) } ifelse } ifelse
+    scored
+  } ifelse
+  end
+} bind def
+/draw-banner {
+  shown-result null ne {
+    4 dict begin
+    /t WinAnim null eq { 1 } { WinAnim /t get } ifelse def
+    /uu 1 t sub def
+    gsave LCx 142 translate
+    t 1 lt {
+      /accent tc 2.2 setlinewidth 1 setlinecap uu setalpha
+      0 30 330 { gsave rotate newpath t 110 mul 60 add 0 moveto t 170 mul 74 add 0 lineto stroke grestore } for
+      1 setalpha
+    } if
+    1 uu uu mul uu mul 0.45 mul sub dup scale
+    0 0 0 setrgbcolor 0.35 setalpha -168 -36 340 68 14 rrect fill 1 setalpha
+    /banner tc 0.96 setalpha -170 -32 340 68 14 rrect fill 1 setalpha
+    /accent tc 1.4 setlinewidth -165.5 -27.5 331 59 10.5 rrect stroke
+    banner-lines
+    /banner-text tc 13 font 0 -19 ctext
+    /accent tc 21 font 0 4 ctext
+    grestore end
+  } if
+} bind def
+/draw-dynamic {
+  Obs null ne {
+    draw-stock draw-line draw-ghosts draw-hands draw-tags draw-plaques draw-buttons draw-flier draw-banner
+  } if
+} bind def
+
+% ---- state ---------------------------------------------------------------------------
+/clear-overlay {
+  /HideLine -1 S! /HideSeat -1 S! /Flier null S! /PassAnim null S! /WinAnim null S!
+} bind def
+/cancel-anim { TL null ne { GAnim /cancel TL send } if } bind def
+/ungrab { EV null ne { /grabbed EV send Root eq { /release EV send } if } if } bind def
+/default-names { % -- [strings]
+  nseats 4 eq {
+    Local null eq { [ (South) (West) (North) (East) ] } {
+      [ 0 1 3 { pos-of [ (You) (Left) (Partner) (Right) ] exch get } for ]
+    } ifelse
+  } {
+    Local null eq { [ (South) (North) ] } { [ (Opponent) (Opponent) ] dup Local (You) put } ifelse
+  } ifelse
+} bind def
+/refresh {               % after Obs and Legal change
+  6 dict begin
+  /Persp Local null eq { 0 } { Local nseats 1 sub mn } ifelse S!
+  /Names GivenNames null ne { GivenNames length nseats ge } { false } ifelse { GivenNames } { default-names } ifelse S!
+  % the local hand, and what may be played from it
+  /mine Local null ne {
+    Obs /result get null ne { Obs /result get /revealed get Local get } {
+      Obs /hand known { Obs /hand get } { [ ] } ifelse } ifelse
+  } { [ ] } ifelse def
+  /MyTiles phase /deal eq { mine } { mine sort-tiles } ifelse S!
+  /pd 8 dict def
+  Local null ne {
+    Legal { /ac exch def
+      ac /type get /play eq {
+        /tl ac /tile get def
+        pd tl [ pd tl known { pd tl get aload pop } if ac ] put
+      } if } forall
+  } if
+  /Play pd S!
+  /PlayList [ MyTiles { dup pd exch known not { pop } if } forall ] S!
+  Sel null ne { pd Sel known not { /Sel null S! /SelEnd null S! } if } if
+  KT null ne { pd KT known not { /KT null S! } if } if
+  HoverT null ne { pd HoverT known not { /HoverT null S! } if } if
+  /HoverEnd null S! /PressBtn null S!
+  compute-layout
+  /Btns [
+    Local null ne {
+      /pass has-type { << /btype /pass /label (Pass) /bx 620 /by 34 /bw 116 /bh 30 >> } if
+      /next-hand has-type { << /btype /next-hand /label (Next hand) /bx 620 /by 34 /bw 116 /bh 30 >> } if
+    } if
+  ] S!
+  end
+} bind def
+
+% ---- animation ------------------------------------------------------------------------
+/play-anim { % steps total --
+  2 dict begin /tot exch def /steps exch def
+  TL null eq { clear-overlay } {
+    << /chain [ << /together [ steps aload pop
+                               << /via ST /DmgViaP get /from 0 /to 1 /ticks tot >> ] >>
+                ST /DoneP get ]
+       /group GAnim >> /play TL send pop
+  } ifelse
+  end
+} bind def
+/anim-done { clear-overlay dmg } bind def
+/turn-to { % a0 a1 -- a1'     the same direction, at most half a turn from a0
+  1 index sub { dup 180 gt { 360 sub } { dup -180 le { 360 add } { exit } ifelse } ifelse } loop add
+} bind def
+/ev-played { % event --
+  12 dict begin /e exch def
+  /seat e /seat get def
+  Place length 0 gt {
+    /idx e /end get /left eq { 0 } { Place length 1 sub } ifelse def
+    /tg Place idx get def
+    OldSlot null ne seat Local eq and { OldSlot aload pop } {
+      seat pos-of seat hand-count dup 1 add hand-slot
+    } ifelse
+    /su exch def /sa exch def /sy exch def /sx exch def
+    /Flier << /x0 sx /y0 sy /a0 sa /u0 su
+              /x1 tg 0 get /y1 tg 1 get /a1 sa tg 2 get turn-to /u1 LU
+              /va tg 3 get /vb tg 4 get /t 0 >> S!
+    /HideLine idx S!
+    [ << /of Flier /field /t /from 0 /to 1 /ticks 11 /ease /sine-inout >> ] 11 play-anim
+  } if
+  end
+} bind def
+/ev-dealt { % event --      a tile leaves the stock for a hand, face down
+  8 dict begin /e exch def
+  /seat e /seat get def
+  seat nseats lt {
+    seat pos-of Obs /counts get seat get 1 sub 0 mx 7 hand-slot
+    /tu exch def /ta exch def /ty exch def /tx exch def
+    /Flier << /x0 LCx /y0 LCy /a0 0 /u0 24 /x1 tx /y1 ty /a1 ta /u1 tu /va null /vb null /t 0 >> S!
+    /HideSeat seat S!
+    [ << /of Flier /field /t /from 0 /to 1 /ticks 4 /ease /sine-out >> ] 4 play-anim
+  } if
+  end
+} bind def
+/ev-passed { % event --
+  /seat get 2 dict dup /t 0 put dup /seat 4 -1 roll put /PassAnim exch S!
+  [ << /of PassAnim /field /t /from 0 /to 1 /ticks 12 >> ] 12 play-anim
+} bind def
+/ev-won { pop
+  /WinAnim << /t 0 >> S!
+  [ << /of WinAnim /field /t /from 0 /to 1 /ticks 24 >> ] 24 play-anim
+} bind def
+/EvTable <<
+  /played /ev-played load  /dealt /ev-dealt load  /passed /ev-passed load
+  /hand-won /ev-won load  /hand-tied /ev-won load  /match-won /ev-won load
+>> def
+/visible? { % event -- bool      SCHEMA.md: /visible is /all or an array of seats
+  dup /visible known {
+    /visible get dup /all eq { pop true } {
+      dup type /arraytype eq Local null ne and { Local arr-has } { pop false } ifelse
+    } ifelse
+  } { pop true } ifelse
+} bind def
+
+% ---- input ------------------------------------------------------------------------------
+/submit { /PendingAct exch S! } bind def      % action --   handed to the context's /submit in flush
+/let-go { /Sel null S! /SelEnd null S! /KT null S! } bind def
+/choose-tile { % tile --      a click or Return on a tile of the hand
+  3 dict begin /tl exch def /as tl acts-of def
+  as length 0 eq { let-go } {
+    as length 1 eq { let-go as 0 get submit } { /Sel tl S! /SelEnd null S! /KT null S! } ifelse
+  } ifelse
+  end
+} bind def
+/on-down { % event -- bool
+  6 dict begin /e exch def /x e /X get def /y e /Y get def
+  FocusOnClick EV null ne and { Root /focus EV send } if
+  Obs null ne {
+    x y btn-at dup null ne { /PressBtn exch S! EV null ne { Root /grab EV send } if } {
+      pop
+      /en Sel null ne { x y ghost-at } { null } ifelse def
+      en null ne { Sel en find-play { let-go submit } if } {
+        x y tile-at dup null eq { pop let-go } { choose-tile } ifelse
+      } ifelse
+    } ifelse
+    dmg
+  } if
+  end
+  true
+} bind def
+/on-move { % event -- bool
+  6 dict begin /e exch def /x e /X get def /y e /Y get def
+  Obs null ne {
+    /hb x y btn-at def
+    /ht x y tile-at dup null ne { dup Play exch known not { pop null } if } if def
+    Sel null ne { /ht null def } if
+    /HoverT ht S!
+    /he x y ghost-at def
+    ht HoverTShown ne hb HoverBtn ne or he HoverEnd ne or {
+      /HoverTShown ht S! /HoverBtn hb S! /HoverEnd he S! dmg
+    } if
+  } if
+  end
+  false
+} bind def
+/on-up { % event -- bool
+  6 dict begin /e exch def /x e /X get def /y e /Y get def /res null def
+  ungrab
+  PressBtn null ne {
+    /bt PressBtn def /PressBtn null S!
+    x y btn-at bt eq { bt find-type { /res exch def } if } if
+    dmg
+  } if
+  res end
+  dup null eq { pop } { submit } ifelse
+  true
+} bind def
+/key-step { % step --      move the keyboard's tile, or the end once a tile is chosen
+  Sel null ne {
+    pop /SelEnd SelEnd /left eq { /right } { /left } ifelse S! dmg
+  } {
+    PlayList length 0 gt {
+      KT null eq { 0 lt { PlayList length 1 sub } { 0 } ifelse } {
+        PlayList KT arr-index add PlayList length add PlayList length mod
+      } ifelse
+      PlayList exch get /KT exch S! dmg
+    } { pop } ifelse
+  } ifelse
+} bind def
+/on-key { % event -- bool
+  6 dict begin /e exch def /k e /Key get def /took true def
+  /shift e /Mods known { e /Mods get /shift arr-has } { false } ifelse def
+  k /Char eq {
+    /c e /Char known { e /Char get } { () } ifelse def
+    c length 0 gt { /c c 0 get dup 65 ge 1 index 90 le and { 32 add } if def } { /c 0 def } ifelse
+    c 32 eq { /k /Space def } if
+  } { /c 0 def } ifelse
+  Local null eq Obs null eq or { /took false def } {
+    k /Space eq k /Return eq or {
+      /next-hand find-type { submit } {
+        /pass find-type { submit } {
+          Sel null ne {
+            SelEnd null eq { /SelEnd /left S! dmg } { Sel SelEnd find-play { let-go submit } if } ifelse
+          } {
+            KT null ne {
+              KT acts-of length 1 gt { /Sel KT S! /SelEnd /left S! /KT null S! dmg } { KT choose-tile dmg } ifelse
+            } { /took false def } ifelse
+          } ifelse
+        } ifelse
+      } ifelse
+    } {
+    k /Tab eq { shift { -1 } { 1 } ifelse key-step } {
+    k /Left eq k /Down eq or { -1 key-step } {
+    k /Right eq k /Up eq or { 1 key-step } {
+    k /Escape eq { let-go dmg } {
+    c 112 eq { /pass find-type { submit } if } {
+    c 110 eq { /next-hand find-type { submit } if } {
+      /took false def
+    } ifelse } ifelse } ifelse } ifelse } ifelse } ifelse } ifelse
+  } ifelse
+  took end
+} bind def
+
+% ---- the messages ------------------------------------------------------------------------
+/resolve-theme { % dict | name | null -- dict   a copy of club with the theme's keys over it
+  dup type /nametype eq { Themes exch 2 copy known { get } { pop pop null } ifelse } if
+  Themes /club get dup length 8 add dict copy
+  exch dup type /dicttype eq { { 2 index 3 1 roll put } forall } { pop } ifelse
+} bind def
+/apply-theme { resolve-theme /Theme exch S! } bind def       % theme --
+/do-attach { % context --
+  8 dict begin /ctx exch def
+  /opt { 2 dict begin /ky exch def /dv exch def ctx ky known { ctx ky get } { dv } ifelse end } def   % default key -- value
+  /Parent null /parent opt S!  /TL null /timeline opt S!  /EV null /events opt S!
+  /SubmitP null /submit opt S!  /DamageP null /damage opt S!
+  /Local null /seat opt S!
+  /Persp Local null eq { 0 } { Local } ifelse S!
+  /FocusOnClick true /focus-on-click opt S!
+  /GivenNames null /names opt S!
+  null /theme opt apply-theme
+  //dmp-env /Serial 2 copy get 1 add put
+  /GAnim (dmp-anim-) Serial numstr gd-concat cvn S!
+  /DmgViaP [ /pop cvx //dmp-env /begin cvx ST /begin cvx /dmg cvx /end cvx /end cvx ST //flush /exec cvx ] cvx S!
+  /DoneP /anim-done thunk S!
+  /pw DW def /ph DH def
+  Parent null ne { { w h } Parent send /ph exch def /pw exch def } if
+  /s pw DW div ph DH div mn def
+  /Root << /x pw DW s mul sub 2 div /y ph DH s mul sub 2 div /w DW /h DH /sx s /sy s
+           /clips false /tag (dominoes) >> /new Canvas send S!
+  /StaticCv << /w DW /h DH /clips false /pickable false /tag (dominoes-static)
+               /draw /draw-static thunk >> /new Canvas send S!
+  /DynCv << /w DW /h DH /clips false /pickable false /tag (dominoes-dynamic)
+            /draw /draw-dynamic thunk >> /new Canvas send S!
+  StaticCv /adopt Root send  DynCv /adopt Root send
+  Root /dmp-down << /Name /Down >> /on-down thunk ev-on
+  Root /dmp-up << /Name /Up >> /on-up thunk ev-on
+  Root /dmp-move << /Name /Move >> /on-move thunk ev-on
+  Root /dmp-key << /Name /Key >> /on-key thunk ev-on
+  Parent null ne { Root /adopt Parent send } if
+  /Attached true S!
+  end
+  Obs null ne { refresh } if
+  dmg
+} bind def
+/set-obs { % observation legal --
+  dup null eq { pop [ ] } if /Legal exch S! /Obs exch S!
+  Obs null ne { refresh } if
+} bind def
+/do-sync { % observation legal --
+  cancel-anim clear-overlay
+  /OldSlot null S!
+  set-obs dmg
+} bind def
+/do-event { % event observation legal --
+  cancel-anim clear-overlay
+  % where a tile the local seat plays is lying now, before the hand closes up
+  /OldSlot null S!
+  2 index type /dicttype eq Obs null ne and Local null ne and {
+    2 index /type known {
+      2 index /type get /played eq {
+        2 index /seat get Local eq 3 index /tile known and {
+          MyTiles 3 index /tile get arr-index dup 0 ge {
+            0 exch MyTiles length hand-slot 4 array astore /OldSlot exch S!
+          } { pop } ifelse
+        } if
+      } if
+    } if
+  } if
+  set-obs
+  Obs null ne {
+    dup type /dicttype eq { dup /type known { dup visible? } { false } ifelse } { false } ifelse {
+      dup /type get EvTable exch 2 copy known { get exec } { pop pop pop } ifelse
+    } { pop } ifelse
+  } { pop } ifelse
+  /OldSlot null S!
+  dmg
+} bind def
+/do-busy { TL null eq Attached not or { false } { GAnim /busy? TL send } ifelse } bind def
+/do-detach {
+  Attached {
+    cancel-anim clear-overlay ungrab
+    EV null ne { /focused EV send Root eq { null /focus EV send } if } if
+    Root /dmp-down ev-off Root /dmp-up ev-off Root /dmp-move ev-off Root /dmp-key ev-off
+    { parent } Root send null ne { /detach Root send } if
+    /Attached false S! dmg
+    /Parent null S! /TL null S! /EV null S!
+  } if
+} bind def
+/do-paint { % canvas --
+  Attached { gsave /rootmatrix Root send concat /paint exch send grestore } { pop } ifelse
+} bind def
+/new-state { % -- dict
+  80 dict dup begin
+    /ST currentdict def
+    /Attached false def /Obs null def /Legal [ ] def /Theme null def
+    /Parent null def /TL null def /EV null def /SubmitP null def /DamageP null def
+    /Local null def /Persp 0 def /Names null def /GivenNames null def /FocusOnClick true def
+    /Root null def /StaticCv null def /DynCv null def /GAnim null def
+    /Dirty false def /PendingAct null def
+    /DmgViaP null def /DoneP null def
+    /MyTiles [ ] def /Play 1 dict def /PlayList [ ] def
+    /Place [ ] def /GhostL null def /GhostR null def /GhostLD null def /GhostRD null def /LU 25 def
+    /Sel null def /SelEnd null def /KT null def
+    /HoverT null def /HoverTShown null def /HoverEnd null def /HoverBtn null def /PressBtn null def /Btns [ ] def
+    /OldSlot null def
+    /HideLine -1 def /HideSeat -1 def /Flier null def /PassAnim null def /WinAnim null def
+  end
+} bind def
+
+end   % dmp-env
+/dmp-flush dmp-env /flush get def
+
+/DominoesBoard Object << /dmpst null >> classbegin
+  /attach (context --) (Build the canvases under context /parent and listen for input.) oop-doc
+  /sync (observation legal --) (Show this observation, with no animation.) oop-doc
+  /on-event (event observation legal --) (Animate one game event toward the observation.) oop-doc
+  /busy? (-- bool) (Whether an animation that should hold the next event is running.) oop-doc
+  /detach (--) (Cancel the animations and leave the parent canvas.) oop-doc
+  /paint-static (--) (Paint the table alone, in the root's space.) oop-doc
+  /paint-dynamic (--) (Paint everything that changes, in the root's space.) oop-doc
+  /root-canvas (-- canvas) (The canvas that holds the presentation.) oop-doc
+  /static-canvas (-- canvas) (The canvas of the table; it never changes after /attach or /set-theme.) oop-doc
+  /dynamic-canvas (-- canvas) (The canvas of the tiles, hands, lettering and buttons.) oop-doc
+  /set-theme (theme --) (Change the theme: a dictionary or the name of a DominoThemes entry.) oop-doc
+
+  /init { /dmpst //dmp-env begin new-state end def
+          //dmp-env begin dmpst begin clear-overlay end end } def
+  /attach { //dmp-env begin dmpst begin do-detach do-attach end end dmpst //dmp-flush exec } def
+  /sync { //dmp-env begin dmpst begin do-sync end end dmpst //dmp-flush exec } def
+  /on-event { //dmp-env begin dmpst begin do-event end end dmpst //dmp-flush exec } def
+  /busy? { //dmp-env begin dmpst begin do-busy end end } def
+  /detach { //dmp-env begin dmpst begin do-detach end end dmpst //dmp-flush exec
+            dmpst /DamageP null put dmpst /SubmitP null put dmpst /PendingAct null put } def
+  /paint-static { //dmp-env begin dmpst begin StaticCv do-paint end end } def
+  /paint-dynamic { //dmp-env begin dmpst begin DynCv do-paint end end } def
+  /root-canvas { dmpst /Root get } def
+  /static-canvas { dmpst /StaticCv get } def
+  /dynamic-canvas { dmpst /DynCv get } def
+  /set-theme { //dmp-env begin dmpst begin apply-theme dmg end end dmpst //dmp-flush exec } def
+classend def
+
+/presentation { << >> /new //DominoesBoard send } bind def

@@ -1,0 +1,404 @@
+%!PS
+% games/dominoes/tests/board_demo.ps: the dominoes presentation on its own.
+%
+% Run from the repository root:
+%   .tools/bin/pscat --read-root . --png out.png games/dominoes/tests/board_demo.ps
+% or choose a theme and a scene first:
+%   echo '/DemoTheme /midnight def /DemoScene /choice def (games/dominoes/tests/board_demo.ps) run' |
+%     .tools/bin/pscat --read-root . --png out.png -
+%
+% Names read if defined: /DemoTheme (a DominoThemes name), /DemoScene, /DemoSeat (a seat
+% or null for a spectator), /DemoRoom (a room id under rooms/, or null for a plain
+% backdrop), /DemoSeed, /DemoSteps.
+%
+% Every scene but the hand-written ones plays the real rules: a seeded Match, the
+% package's strategies, and the presentation fed with what a client of that match may
+% see: the observation of the demo's seat (or the spectator's), the legal actions of that
+% seat, and the events filtered by /events-for. Scenes:
+%   /sync       a mid-game table, the local seat to play (the gallery picture)
+%   /spectator  the same table for a spectator: backs only (run with /DemoSeat null)
+%   /deal       the deal in progress, a tile in the air
+%   /choice     a tile that fits both ends is chosen: two places are offered; then one is
+%               clicked and the action submitted is checked
+%   /keys       the same choice made from the keyboard
+%   /pass       the local seat must pass: the button, and a PASS tag on another seat
+%   /long       a worst-case line: 27 tiles in a snake (hand-written observation)
+%   /left-arm /right-arm   the same line grown from one end only
+%   /choice-click   /choice, then a click on the left place: the action submitted is checked
+%   /hidden-events  an event for another seat, and an unknown event, animate nothing
+%   /hand-over  the banner and the hands turned up
+%   /going-out  the tile that ends a hand in flight, then the banner (with /DemoHold
+%               defined the picture is the flight: no banner, no hand turned up yet)
+%   /heads-up   two seats, the boneyard face down
+%   /played-mid /played-done /played-sync   a tile in flight, after it, and /sync of the
+%               same observation (the last two must be the same picture)
+%   /detach     attach, animate, detach: nothing may be left
+%   /live       a whole match to 30 through the presentation, every event animated
+%   /perf       prints paint times
+% The page prints `demo: ok` or `demo: FAIL ...`.
+
+<< /PageSize [1280 800] >> setpagedevice
+(lib/oop.ps) run (lib/canvas.ps) run (lib/events.ps) run (lib/timeline.ps) run
+(sdk/base.ps) run (sdk/pkboardgame.ps) run
+
+/DemoTheme where { pop } { /DemoTheme /club def } ifelse
+/DemoScene where { pop } { /DemoScene /sync def } ifelse
+/DemoSeat where { pop } { /DemoSeat 0 def } ifelse
+/DemoSeed where { pop } { /DemoSeed 4 def } ifelse
+/DemoSteps where { pop } { /DemoSteps 100000 def } ifelse
+/DemoRoom where { pop } {
+  /DemoRoom (rooms/den/room.ps) status { pop pop pop pop (den) } { null } ifelse def
+} ifelse
+
+% The packages, loaded the way the kernel loads them: each in a dictionary of its own
+% that is not on the dictionary stack afterwards.
+/demo-game (games/dominoes/) (game.ps) gd-load-package def
+/demo-def demo-game /GameDefinition get def
+/demo-room DemoRoom null eq { null } {
+  (rooms/) DemoRoom gd-concat (/) gd-concat (room.ps) gd-load-package /RoomDefinition get
+} ifelse def
+/demo-box demo-room null eq { [ 40 150 760 560 ] } { demo-room /layout get /board get } ifelse def
+
+/demo-fails 0 def
+/demo-check { % bool string --
+  exch { pop } { (demo: FAIL ) print = /demo-fails demo-fails 1 add def } ifelse
+} def
+
+% ---- the application's side ---------------------------------------------------
+/demo-screen << /w 1280 /h 800 /rate 30
+  /draw { demo-room null eq {
+            0.13 0.10 0.09 setrgbcolor 0 0 1280 800 rectfill
+          } { demo-room /draw get exec } ifelse }
+>> /new Surface send def
+/demo-ev << /surface demo-screen /strict true >> /new Events send def
+/demo-tl << /rate 30 /strict true >> /new Timeline send def
+demo-screen /attach demo-tl send
+/demo-area << /x demo-box 0 get /y demo-box 1 get /w demo-box 2 get /h demo-box 3 get
+              /clips false /pickable false /tag (board-area) >> /new Canvas send def
+demo-area /adopt demo-screen send
+
+/refresh { /demo-refreshed demo-refreshed 1 add def } def
+/demo-refreshed 0 def
+/demo-submitted [ ] def
+/demo-damage 0 def
+/demo-board demo-game /presentation get exec def
+<< /parent demo-area /timeline demo-tl /events demo-ev /theme DemoTheme
+   /seat DemoSeat
+   % written as an application would write them: plain defs, and a call of a procedure
+   % whose name the presentation also uses inside its own dictionary
+   /submit { /demo-last exch def /demo-submitted [ demo-submitted aload pop demo-last ] def refresh }
+   /damage { /demo-damage demo-damage 1 add def }
+>> /attach demo-board send
+
+% ---- helpers -----------------------------------------------------------------------
+/demo-ticks { { /advance demo-screen send } repeat } def        % n --
+/demo-stage { /root-canvas demo-board send /toroot exch send } def   % design x y -- stage x y
+/demo-post { % name designx designy --
+  demo-stage 3 dict begin /py exch def /px exch def /nm exch def
+  << /Name nm /X px /Y py /Button 0 >> end /post demo-ev send
+} def
+/demo-click { 2 copy /Down 3 1 roll demo-post 1 demo-ticks /Up 3 1 roll demo-post 1 demo-ticks } def   % designx designy --
+/demo-key { 1 dict begin /ky exch def << /Name /Key /Key ky /Mods [ ] >> end /post demo-ev send } def   % keyname --
+/demo-char { 1 dict begin /ch exch def << /Name /Key /Key /Char /Char ch /Mods [ ] >> end /post demo-ev send } def   % string --
+/demo-settle { % --      run the clock until the presentation is not busy
+  /demo-n 0 def
+  { /busy? demo-board send not { exit } if 1 demo-ticks /demo-n demo-n 1 add def demo-n 200 gt { exit } if } loop
+} def
+
+% ---- a match and what the demo's seat may see of it ------------------------------------
+/demo-ids [ (a) (b) (c) (d) ] def
+/demo-me DemoSeat null eq { (nobody) } { demo-ids DemoSeat get } ifelse def
+/demo-viewer DemoSeat null eq { /spectator } { DemoSeat } ifelse def
+/demo-match { % seats target seed --      sets demo-m and demo-st
+  5 dict begin /sd exch def /tg exch def /ns exch def
+  /mk null def
+  demo-game /Strategies get { dup /id get /partner eq { /make get /mk exch def } { pop } ifelse } forall
+  /m << /definition demo-def /config << /seats ns /target tg >> /seed sd /id (demo) >> /new Match send def
+  0 1 ns 1 sub { dup demo-ids exch get /seat m send } for
+  m [ 0 1 ns 1 sub { /i exch def << /seed sd i add >> /mk load exec } for ]
+  end
+  /demo-st exch def /demo-m exch def
+} def
+/demo-obs { demo-me /observe demo-m send } def
+/demo-legal { demo-me /legal-for demo-m send } def
+/demo-show { demo-obs demo-legal /sync demo-board send } def
+/demo-phase { /state demo-m send /phase get } def
+/demo-turn { /state demo-m send /turn get } def
+% result animate? --      feed the events the demo's seat may be shown
+/demo-feed {
+  /demo-anim exch def
+  dup /ok get {
+    /events get demo-viewer /events-for demo-def send {
+      demo-obs demo-legal /on-event demo-board send
+      /demo-events demo-events 1 add def
+      demo-anim { demo-settle } if
+    } forall
+  } { pop /demo-stop true def } ifelse
+} def
+/demo-events 0 def /demo-stop false def
+% animate? --      one action of the match, by the strategies
+/demo-step { demo-m demo-st bg-play-step exch demo-feed } def
+% proc --      play, without animation, until proc answers true (or the match ends)
+/demo-until {
+  /demo-cond exch def
+  { /state demo-m send /terminal? demo-def send { exit } if
+    demo-cond { exit } if
+    demo-m demo-st bg-play-step pop } loop
+} def
+/demo-line-len { /state demo-m send /line get length } def
+% does the demo's seat hold a tile playable at both ends, or have to pass?
+/demo-two-ended { % -- tile true | false
+  null demo-legal { dup /type get /play eq { dup /end get /left eq { /tile get exch pop } { pop } ifelse } { pop } ifelse } forall
+  dup null eq { pop false } {
+    false demo-legal { dup /type get /play eq { dup /end get /right eq exch /tile get 3 index eq and or } { pop } ifelse } forall
+    { true } { pop false } ifelse
+  } ifelse
+} def
+% design position of tile t in the demo seat's hand (sorted heaviest first, as drawn)
+/demo-hand-x { % tile -- x
+  3 dict begin /tl exch def
+  /hd demo-obs /hand get def
+  /rk { dup length string cvs dup 1 get 48 sub 10 mul exch 2 get 48 sub add } def
+  /k 0 hd { rk tl rk gt { 1 add } if } forall def
+  k hd length 1 sub 2 div sub 40 mul 380 add
+  end
+} def
+
+% ---- hand-written observations: the longest lines -----------------------------------------
+% all 28 tiles in one chain (an Euler circuit of the double-six set), the last one held
+/demo-chain [ /t40 /t43 /t33 /t31 /t51 /t54 /t42 /t22 /t62 /t65 /t53 /t30 /t10 /t61 /t66 /t64 /t44 /t41
+               /t11 /t21 /t52 /t55 /t50 /t00 /t20 /t32 /t63 /t60 ] def
+/demo-long-obs { % origin -- observation     27 tiles on the table, seat 0 holds the last
+  8 dict begin /org exch def
+  /cur 0 def
+  /line [ 0 1 26 { /i exch def
+      /tl demo-chain i get def
+      tl dup length string cvs dup 1 get 48 sub /hi exch def 2 get 48 sub /lo exch def
+      /nx hi cur eq { lo } { hi } ifelse def
+      [ tl cur nx i 4 mod ] /cur nx def } for ] def
+  << /schema 1 /game /dominoes /variant /block /seats 4 /target 100 /teams [ [ 0 2 ] [ 1 3 ] ]
+     /phase /play /hand-number 3 /opening false /leader 0 /turn 0 /stock 0
+     /line line /origin org /passed [ [ ] [ 2 5 ] [ ] [ 6 ] ] /passes 0
+     /score [ 42 67 ] /result null /winner null
+     /viewer 0 /public false /counts [ 1 0 0 0 ] /ends [ 0 cur ] /hand [ /t60 ] >>
+  end
+} def
+/demo-long-legal [ << /type /play /tile /t60 /end /left >> << /type /play /tile /t60 /end /right >> ] def
+
+% ---- the scenes -----------------------------------------------------------------------
+/demo-scenes <<
+  /sync {
+    4 100 DemoSeed demo-match
+    { demo-phase /play eq { demo-turn 0 eq demo-line-len 9 ge and } { false } ifelse } demo-until
+    demo-show
+    demo-damage 0 gt (a sync asks for a repaint) demo-check
+    /demo-d0 demo-damage def 10 demo-ticks
+    demo-damage demo-d0 eq (no repaint is asked for while nothing changes) demo-check
+    /Move 380 70 demo-post 1 demo-ticks
+  }
+  /spectator {       % run with /DemoSeat null
+    4 100 DemoSeed demo-match
+    { demo-phase /play eq { demo-turn 0 eq demo-line-len 9 ge and } { false } ifelse } demo-until
+    demo-show
+    demo-legal length 0 eq (a spectator has no legal action) demo-check
+    380 70 demo-click 300 70 demo-click ( ) demo-char 1 demo-ticks /Tab demo-key 1 demo-ticks /Return demo-key 1 demo-ticks
+    (p) demo-char 1 demo-ticks
+    demo-submitted length 0 eq (a spectator submits nothing) demo-check
+    true demo-step true demo-step
+    demo-submitted length 0 eq (still nothing) demo-check
+  }
+  /deal {
+    4 100 DemoSeed demo-match
+    demo-show
+    17 { true demo-step } repeat
+    demo-m demo-st bg-play-step false demo-feed
+    2 demo-ticks
+    /busy? demo-board send (a dealt tile is an animation) demo-check
+  }
+  /choice {
+    4 100 DemoSeed demo-match
+    { demo-phase /play eq { demo-turn 0 eq { demo-two-ended { pop true } { false } ifelse } { false } ifelse } { false } ifelse } demo-until
+    demo-show
+    demo-two-ended { /demo-t exch def } { /demo-t null def } ifelse
+    demo-t null ne (a tile that fits both ends was found) demo-check
+    demo-t null ne {
+      demo-t demo-hand-x 70 demo-click
+      demo-submitted length 0 eq (the first click chooses the tile and submits nothing) demo-check
+      /demo-pic true def
+    } if
+  }
+  /choice-click {
+    demo-scenes /choice get exec
+    demo-t null ne {
+      % the places offered are where the definition would put the tile: click the left one
+      /demo-before demo-submitted length def
+      demo-ghost-left demo-click
+      demo-submitted length demo-before 1 add eq (a click on a marked place submits one action) demo-check
+      demo-submitted length 0 gt {
+        demo-submitted dup length 1 sub get
+        dup /tile get demo-t eq exch /end get /left eq and (it is that tile at the left end) demo-check
+        demo-legal demo-submitted dup length 1 sub get bg-member? (and an element of legal) demo-check
+      } if
+    } if
+  }
+  /keys {
+    4 100 DemoSeed demo-match
+    { demo-phase /play eq { demo-turn 0 eq { demo-two-ended { pop true } { false } ifelse } { false } ifelse } { false } ifelse } demo-until
+    demo-show
+    % Tab walks the playable tiles; Return on a two-ended tile asks for the end; Right changes it
+    /demo-tries 0 def
+    { /Tab demo-key 1 demo-ticks /Return demo-key 1 demo-ticks
+      demo-submitted length 0 gt { exit } if
+      /demo-sel { Sel } demo-peek def
+      demo-sel null ne { exit } if
+      /demo-tries demo-tries 1 add def demo-tries 8 gt { exit } if } loop
+    demo-submitted length 0 eq {
+      /Right demo-key 1 demo-ticks
+      { SelEnd } demo-peek /right eq (Right moves to the right end) demo-check
+      /Return demo-key 1 demo-ticks
+      demo-submitted length 1 eq { demo-submitted 0 get /end get /right eq } { false } ifelse (Return plays it there) demo-check
+    } if
+    demo-submitted length 1 eq { demo-legal demo-submitted 0 get bg-member? } { false } ifelse (the keyboard submits a legal action) demo-check
+  }
+  /pass {
+    4 100 DemoSeed demo-match
+    { demo-phase /play eq { demo-turn 0 eq { demo-legal 0 get /type get /pass eq } { false } ifelse } { false } ifelse } demo-until
+    demo-show
+    demo-legal length 1 eq (pass is the only action) demo-check
+    678 49 demo-click
+    demo-submitted length 1 eq { demo-submitted 0 get /type get /pass eq } { false } ifelse (the Pass button passes) demo-check
+    (p) demo-char 1 demo-ticks
+    demo-submitted length 2 eq (P passes) demo-check
+    ( ) demo-char 1 demo-ticks
+    demo-submitted length 3 eq (Space passes when passing is the only action) demo-check
+    /Move 678 49 demo-post 1 demo-ticks
+  }
+  /long { 13 demo-long-obs demo-long-legal /sync demo-board send
+          /Move 380 70 demo-post 1 demo-ticks }
+  /left-arm { 26 demo-long-obs demo-long-legal /sync demo-board send }
+  /right-arm { 0 demo-long-obs demo-long-legal /sync demo-board send }
+  /hand-over {
+    4 100 DemoSeed demo-match
+    { demo-phase /hand-over eq } demo-until
+    demo-show
+    demo-legal length 1 eq (next-hand is offered) demo-check
+    678 49 demo-click
+    demo-submitted length 1 eq { demo-submitted 0 get /type get /next-hand eq } { false } ifelse (the Next hand button) demo-check
+  }
+  % The tile that ends a hand: its event comes with an observation that already holds the
+  % result. The banner and the hands turned up wait until the tile has landed.
+  /going-out {
+    4 100 DemoSeed demo-match
+    /demo-r null def
+    { /demo-r demo-m demo-st bg-play-step def
+      demo-r /events get dup length 2 ge { dup 0 get /type get /played eq exch 1 get /type get /hand-won eq and } { pop false } ifelse
+      { exit } if
+      demo-obs demo-legal /sync demo-board send } loop
+    /demo-evs demo-r /events get demo-viewer /events-for demo-def send def
+    demo-obs /result get null ne (the observation already holds the result) demo-check
+    demo-evs 0 get demo-obs demo-legal /on-event demo-board send
+    5 demo-ticks
+    /busy? demo-board send (the last tile is in flight) demo-check
+    { shown-result null eq } demo-peek (the result is held back while it flies) demo-check
+    /DemoHold where { pop } {
+      demo-settle
+      { shown-result null ne } demo-peek (and shown once it has landed) demo-check
+      demo-evs 1 get demo-obs demo-legal /on-event demo-board send 8 demo-ticks
+    } ifelse
+  }
+  /heads-up {
+    2 100 DemoSeed demo-match
+    { demo-phase /play eq { demo-turn 0 eq demo-line-len 6 ge and } { false } ifelse } demo-until
+    demo-show
+  }
+  /played-mid {
+    4 100 DemoSeed demo-match
+    { demo-phase /play eq { demo-line-len 8 ge } { false } ifelse } demo-until
+    demo-show
+    { demo-m demo-st bg-play-step dup /events get 0 get /type get /played eq { false demo-feed exit } { pop } ifelse } loop
+    5 demo-ticks
+    /busy? demo-board send (a played tile is an animation) demo-check
+  }
+  /played-done {
+    4 100 DemoSeed demo-match
+    { demo-phase /play eq { demo-line-len 8 ge } { false } ifelse } demo-until
+    demo-show
+    { demo-m demo-st bg-play-step dup /events get 0 get /type get /played eq { false demo-feed exit } { pop } ifelse } loop
+    /demo-d0 demo-damage def
+    demo-settle
+    demo-n 4 ge demo-n 200 lt and (the animation runs for a while and ends) demo-check
+    demo-damage demo-d0 sub demo-n ge (a repaint is asked for on every tick of an animation) demo-check
+    5 demo-ticks
+  }
+  /played-sync {
+    4 100 DemoSeed demo-match
+    { demo-phase /play eq { demo-line-len 8 ge } { false } ifelse } demo-until
+    { demo-m demo-st bg-play-step /events get 0 get /type get /played eq { exit } if } loop
+    demo-show 5 demo-ticks
+  }
+  /hidden-events {   % an event that is not for this seat changes nothing and animates nothing
+    4 100 DemoSeed demo-match
+    demo-show
+    << /type /dealt-tile /seat 1 /tile /t66 /visible [ 1 ] >> demo-obs demo-legal /on-event demo-board send
+    /busy? demo-board send not (an event for another seat is not animated) demo-check
+    << /type /something-new /visible /all >> demo-obs demo-legal /on-event demo-board send
+    /busy? demo-board send not (an unknown event is not an animation) demo-check
+    null demo-obs null /on-event demo-board send
+  }
+  /detach {
+    4 100 DemoSeed demo-match
+    demo-show
+    demo-m demo-st bg-play-step false demo-feed 2 demo-ticks
+    /busy? demo-board send (busy before the detach) demo-check
+    /detach demo-board send
+    /busy? demo-board send not (not busy after the detach) demo-check
+    { kids length } demo-area send 0 eq (no canvas left under the parent) demo-check
+    /pending demo-tl send 0 eq (nothing left on the timeline) demo-check
+    5 demo-ticks
+    /Down 400 400 demo-post 1 demo-ticks
+  }
+  % a whole match through the presentation: every event of every action, animated
+  /live {
+    4 30 DemoSeed demo-match
+    demo-show
+    /live-n 0 def
+    { /state demo-m send /terminal? demo-def send { exit } if
+      live-n DemoSteps ge demo-stop or { exit } if
+      true demo-step /live-n live-n 1 add def } loop
+    demo-stop not (the match accepts every action) demo-check
+    demo-events 60 gt (events were played) demo-check
+    DemoSteps 100000 ge { /state demo-m send /terminal? demo-def send (the match was played to its end) demo-check } if
+    demo-show
+  }
+  /perf {
+    4 100 DemoSeed demo-match
+    { demo-phase /play eq { demo-turn 0 eq demo-line-len 16 ge and } { false } ifelse } demo-until
+    demo-show
+    /demo-time { % proc n -- ms-per-run
+      2 dict begin /n exch def /p exch def
+      realtime n { gsave p grestore } repeat realtime exch sub n div end
+    } def
+    /paint demo-screen send
+    (perf: table (static + dynamic), ms: ) print { /paint demo-area send } 40 demo-time =
+    (perf: static art only, ms: ) print { /paint-static demo-board send } 40 demo-time =
+    (perf: dynamic only, ms: ) print { /paint-dynamic demo-board send } 40 demo-time =
+    (perf: /sync (layout of the line), ms: ) print { demo-show } 40 demo-time =
+    (perf: a tick with the pointer moving (input + time, no paint), ms: ) print
+      { /Move 380 70 demo-post /advance demo-screen send } 40 demo-time =
+  }
+>> def
+
+% looking inside the presentation, for the checks only
+/demo-peek { % proc -- value     run with the presentation's state open
+  demo-game /dmp-env get begin { dmpst } demo-board send begin exec end end
+} def
+/demo-ghost-left { { GhostL dup 0 get exch 1 get } demo-peek } def
+
+demo-scenes DemoScene get exec
+
+/paint demo-screen send
+/errors demo-ev send length 0 eq (an event handler failed) demo-check
+/failures demo-tl send 0 eq (a timeline callback failed) demo-check
+count 0 eq (the operand stack is not empty) demo-check
+demo-fails 0 eq { (demo: ok ) print DemoScene = } if
+showpage
