@@ -1,0 +1,194 @@
+%!PS
+% Persona package check (docs/contracts/social.md section 1, runtime.md section 7).
+%   .tools/bin/pscat --read-root . --headless tests/personas/check.ps
+% Loads every personas/<id>/persona.ps with gd-load-package and prints one PASS or FAIL
+% line per persona, then a summary. A FAIL line is followed by its reasons.
+% Checks: /PersonaDefinition and its required keys; id = directory; traits in 0..1;
+% motion and play fields; every situation has >= 6 distinct, speakable lines (ASCII,
+% <= 18 words, one (%s) in /greet-known and none elsewhere); >= 6 well-formed
+% performances; policy; manifest [persona] avatar; and that cast/<avatar>/load.ps runs,
+% registers the actor, answers anchors and draws at 300 x 300.
+(sdk/base.ps) run
+<< /PageSize [300 300] >> setpagedevice
+
+/PC 60 dict def
+PC begin
+/situations [/greet-new /greet-known /own-good-roll /own-bad-roll /opp-good-roll /hit /got-hit
+  /double-offer /take /drop /win /lose /thinking /idle /farewell /spectate /fallback] def
+/required [/id /name /version /bio /speech-style /traits /motion /play /lines /performances /policy] def
+/trait-keys [/warmth /mischief /patience /talkativeness /competitiveness] def
+/motion-keys [/amplitude /speed /smile /period /lid] def
+/strategies << /random 1 /racer 1 /positional 1 >> def
+/kinds << /expression 1 /gesture 1 /mood 1 /state 1 >> def
+/expressions << /neutral 1 /happy 1 /sad 1 /angry 1 /fearful 1 /surprised 1 /disgusted 1 /skeptical 1 /dry 1 >> def
+/gestures << /nod 1 /shake 1 /tilt 1 /lean 1 /look-board 1 /look-player 1 /look-at 1 /shrug 1 /blink 1 >> def
+/states << /listening 1 /thinking 1 /speaking 1 /idle 1 >> def
+/moods << /bright 1 /quiet 1 /neutral 1 >> def
+
+/problems 0 def
+/notes 40 array def
+/cat { % s1 s2 -- s
+  2 copy length exch length add string     % s1 s2 new
+  dup 0 4 index putinterval                % s1 at 0
+  dup 3 index length 3 index putinterval   % s2 after it
+  3 1 roll pop pop
+} def
+/txt { dup type /stringtype ne { dup type /nametype eq { dup length string cvs } { 40 string cvs } ifelse } if } def
+/fail { % string --
+  problems 40 lt { notes problems 3 -1 roll put } { pop } ifelse
+  /problems problems 1 add def
+} def
+/number? { type dup /integertype eq exch /realtype eq or } def
+/unit? { dup number? { dup 0 ge exch 1 le and } { pop false } ifelse } def
+/has { % dict key (what) -- bool   records a failure when the key is missing
+  /hw exch def /hk exch def /hd exch def
+  hd hk known { true } { hw ( missing /) cat hk txt cat fail false } ifelse
+} def
+/words { % string -- n
+  /wn 0 def /inw false def
+  { 32 eq { /inw false def } { inw not { /wn wn 1 add def } if /inw true def } ifelse } forall
+  wn
+} def
+/slots { % string -- n   occurrences of %s
+  0 exch { (%s) search { pop pop exch 1 add exch } { pop exit } ifelse } loop
+} def
+/ascii? { true exch { dup 32 lt exch 126 gt or { pop false exit } if } forall } def
+/manifest-avatar { % (personas/id/) -- name | null     the [persona] avatar = "..." entry
+  (manifest.toml) cat
+  { (r) file } stopped { pop pop null } {
+    /mf exch def /found null def
+    { mf 400 string readline not { pop exit } if
+      (avatar = ") search { pop pop (") search { exch pop exch pop cvn /found exch def exit } { pop } ifelse } { pop } ifelse
+    } loop
+    mf closefile found
+  } ifelse
+} def
+
+/check-lines { % linesdict --
+  /L exch def
+  situations {
+    /k exch def
+    L k known not { (lines missing /) k txt cat fail } {
+      /a L k get def
+      a type /arraytype ne { (lines /) k txt cat ( is not an array) cat fail } {
+        a length 6 lt { (fewer than 6 lines for /) k txt cat fail } if
+        0 1 a length 1 sub { /i exch def /s a i get def
+          s type /stringtype ne { (non-string line in /) k txt cat fail } {
+            s length 0 eq { (empty line in /) k txt cat fail } if
+            s ascii? not { (non-ASCII line in /) k txt cat fail } if
+            s words 18 gt { (line over 18 words in /) k txt cat (: ) cat s cat fail } if
+            s slots k /greet-known eq { 1 } { 0 } ifelse ne { (wrong number of %s slots in /) k txt cat (: ) cat s cat fail } if
+            0 1 i 1 sub { a exch get s eq { (duplicate line in /) k txt cat (: ) cat s cat fail } if } for
+          } ifelse
+        } for
+      } ifelse
+    } ifelse
+  } forall
+} def
+
+/check-performances { % dict --
+  /Pf exch def
+  Pf length 6 lt { (fewer than 6 performances) fail } if
+  Pf { /cues exch def /pn exch def
+    cues type /arraytype ne { true } { cues length 0 eq } ifelse { (performance /) pn txt cat ( has no cues) cat fail } {
+      cues { /c exch def
+        c type /arraytype ne { true } { c length 5 ne } ifelse { (bad cue in /) pn txt cat fail } {
+          c 0 get type /integertype ne c 4 get type /integertype ne or
+          c 3 get number? not or c 1 get type /nametype ne or c 2 get type /nametype ne or
+          { (cue is not [int kind name number int] in /) pn txt cat fail } {
+            kinds c 1 get known not { (unknown cue kind in /) pn txt cat fail } {
+              << /expression expressions /gesture gestures /state states /mood moods >> c 1 get get
+              c 2 get known not { (unknown ) c 1 get txt cat ( /) cat c 2 get txt cat ( in /) cat pn txt cat fail } if
+            } ifelse
+            c 0 get 0 lt { (negative tick offset in /) pn txt cat fail } if
+          } ifelse
+        } ifelse
+      } forall
+    } ifelse
+  } forall
+} def
+
+/check-avatar { % avatarname stylename --
+  /sty exch def /av exch def
+  /dcount countdictstack def
+  { gsave
+    (cast/) av txt cat (/load.ps) cat run
+    Avatar begin
+      actors av known not { (avatar /) av txt cat ( not registered by its load.ps) cat fail } {
+        av sty resolveStyle pop
+        0 0 300 300 av sty << >> anchors length 5 ne { (anchors is not 5 points) fail } if
+        0 0 300 300 av sty << /expression /happy /gx -.4 >> draw
+        0 0 300 300 av sty << /expression /surprised /view 1 /transparent true >> draw
+      } ifelse
+    end
+    grestore
+  } stopped {
+    (avatar /) av txt cat ( failed to load or draw) cat fail
+    clear grestoreall
+  } if
+  countdictstack dcount sub { end } repeat
+} def
+
+/check { % (id) --
+  /pid exch def /problems 0 def
+  /root (personas/) pid cat (/) cat def
+  /dcount0 countdictstack def
+  { root (persona.ps) gd-load-package } stopped {
+    clear countdictstack dcount0 sub { end } repeat
+    (persona.ps failed to load) fail
+  } {
+    /pkg exch def
+    pkg /PersonaDefinition known not { (no /PersonaDefinition left in the package dict) fail } {
+      /D pkg /PersonaDefinition get def
+      /complete true def
+      required { D exch (definition) has not { /complete false def } if } forall
+      complete {
+        D /id get txt pid ne { (id differs from the directory name) fail } if
+        D /name get type /stringtype ne { (name is not a string) fail } if
+        D /version get type /stringtype ne { (version is not a string) fail } if
+        D /bio get dup type /stringtype ne { pop (bio is not a string) fail } { length 40 lt { (bio too short) fail } if } ifelse
+        D /speech-style get dup type /stringtype ne { pop (speech-style is not a string) fail } { length 20 lt { (speech-style too short) fail } if } ifelse
+        trait-keys { D /traits get exch (traits) has pop } forall
+        D /traits get { unit? not { txt (trait out of 0..1: /) exch cat fail } { pop } ifelse } forall
+        motion-keys { dup D /motion get exch (motion) has
+          { D /motion get exch get number? not { (motion value is not a number) fail } if } { pop } ifelse } forall
+        D /play get /backgammon (play) has {
+          /B D /play get /backgammon get def
+          [/strategy /level /risk /cube] { B exch (play /backgammon) has pop } forall
+          B /strategy known { strategies B /strategy get known not { (unknown strategy) fail } if } if
+          B /level known { B /level get number? not { (level is not a number) fail } if } if
+          B /risk known { B /risk get unit? not { (risk out of 0..1) fail } if } if
+          B /cube known { B /cube get unit? not { (cube out of 0..1) fail } if } if
+        } if
+        D /lines get check-lines
+        D /performances get check-performances
+        [/remember /topics-avoid /max-words] { D /policy get exch (policy) has pop } forall
+        % avatar: the manifest names it; the definition may repeat it
+        /av root manifest-avatar def
+        av null eq { (manifest.toml has no [persona] avatar) fail } {
+          D /avatar known { D /avatar get av ne { (definition /avatar differs from manifest avatar) fail } if } if
+          av D /style known { D /style get } { /auto } ifelse check-avatar
+        } ifelse
+      } if
+    } ifelse
+  } ifelse
+  problems 0 eq { (PASS ) print pid print
+    (  \() print D /name get print (, avatar ) print av txt print (, ) print
+    0 D /lines get { exch pop length add } forall txt print ( lines, ) print
+    D /performances get length txt print ( performances\)) =
+  } {
+    (FAIL ) print pid =
+    0 1 problems 40 gt { 39 } { problems 1 sub } ifelse { (  - ) print notes exch get = } for
+  } ifelse
+  problems 0 eq
+} def
+end
+
+/persona-ids [ (professor) (sophia) (pekoe) (pip) (vesper) (orbit) ] def
+/passed 0 def /failed 0 def
+persona-ids {
+  PC begin check end { /passed passed 1 add def } { /failed failed 1 add def } ifelse
+} forall
+(personas: ) print passed 10 string cvs print ( passed, ) print failed 10 string cvs print ( failed) =
+failed 0 eq { (RESULT PASS) = } { (RESULT FAIL) = } ifelse
+showpage

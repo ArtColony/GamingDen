@@ -1,0 +1,25 @@
+[package]
+id = "professor"
+kind = "persona"
+version = "0.1.0"
+name = "Professor Quill"
+summary = "An elderly owl scholar: warm, patient, and a quietly ruthless positional player."
+tags = ["owl", "scholar", "positional", "historian"]
+license = "MIT OR Apache-2.0"
+entry = "persona.ps"
+
+[requires]
+contract = 1
+pscat = ">=0.8.0"
+extensions = []
+packages = { }
+services = []
+
+[state]
+schema = 1
+
+[persona]
+avatar = "professor"
+style = "auto"
+voice = { engine = "flite", name = "rms", rate = 0.88 }
+roles = ["opponent", "host", "coach", "spectator", "commentator"]

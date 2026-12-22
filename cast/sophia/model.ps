@@ -1,0 +1,99 @@
+Avatar begin
+% Sophia, a mathematician and tournament player: auburn top knot, a pencil through it, a die on a chain
+actors /sophia <<
+ /big {0 -72 translate 1.1 dup scale 0 72 translate}
+ /faceFrame {big yaw 9 mul 0 translate 1 yaw .1 mul sub 1 scale}
+ /prop [0 -134] /compatible << /silk true /print true /bounce true >>
+ /preferred /silk /bg 16#F1E2C6 /halo 16#F4B94E /trim 16#2B3F6B
+ /sep 30 /eyeY 6 /mouthY -45
+ /skin {16#F4C6A0 rgb} /shade {16#E3A27C rgb} /hair {16#B5452B rgb} /lock {16#7E2B22 rgb}
+ /glint {16#E0703F rgb} /knit {16#2D50BE rgb} /rib {16#1F3A94 rgb}
+ /face {-67 18 M -68 104 68 104 67 18 C 66 -22 50 -54 yaw 20 mul 26 add -73 C
+   yaw 22 mul 12 add -85 yaw 22 mul 12 sub -85 yaw 16 mul 26 sub -73 C -50 -54 -66 -22 -67 18 C closepath}
+ /torso {
+  knit -118 -180 M -114 -134 -92 -112 -30 -94 C 30 -94 L 92 -112 114 -134 118 -180 C paint
+  rib {84 -180 M 86 -160 82 -146 76 -136 C 2.4 S} both
+  shade -24 -40 M -25 -92 L 0 -104 L 25 -92 L 24 -40 L F
+  16#CF8A66 rgb -24 -62 M -8 -80 12 -80 24 -64 C 24 -92 L 0 -104 L -24 -92 L F
+  16#3D62D6 rgb -25 -82 M -12 -89 12 -89 25 -82 C 32 -100 L 15 -111 -15 -111 -33 -100 C closepath paint
+  rib -18 -88 M -20 -105 L 2 S -6 -90 M -7 -108 L 2 S 6 -90 M 7 -108 L 2 S 18 -88 M 20 -105 L 2 S
+  gold -31 -103 M -22 -118 -8 -126 0 -128 C 8 -126 22 -118 31 -103 C 2 S
+  gsave 0 -134 translate 45 rotate
+   ink -9.5 -9.5 19 19 rectfill milk -8 -8 16 16 rectfill
+   ink -4 -4 1.9 disk 4 4 1.9 disk 0 0 1.9 disk -4 4 1.9 disk 4 -4 1.9 disk grestore
+ }
+ /eye {
+  gsave side 1 scale
+   /eh openEye 12.5 mul def
+   eh 1.5 gt {
+    16#FFFBF4 rgb -17 -1 M -9 eh 1.1 mul 6 eh 1.3 mul 17 3 C 9 eh -.95 mul -7 eh -.9 mul -17 -1 C
+    closepath gsave fill grestore gsave clip newpath
+    side gx 5.5 mul yaw 2.5 mul sub mul gy 4 mul 1 add translate
+    ink 0 0 10.5 disk 16#3F8A63 rgb 0 0 8.6 disk 16#2B6B4B rgb 0 2 8.6 5 oval ink 0 0 4.6 disk
+    1 setgray side -3.2 mul 4.5 2.7 disk
+    grestore newpath
+   } if
+   ink -19 -2 M -7 eh 1.55 mul 7 eh 1.55 mul 25 9 C 18 2 L
+   7 eh 2.5 sub -7 eh 2.5 sub -19 -2 C F
+   eh 4 gt {16#D08B66 rgb 6 eh -.8 mul M 11 eh -.75 mul 15 eh -.45 mul 17 -1 C 1.6 S} if
+   0 raise 11 mul 25 add translate raise dup 0 lt {-15}{-5} ifelse mul rotate
+   16#5A261E rgb -20 -6 M -20 3 L -6 10 10 11 26 1 C 13 4 0 1 -20 -6 C F
+  grestore
+ }
+ /head {
+  % top knot and pencil, behind the skull
+  gsave big
+  gsave yaw 9 mul -12 translate
+   lock 14 110 34 32 oval hair 14 112 31 29 oval
+   lock 14 112 M 2 124 26 134 34 116 C 40 102 18 96 12 110 C 3 S
+   glint -8 124 M 0 134 14 138 24 134 C 3 S
+   gsave 14 112 translate 22 rotate
+    16#F3C433 rgb -58 -4.5 M 46 -4.5 L 46 4.5 L -58 4.5 L F
+    16#D9A21F rgb -58 -4.5 104 3 rectfill
+    16#E9D2B0 rgb 46 -4.5 M 60 0 L 46 4.5 L F ink 55 -1.6 M 61 0 L 55 1.6 L F
+    16#B9BEC8 rgb -64 -4.5 7 9 rectfill 16#F08C8C rgb -72 -4.5 9 9 rectfill
+   grestore
+   hair -16 96 M -4 124 34 124 42 96 C F
+  grestore
+  {gsave yaw -9 mul 0 translate
+    skin 67 -2 10 16 oval shade 68 -2 5 10 oval
+    gold 69 -22 6.5 disk skin 69 -22 3.2 disk grestore} both
+  skin face paint
+  gsave face clip newpath shade 106 yaw 8 mul sub -30 50 96 oval grestore
+  grestore
+  gsave faceFrame
+   {gsave 42 -22 translate 16#F2A48F rgb 0 0 13 7 oval engrave grestore} both
+   16#CE8862 rgb [[-30 -12] [-22 -17] [-36 -19] [24 -13] [32 -18] [18 -18]]
+    {aload pop 1.7 disk} forall
+   pair
+   16#CF8A66 rgb yaw 20 mul 3 add -4 M yaw 22 mul 9 add -14 yaw 22 mul 10 add -22 yaw 22 mul 2 add -24 C
+   yaw 22 mul 3 sub -25 L 2.8 S
+   % mouth
+   gsave yaw 22 mul mouthY translate 1 roundness .5 mul sub yaw .1 mul sub 1 scale
+    /cl smile 9 mul asym 3 mul sub def /cr smile 9 mul asym 3 mul add def /dp jaw 22 mul def
+    jaw .04 gt {
+     16#5A1E2A rgb -19 cl M -14 -3 dp sub 14 -3 dp sub 19 cr C 9 -1 -9 -1 -19 cl C
+     closepath gsave fill grestore gsave clip newpath
+     16#E86A6A rgb 0 dp -.9 mul 3 sub 12 dp .42 mul oval
+     1 setgray 0 1 15 5.2 oval grestore newpath
+    } if
+    16#DA6A5E rgb -19 cl M -14 -3 dp sub 14 -3 dp sub 19 cr C
+    13 -11 dp sub -13 -11 dp sub -19 cl C F
+    16#C04A42 rgb -20 cl M -11 cl .3 mul 5 add -5 6 0 3.5 C 5 6 11 cr .3 mul 5 add 20 cr C
+    9 -2 -9 -2 -20 cl C F
+    jaw .04 le {16#8A2C2E rgb -19 cl M -9 -2 9 -2 19 cr C 2 S} if
+   grestore
+  grestore
+  % hair cap with a side-swept fringe
+  big
+  hair -70 4 M -84 70 -44 108 4 106 C 52 104 82 66 70 4 C
+  72 30 66 52 52 68 C 46 76 38 80 yaw 10 mul 30 add 80 C
+  yaw 10 mul 4 add 62 -40 50 -60 22 C -66 14 -68 8 -70 4 C paint
+  glint yaw 10 mul 22 add 90 M -10 88 -38 72 -54 44 C 3.2 S
+  lock yaw 10 mul 30 add 80 M yaw 10 mul 34 add 90 32 98 26 104 C 2.6 S
+  lock yaw 10 mul 8 add 82 M -16 78 -38 62 -50 40 C 2.4 S
+  hair -62 30 M -80 12 -68 -14 -76 -40 C 5 S
+  hair 66 30 M 76 14 70 0 74 -12 C 4.5 S
+ }
+>> put
+end

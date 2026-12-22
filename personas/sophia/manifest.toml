@@ -1,0 +1,25 @@
+[package]
+id = "sophia"
+kind = "persona"
+version = "0.1.0"
+name = "Sophia"
+summary = "A sharp, witty mathematician and tournament player who teases gently and loves the numbers."
+tags = ["human", "mathematician", "coach", "commentator"]
+license = "MIT OR Apache-2.0"
+entry = "persona.ps"
+
+[requires]
+contract = 1
+pscat = ">=0.8.0"
+extensions = []
+packages = { }
+services = []
+
+[state]
+schema = 1
+
+[persona]
+avatar = "sophia"
+style = "auto"
+voice = { engine = "flite", name = "slt", rate = 1.0 }
+roles = ["spectator", "commentator", "coach", "opponent", "host"]

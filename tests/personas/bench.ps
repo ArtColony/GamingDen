@@ -1,0 +1,19 @@
+%!PS
+% Avatar draw cost at 300 x 300, 1x: 30 varied draws per character after one warm-up draw.
+%   .tools/bin/pscat --read-root . --headless tests/personas/bench.ps
+% Prints milliseconds per draw. Budget: about 8 ms, so four actors animate at 30 fps.
+<< /PageSize [300 300] >> setpagedevice
+[ [/professor (cast/professor/load.ps)] [/sophia (cast/sophia/load.ps)] [/pekoe (cast/pekoe/load.ps)]
+  [/companion (cast/companion/load.ps)] [/concierge (cast/concierge/load.ps)] [/machine (cast/machine/load.ps)] ]
+{ aload pop run /id exch def
+  Avatar begin
+    0 0 300 300 id /auto << /expression /happy >> draw
+    /t0 realtime def
+    0 1 29 { /i exch def
+      0 0 300 300 id /auto << /expression /happy /gx i 15 sub 15 div /jaw i 30 div
+        /tilt i 15 sub 30 div /blink i 10 mod 0 eq {1}{0} ifelse >> draw } for
+    /t1 realtime def
+    id 20 string cvs print ( ) print t1 t0 sub 30 div 100 mul round 100 div 20 string cvs print ( ms/draw) =
+  end
+} forall
+showpage

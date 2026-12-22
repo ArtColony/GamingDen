@@ -1,0 +1,25 @@
+[package]
+id = "pekoe"
+kind = "persona"
+version = "0.1.0"
+name = "Pekoe"
+summary = "A tiny, cheerful tea-kettle spirit who runs first and thinks later."
+tags = ["kettle", "spirit", "racer", "commentator"]
+license = "MIT OR Apache-2.0"
+entry = "persona.ps"
+
+[requires]
+contract = 1
+pscat = ">=0.8.0"
+extensions = []
+packages = { }
+services = []
+
+[state]
+schema = 1
+
+[persona]
+avatar = "pekoe"
+style = "auto"
+voice = { engine = "flite", name = "kal16", rate = 1.1 }
+roles = ["commentator", "spectator", "opponent", "host"]

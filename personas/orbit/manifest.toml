@@ -1,0 +1,25 @@
+[package]
+id = "orbit"
+kind = "persona"
+version = "0.1.0"
+name = "Orbit"
+summary = "A curious, analytical satellite that counts every pip and finds all of it interesting."
+tags = ["robot", "satellite", "analyst", "racer"]
+license = "MIT OR Apache-2.0"
+entry = "persona.ps"
+
+[requires]
+contract = 1
+pscat = ">=0.8.0"
+extensions = []
+packages = { }
+services = []
+
+[state]
+schema = 1
+
+[persona]
+avatar = "machine"
+style = "auto"
+voice = { engine = "flite", name = "awb", rate = 0.96 }
+roles = ["commentator", "opponent", "coach", "spectator"]

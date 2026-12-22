@@ -1,0 +1,83 @@
+Avatar begin
+% Pekoe, a tea-kettle spirit in celadon enamel, simmering on a little iron brazier
+actors /pekoe <<
+ /faceFrame {yaw 18 mul 0 translate 1 yaw .1 mul sub 1 scale}
+ /prop [0 -134] /compatible << /bounce true /print true /silk true >>
+ /preferred /bounce /bg 16#5A2118 /halo 16#A5452B /trim 16#FFD9A0
+ /sep 37 /eyeY 4 /mouthY -32
+ /glaze {16#7FD1B5 rgb} /sheen {16#B9ECD8 rgb} /deep {16#4FA78F rgb}
+ /copper {16#CC7239 rgb} /burnt {16#8E4527 rgb} /iron {16#2B2330 rgb} /cast {16#4B4056 rgb}
+ /pot {0 74 M -58 74 -102 42 -102 -6 C -102 -50 -72 -80 -32 -80 C 32 -80 L
+   72 -80 102 -50 102 -6 C 102 42 58 74 0 74 C closepath}
+ /torso {
+  % glow between brazier and kettle
+  16#FF8A3A rgb 0 -86 62 12 oval 16#FFD166 rgb 0 -86 40 7 oval
+  iron -78 -92 M -66 -180 L 66 -180 L 78 -92 L paint
+  cast -70 -100 M -60 -180 L -40 -180 L -48 -100 L F
+  copper -84 -86 M 84 -86 L 80 -100 L -80 -100 L paint
+  16#F3A66B rgb -76 -90 M -20 -90 L 3 S
+  % ember window
+  ink -34 -168 M -34 -128 -18 -112 0 -112 C 18 -112 34 -128 34 -168 C F
+  gsave -30 -166 M -30 -130 -16 -116 0 -116 C 16 -116 30 -130 30 -166 C closepath clip newpath
+   16#E8501F rgb -40 -180 80 80 rectfill
+   16#FF8A3A rgb 0 -158 26 26 oval 16#FFD166 rgb 0 -160 14 16 oval
+   16#FFF3C4 rgb 0 -162 6 8 oval
+   iron -11 -180 M -11 -110 L 3.5 S 11 -180 M 11 -110 L 3.5 S
+  grestore
+  16#FFD166 rgb 0 -134 4 gem
+ }
+ /eye {
+  gsave gx 5 mul yaw 2 mul sub gy 4 mul translate
+   /tall openEye dup 1.5 gt {pop 1.5} if 16 mul def
+   openEye .16 gt {
+    ink 0 0 11.5 tall oval
+    1 setgray -3.6 tall .36 mul 4.2 tall 16 div dup 1 gt {pop 1} if 4.2 mul oval
+    3.4 tall -.4 mul 1.9 disk
+   }{ink -12 1 M -5 -6 5 -6 12 1 C 3.6 S} ifelse
+  grestore
+  gsave 0 29 raise 9 mul add translate side 1 scale raise -22 mul rotate
+   ink -13 -3 M -5 5 6 5 14 -2 C 4.6 S grestore
+ }
+ /head {
+  % handle, behind the pot
+  gsave 1 yaw .06 mul sub 1 scale
+   copper -66 50 M -66 150 66 150 66 50 C 9 S
+   16#4A2A24 rgb -37 109 M -18 128 18 128 37 109 C 14 S
+   16#8E5A3E rgb [-24 -8 8 24] {dup abs .16 mul 119 exch sub 2 copy 6 sub M exch 4 add exch 6 add L 2.4 S} forall
+  grestore
+  % spout and its steam
+  gsave 92 0 translate 1 yaw .28 mul sub 1 scale -92 0 translate
+   glaze 84 -46 M 114 -42 126 0 136 44 C 119 51 L 114 26 106 16 90 16 C closepath paint
+   deep 92 -44 M 114 -38 124 0 132 38 C 3 S
+   burnt 127.5 48 9.5 4.5 oval ink 127.5 48 6 2.4 oval
+  grestore
+  gsave yaw -9.9 mul 0 translate
+   milk /puff 1 jaw .45 mul add def
+   129 66 breath 3 mul add 6.5 puff mul disk
+   122 84 breath 5 mul add 10 puff mul disk
+   131 98 breath 6 mul add 7.5 puff mul disk
+   124 116 breath 8 mul add 5 puff mul disk
+  grestore
+  glaze pot paint
+  gsave pot clip newpath
+   deep 0 -122 150 62 oval
+   sheen gsave -52 40 translate 28 rotate 0 0 34 12 oval grestore -84 12 5 9 oval
+   burnt -110 -84 220 9 rectfill copper -110 -76 220 3 rectfill
+  grestore
+  % lid and knob
+  deep -48 70 M -40 96 40 96 48 70 C F
+  glaze -44 72 M -36 94 36 94 44 72 C F
+  sheen -30 80 M -24 87 -14 89 -4 89 C 3 S
+  copper 0 71 50 6 oval burnt 0 96 6 5 oval copper 0 103 11 9 oval 16#F3A66B rgb -4 106 3 disk
+  gsave faceFrame
+   % a painted tea sprig
+   16#2F7C68 rgb 52 44 M 60 50 70 50 76 44 C 2.6 S
+   gsave 62 50 translate 30 rotate 0 6 5 8 oval grestore
+   gsave 72 48 translate -35 rotate 0 6 4.5 7 oval grestore
+   {gsave 62 -20 translate 16#FF9B86 rgb 0 0 14 8 oval engrave grestore} both
+   pair
+   gsave 0 mouthY translate 1.3 dup scale 0 mouthY neg translate lips grestore
+  grestore
+ }
+>> put
+end

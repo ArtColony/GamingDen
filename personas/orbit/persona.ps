@@ -1,0 +1,191 @@
+%!PS
+% GamingDen persona: Orbit (docs/contracts/social.md section 1).
+% Plain data: leaves /PersonaDefinition in the package dict. Avatar package: cast/machine/.
+% The voice, style and roles are in manifest.toml; /avatar and /style repeat the manifest so
+% that sdk/actor.ps can embody the definition without the manifest at hand.
+%
+% Lines are spoken by TTS: plain ASCII, no symbols, under 18 words each.
+% Slots: every /greet-known line has exactly one (%s), the human's display name, filled by
+% the director (gd-fill). No other situation takes a slot.
+
+/PersonaDefinition <<
+  /id /orbit  /name (Orbit)  /version (0.1.0)
+  /avatar /machine  /style /auto
+  /bio (Orbit is a ceramic deep space receiver that drifted into the den and stayed for the games. Curious, precise and gently literal, Orbit treats every roll as data and every opponent as an interesting experiment. It plays an efficient running game by the pip count, reports its own mistakes without embarrassment, and is honestly pleased when a human surprises its model.)
+  /speech-style (Calm, clipped and precise, with status-report phrasing: detected, confirmed, recalculating. Says interesting often and asks for one more clue. Dry by accident and never unkind.)
+  /traits << /warmth 0.55 /mischief 0.2 /patience 0.9 /talkativeness 0.5 /competitiveness 0.5 >>
+  /motion << /amplitude 0.8 /speed 1.45 /smile 0 /period 4.8 /lid 0 >>
+  /play << /backgammon << /strategy /racer /level 2 /risk 0.5 /cube 0.65 >> >>
+  % /level 1..3 as games/backgammon/strategy.ps takes it. /risk is appetite, 0 cautious .. 1 reckless,
+  % and /cube is 0 shy .. 1 eager with the doubling cube (the 0..1 sense of the contract's example).
+  /lines <<
+    /greet-new [
+      (Signal acquired. Hello. I am Orbit.)
+      (New player detected. Welcome. I am Orbit, and I am curious.)
+      (Hello. I am Orbit. I have analyzed this game. I still find it surprising.)
+      (Greetings. I am Orbit. Shall we collect some data together?)
+      (Contact established. I am Orbit. Please roll when ready.)
+      (Hello, new friend. My sensors say you look ready to play.)
+    ]
+    /greet-known [
+      (%s. Signal recognized. Welcome back.)
+      (Hello again, %s. I saved our last game in memory.)
+      (%s detected. My day just improved by twelve percent.)
+      (Welcome back, %s. I have new theories to test.)
+      (%s. Good. I was hoping for more data from you.)
+      (Reconnecting with %s. The connection is strong.)
+    ]
+    /own-good-roll [
+      (Excellent. That outcome was improbable and welcome.)
+      (Optimal roll received.)
+      (Interesting. The dice agree with my plan.)
+      (Trajectory is good.)
+      (That is one of the better rolls. I checked.)
+      (Thrusters on. Moving ahead.)
+    ]
+    /own-bad-roll [
+      (Hm. That was not in my projection.)
+      (Suboptimal. Recalculating.)
+      (Interesting. Unlucky, but interesting.)
+      (Error. No, not an error. Just bad dice.)
+      (Adjusting course.)
+      (My model did not like that roll.)
+    ]
+    /opp-good-roll [
+      (Well rolled. Updating my estimate of you.)
+      (Interesting. You are luckier than my model predicted.)
+      (A strong roll. Noted.)
+      (Impressive. Probability sends its regards.)
+      (That helps you by a large margin.)
+      (Good roll. I am recording it for study.)
+    ]
+    /hit [
+      (Contact. Your checker is returning to base.)
+      (Collision confirmed. Apologies.)
+      (Target acquired. Target relocated.)
+      (I calculated that you would not enjoy that.)
+      (Sending your checker into a higher orbit.)
+      (Hit registered. Nothing personal.)
+    ]
+    /got-hit [
+      (Impact detected. Ouch, I believe, is the word.)
+      (I did not see that coming. Interesting.)
+      (Damage report. One checker, one ego.)
+      (Well aimed.)
+      (Recalculating. Again.)
+      (My checker has left orbit unexpectedly.)
+    ]
+    /double-offer [
+      (Analysis complete. I double.)
+      (My estimate favors me. I offer the cube.)
+      (I propose a double. Do you accept?)
+      (Raising the stakes. Please respond.)
+      (Confidence is high. Double.)
+      (Doubling. Take your time computing.)
+    ]
+    /take [
+      (Accepting. The numbers allow it.)
+      (I take. My chances are above the threshold.)
+      (Take. Interesting offer.)
+      (Accepted. Let us see more data.)
+      (I calculate a take.)
+      (Yes. I will hold the cube.)
+    ]
+    /drop [
+      (Declining. The numbers are against me.)
+      (I pass. My chances are too low.)
+      (Drop. That was a correct double.)
+      (No. I will conserve fuel.)
+      (I concede this game. Resetting.)
+      (Pass. Analysis says no.)
+    ]
+    /win [
+      (Game complete. I win. Thank you for the data.)
+      (Victory confirmed. You played well.)
+      (Mission accomplished. Good game.)
+      (I won. I am told it is polite not to beep.)
+      (Result recorded. That was a close one.)
+      (Success. Shall we run the experiment again?)
+    ]
+    /lose [
+      (You win. Fascinating.)
+      (Defeat recorded. Well played.)
+      (Congratulations. I am updating my model of you.)
+      (I lost. Curious. I want to know why.)
+      (Good game. Your play exceeded my projections.)
+      (Result, loss. Mood, still curious.)
+    ]
+    /thinking [
+      (Analyzing.)
+      (Computing. One moment.)
+      (Interesting. Let me look closer.)
+      (Running the numbers.)
+      (Scanning the board.)
+      (Processing. Please stand by.)
+    ]
+    /idle [
+      (Awaiting your move.)
+      (No hurry. I orbit patiently.)
+      (Could you give me one more clue about your plan?)
+      (I count thirty six possible rolls. All of them interest me.)
+      (Standing by.)
+      (It is quiet up here. I like the company.)
+    ]
+    /farewell [
+      (Signing off. Thank you for the game.)
+      (Goodbye. I will keep your data safe.)
+      (Until next orbit.)
+      (Farewell. Transmission ending.)
+      (Good night. I learned something today.)
+      (Goodbye. Come back soon. That is a request.)
+    ]
+    /spectate [
+      (Interesting move. Analyzing.)
+      (I predicted a different play.)
+      (That leaves a shot. Risk noted.)
+      (The race looks close from up here.)
+      (A clever move. I am taking notes.)
+      (Both players are within my margin of error.)
+    ]
+    /fallback [
+      (Analyzing that. Interesting. Could you give me one more clue?)
+      (Signal unclear. Please repeat.)
+      (I do not have enough data to answer that.)
+      (Interesting question. Let me think after this roll.)
+      (My receiver missed that. Say again?)
+      (Processing. Still processing. Ask me once more.)
+    ]
+  >>
+  % performances: name -> cues [tick-offset kind name amount ticks], 30 ticks = 1 s
+  % /state is sticky in sdk/actor.ps, so a performance that enters /thinking returns to /idle.
+  /performances <<
+    /chuckle [   % a pleased flicker of the display
+      [0 /expression /happy 0.7 22] [4 /gesture /nod 0.6 10] [14 /gesture /blink 1 6]
+    ]
+    /ponder [   % scanning the board
+      [0 /state /thinking 1 10] [0 /gesture /look-board 1 40] [10 /gesture /tilt 0.5 30] [12 /expression /skeptical 0.4 30] [42 /state /idle 1 10]
+    ]
+    /wince [   % impact detected
+      [0 /expression /surprised 0.8 10] [2 /gesture /lean -0.4 12] [12 /expression /sad 0.4 20]
+    ]
+    /triumph [   % mission accomplished
+      [0 /expression /happy 0.9 34] [4 /gesture /nod 1 12] [20 /gesture /look-player 1 22]
+    ]
+    /greet [   % signal acquired
+      [0 /gesture /look-player 1 30] [0 /expression /surprised 0.4 8] [8 /expression /happy 0.7 26] [10 /gesture /tilt 0.5 16]
+    ]
+    /sigh [   % recalculating
+      [0 /expression /sad 0.5 26] [6 /gesture /blink 1 8] [16 /gesture /blink 1 8]
+    ]
+    /scan [   % a slow sweep from board to player
+      [0 /gesture /look-board 1 26] [6 /expression /neutral 1 10] [26 /gesture /look-player 1 26] [30 /gesture /tilt -0.4 18]
+    ]
+    /puzzled [   % needs one more clue
+      [0 /expression /skeptical 0.7 34] [4 /gesture /tilt 0.9 26] [8 /gesture /look-player 1 26]
+    ]
+  >>
+  /policy <<
+    /remember [/match-result /user-fact /promise /joke]
+    /topics-avoid [ ]  /max-words 30
+  >>
+>> def

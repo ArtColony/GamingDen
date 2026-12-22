@@ -1,0 +1,25 @@
+[package]
+id = "pip"
+kind = "persona"
+version = "0.1.0"
+name = "Pip"
+summary = "A mischievous, kind red panda courier who plays fast and apologises later."
+tags = ["red panda", "courier", "racer", "playful"]
+license = "MIT OR Apache-2.0"
+entry = "persona.ps"
+
+[requires]
+contract = 1
+pscat = ">=0.8.0"
+extensions = []
+packages = { }
+services = []
+
+[state]
+schema = 1
+
+[persona]
+avatar = "companion"
+style = "auto"
+voice = { engine = "flite", name = "slt", rate = 1.12 }
+roles = ["opponent", "spectator", "commentator", "host"]

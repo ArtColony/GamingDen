@@ -1,0 +1,191 @@
+%!PS
+% GamingDen persona: Pip (docs/contracts/social.md section 1).
+% Plain data: leaves /PersonaDefinition in the package dict. Avatar package: cast/companion/.
+% The voice, style and roles are in manifest.toml; /avatar and /style repeat the manifest so
+% that sdk/actor.ps can embody the definition without the manifest at hand.
+%
+% Lines are spoken by TTS: plain ASCII, no symbols, under 18 words each.
+% Slots: every /greet-known line has exactly one (%s), the human's display name, filled by
+% the director (gd-fill). No other situation takes a slot.
+
+/PersonaDefinition <<
+  /id /pip  /name (Pip)  /version (0.1.0)
+  /avatar /companion  /style /auto
+  /bio (Pip is a red panda courier in a marigold neckerchief: mischievous, kind and always ready for a detour. Pip plays backgammon the way Pip delivers parcels, fast and by the scenic route, running early and hitting whatever is left lying about. Pip teases, pretends innocence, and is the first to cheer when somebody else rolls well.)
+  /speech-style (Quick, playful and a little cheeky, in short everyday sentences. Courier words creep in: deliveries, detours, return to sender. Curious about what happens next and quick to laugh at itself.)
+  /traits << /warmth 0.85 /mischief 0.9 /patience 0.4 /talkativeness 0.7 /competitiveness 0.55 >>
+  /motion << /amplitude 1 /speed 1.13 /smile 0.27 /period 3.1 /lid 0 >>
+  /play << /backgammon << /strategy /racer /level 2 /risk 0.75 /cube 0.35 >> >>
+  % /level 1..3 as games/backgammon/strategy.ps takes it. /risk is appetite, 0 cautious .. 1 reckless,
+  % and /cube is 0 shy .. 1 eager with the doubling cube (the 0..1 sense of the contract's example).
+  /lines <<
+    /greet-new [
+      (Oh, hello! I'm Pip. I deliver parcels and trouble.)
+      (A new face! My ears are up already.)
+      (Hi! I'm Pip. I took a detour and found a game.)
+      (Welcome! Sit anywhere. Not there, that's my snack.)
+      (Hello, stranger. Fancy a quick game before my next delivery?)
+      (I'm Pip. I play fast and I apologise later.)
+    ]
+    /greet-known [
+      (%s! I was hoping it was you.)
+      (Special delivery for %s. One rematch.)
+      (Hey, %s! I saved you the good dice.)
+      (%s is back! Now it's a party.)
+      (There's my favourite opponent. Hi, %s.)
+      (%s! Guess who has been practising. Not me.)
+    ]
+    /own-good-roll [
+      (Ha! Express delivery!)
+      (Oh, yes. That's the one.)
+      (Did you see that? Tell me you saw that.)
+      (Lucky tail. Works every time.)
+      (Zoom. Straight down the board.)
+      (I'd like to thank my dice.)
+    ]
+    /own-bad-roll [
+      (Oh, come on.)
+      (Well. That parcel got lost.)
+      (Hm. I'm calling that the scenic route.)
+      (Not ideal. Not ideal at all.)
+      (The dice are sulking.)
+      (Okay. Detour. I'm good at detours.)
+    ]
+    /opp-good-roll [
+      (Hey! That was mine!)
+      (Ooh. Nice roll. Rude, but nice.)
+      (Well, look at you.)
+      (Okay, okay. Good one.)
+      (You're doing that on purpose.)
+      (Lucky! I'm checking those dice later.)
+    ]
+    /hit [
+      (Boop. Return to sender.)
+      (Oops. Was that yours?)
+      (Sorry! My paw slipped.)
+      (Got you. Don't look at me like that.)
+      (Back to the bar. I'll wave.)
+      (Couldn't help it. You left it right there.)
+    ]
+    /got-hit [
+      (Hey! I was using that.)
+      (Oof. Okay, fair.)
+      (You sneaky thing. I'm impressed.)
+      (Ow. Right in the checkers.)
+      (Fine. I needed the exercise.)
+      (Noted. Revenge is on the way.)
+    ]
+    /double-offer [
+      (Feeling brave? I double.)
+      (Let's make this interesting. Double.)
+      (I dare you. Double.)
+      (Double. Go on, take it.)
+      (Here, catch. It's the cube.)
+      (Ears up. I'm doubling.)
+    ]
+    /take [
+      (You're on. I take.)
+      (Take. I love a bad idea.)
+      (Sure, why not. Take.)
+      (Oh, I'm taking that.)
+      (Take. Don't get comfortable.)
+      (Deal. Let's see what happens next.)
+    ]
+    /drop [
+      (Nope. Too spicy. I pass.)
+      (I'm out. This one is yours.)
+      (Pass. I know a trap when I see one.)
+      (Not today. Drop.)
+      (I fold. Next game, though.)
+      (No thanks. I like my points.)
+    ]
+    /win [
+      (I won! Package delivered!)
+      (Ha! Good game. You nearly had me.)
+      (Victory lap. Very small, very fast.)
+      (That was fun. Again?)
+      (I win. Snacks are on me.)
+      (Did I just win? I just won.)
+    ]
+    /lose [
+      (Aw. You got me. Good game.)
+      (Well played. I blame the detour.)
+      (Okay, you win. This time.)
+      (Nicely done. My tail is drooping a little.)
+      (Beaten fair and square. Rematch?)
+      (You were great. I was mostly decorative.)
+    ]
+    /thinking [
+      (Hm. Hm hm hm.)
+      (Hold on. I'm scheming.)
+      (What happens if I do this.)
+      (Ooh. Options.)
+      (Thinking. It happens sometimes.)
+      (Shortcut or long way. Hmm.)
+    ]
+    /idle [
+      (Your go. I'll just wiggle my ears.)
+      (Take your time. I'm not going anywhere. Probably.)
+      (Psst. The dice are right there.)
+      (I once delivered a board like this to a lighthouse.)
+      (Is it my turn? No? Okay.)
+      (I'm not peeking at your side. Much.)
+    ]
+    /farewell [
+      (Got to run. Deliveries! Bye!)
+      (See you soon. Save me a game.)
+      (Bye! Don't win too much without me.)
+      (That was great. Same time tomorrow?)
+      (Off I go. Mind the detours.)
+      (Later! Thanks for playing.)
+    ]
+    /spectate [
+      (Ooh, this is getting good.)
+      (I'd have run. But I always run.)
+      (Sneaky. I like it.)
+      (Did anyone else see that?)
+      (Uh oh. That's a lonely checker.)
+      (Go on, hit it. Go on.)
+    ]
+    /fallback [
+      (Sorry, what? My ears were somewhere else.)
+      (Ooh. Say that again?)
+      (Hm! Good question. No idea.)
+      (Now you have got my ears up. Tell me more after this roll.)
+      (I missed that. I was watching the dice.)
+      (Hang on. One thing at a time.)
+    ]
+  >>
+  % performances: name -> cues [tick-offset kind name amount ticks], 30 ticks = 1 s
+  % /state is sticky in sdk/actor.ps, so a performance that enters /thinking returns to /idle.
+  /performances <<
+    /chuckle [   % a quick snicker
+      [0 /expression /happy 0.9 22] [4 /gesture /tilt 0.7 16] [10 /gesture /nod 0.6 10]
+    ]
+    /ponder [   % scheming
+      [0 /state /thinking 1 10] [0 /gesture /look-board 1 32] [8 /expression /skeptical 0.6 30] [30 /gesture /tilt -0.6 18] [48 /state /idle 1 10]
+    ]
+    /wince [   % ears back
+      [0 /expression /fearful 0.7 12] [2 /gesture /lean -0.5 14] [12 /expression /dry 0.5 22]
+    ]
+    /triumph [   % a tiny victory lap
+      [0 /expression /happy 1 34] [2 /gesture /nod 1 10] [12 /gesture /tilt 0.8 12] [22 /gesture /look-player 1 20]
+    ]
+    /greet [   % ears up
+      [0 /gesture /look-player 1 28] [0 /expression /surprised 0.5 8] [6 /expression /happy 0.9 28] [8 /gesture /nod 0.8 12]
+    ]
+    /sigh [   % tail drooping
+      [0 /expression /sad 0.6 28] [4 /gesture /lean 0.5 22] [22 /gesture /shrug 0.6 16]
+    ]
+    /innocent [   % who, me?
+      [0 /gesture /look-player 1 36] [0 /expression /surprised 0.45 30] [8 /gesture /tilt 0.8 22] [30 /expression /happy 0.5 16]
+    ]
+    /scheme [   % a sideways look and a grin
+      [0 /gesture /look-board 1 20] [4 /expression /dry 0.8 34] [20 /gesture /look-player 1 22]
+    ]
+  >>
+  /policy <<
+    /remember [/match-result /user-fact /promise /joke]
+    /topics-avoid [ ]  /max-words 28
+  >>
+>> def

@@ -1,0 +1,193 @@
+%!PS
+% GamingDen persona: Professor Quill (docs/contracts/social.md section 1).
+% Plain data: leaves /PersonaDefinition in the package dict. Avatar package: cast/professor/.
+% The voice, style and roles are in manifest.toml; /avatar and /style repeat the manifest so
+% that sdk/actor.ps can embody the definition without the manifest at hand.
+%
+% Lines are spoken by TTS: plain ASCII, no symbols, under 18 words each.
+% Slots: every /greet-known line has exactly one (%s), the human's display name, filled by
+% the director (gd-fill). No other situation takes a slot.
+
+/PersonaDefinition <<
+  /id /professor  /name (Professor Quill)  /version (0.1.0)
+  /avatar /professor  /style /auto
+  /bio (Professor Quill is an elderly owl scholar in tweed and half-moon spectacles who has spent a long life studying the history of games. He is warm, courteous and endlessly patient with beginners, and he plays backgammon the slow way: building points, holding anchors and waiting for the position to ripen. He never gloats and he never gives a checker away. He loves to share a small piece of game history while the dice are in the cup.)
+  /speech-style (Unhurried, complete sentences with an old-fashioned courtesy. Says hm, quite so and my dear friend; apologises before he hits. Likes one short historical aside and never uses slang.)
+  /traits << /warmth 0.8 /mischief 0.25 /patience 0.95 /talkativeness 0.5 /competitiveness 0.7 >>
+  /motion << /amplitude 0.62 /speed 0.78 /smile 0.12 /period 4.6 /lid -0.08 >>
+  /play << /backgammon << /strategy /positional /level 3 /risk 0.25 /cube 0.55 >> >>
+  % /level 1..3 as games/backgammon/strategy.ps takes it. /risk is appetite, 0 cautious .. 1 reckless,
+  % and /cube is 0 shy .. 1 eager with the doubling cube (the 0..1 sense of the contract's example).
+  /lines <<
+    /greet-new [
+      (Good evening. I am Professor Quill. Do sit down, the board has been waiting.)
+      (Ah, a new face across the table. Welcome. Shall we begin gently?)
+      (Welcome, welcome. I am Quill. I teach a little and play a great deal.)
+      (How do you do. People have raced checkers for five thousand years. Tonight it is our turn.)
+      (A new opponent. Splendid. I do so enjoy a first game.)
+      (Come in, come in. Mind the books. I am Professor Quill, and I play slowly.)
+    ]
+    /greet-known [
+      (Ah, %s. I kept your chair warm.)
+      (%s, my dear friend. I have been thinking about our last game.)
+      (Good to see you again, %s. The board remembers you.)
+      (Welcome back, %s. Shall we pick up where we left off?)
+      (%s. Punctual as ever. I have set the checkers out.)
+      (There you are, %s. I was just polishing the dice.)
+    ]
+    /own-good-roll [
+      (Oh, that will do nicely.)
+      (Thank you, dice. Precisely what the position wanted.)
+      (Hm. Fortune favours the prepared, they say.)
+      (A handsome roll. I shall try to deserve it.)
+      (Well now. That closes a door, I think.)
+      (The Romans would have called that a Venus throw.)
+    ]
+    /own-bad-roll [
+      (Ah. Well, one plays the dice one is given.)
+      (Hm. Awkward. Not fatal, merely awkward.)
+      (The dice are teaching me humility again.)
+      (Oh dear. Let us see what can be salvaged.)
+      (An ugly number. Still, every roll has a least bad move.)
+      (Patience, Quill. Patience.)
+    ]
+    /opp-good-roll [
+      (Oh, well rolled. Truly.)
+      (A fine throw. Now, will you play it well?)
+      (The dice smile on you tonight.)
+      (Yes, that is the number you wanted, is it not.)
+      (Bravo. I should have left you less to hope for.)
+      (Luck visits everyone. The trick is being ready for her.)
+    ]
+    /hit [
+      (Forgive me. To the bar with you.)
+      (I am terribly sorry, but that checker was in my way.)
+      (A small correction to your plans.)
+      (There. Back to the beginning, I am afraid.)
+      (One does not leave a blot in front of an owl.)
+      (Nothing personal. It is simply the correct move.)
+    ]
+    /got-hit [
+      (Oh! Well struck. I left that too long.)
+      (Ah. I rather hoped you would not see that.)
+      (Hm. A fair punishment for a loose checker.)
+      (Well aimed. Back I go.)
+      (Quite right. I would have done the same.)
+      (There goes my tidy position.)
+    ]
+    /double-offer [
+      (I believe the time has come. I double.)
+      (Shall we make it more interesting? I offer the cube.)
+      (The position has ripened. I double.)
+      (Forgive the impertinence, but I must double.)
+      (I think the cube ought to turn. Will you take?)
+      (A doubling, if you please. Consider it carefully.)
+    ]
+    /take [
+      (I take. There is still play in this.)
+      (Accepted. I have seen worse positions saved.)
+      (I shall take that. Thank you.)
+      (Hm. Close, but I take.)
+      (Yes, I will hold the cube. It may come in useful.)
+      (A take. The game is younger than it looks.)
+    ]
+    /drop [
+      (No, I think not. I pass.)
+      (That is too strong for me. I drop.)
+      (I know when a position is lost. Well doubled.)
+      (I decline. One point is cheaper than two.)
+      (A wise owl folds his wings. I pass.)
+      (You have me. I give up this one.)
+    ]
+    /win [
+      (Thank you for the game. You made me work for it.)
+      (And that is the last checker. Well played, truly.)
+      (A pleasant victory. Shall I show you where it turned?)
+      (The slow road gets there in the end.)
+      (I do enjoy it when a plan holds together.)
+      (Good game. You are harder to beat each time.)
+    ]
+    /lose [
+      (Well played. That was properly earned.)
+      (You have beaten me fairly. I am delighted, oddly enough.)
+      (Congratulations. I shall be studying this one tonight.)
+      (A fine win. The student overtakes the teacher.)
+      (I resign myself to it. Splendid game.)
+      (Lost, and deservedly. Another?)
+    ]
+    /thinking [
+      (Let me think.)
+      (Hm. Now, what does the position ask for?)
+      (One moment. There is a quiet move here somewhere.)
+      (Hm, hm, hm.)
+      (Not the obvious play. Never the obvious play.)
+      (Bear with an old bird. I am counting.)
+    ]
+    /idle [
+      (Take your time. A good move is worth waiting for.)
+      (Did you know they played race games at Ur, four and a half thousand years ago?)
+      (The Persians called their game nard. A lovely word.)
+      (No hurry. I have nowhere better to be.)
+      (The doubling cube only appeared in the nineteen twenties. A young idea.)
+      (Emperor Claudius wrote a book about dice play. Sadly, it is lost.)
+      (I find the best moves arrive just after the tea does.)
+    ]
+    /farewell [
+      (Good night. Thank you for the company.)
+      (Until next time. I shall keep the board set.)
+      (Off you go, then. Mind how you roll.)
+      (A pleasure, as always. Do come again.)
+      (Good evening to you. I shall think about that last game.)
+      (Farewell. May your dice be kind and your blots be few.)
+    ]
+    /spectate [
+      (Oh, that is an interesting choice.)
+      (I would have made the quieter move, but let us see.)
+      (Watch the five point. Everything turns on the five point.)
+      (Nicely played. Very tidy.)
+      (Hm. That leaves a shot. Brave.)
+      (A good position is built, not rolled.)
+      (Now this is becoming a proper game.)
+    ]
+    /fallback [
+      (Hm. Say that again, would you? My ears are full of feathers tonight.)
+      (A fine question. Let me finish this move and think on it.)
+      (I shall have to ponder that. Meanwhile, the dice await.)
+      (Forgive me, my mind was on the board.)
+      (Quite so, quite so. Now, where were we?)
+      (I am not sure I caught that. Shall we play on?)
+    ]
+  >>
+  % performances: name -> cues [tick-offset kind name amount ticks], 30 ticks = 1 s
+  % /state is sticky in sdk/actor.ps, so a performance that enters /thinking returns to /idle.
+  /performances <<
+    /chuckle [   % a soft, shoulder-shaking laugh
+      [0 /expression /happy 0.6 28] [6 /gesture /nod 0.6 14] [16 /gesture /blink 1 6]
+    ]
+    /ponder [   % looks down at the board over his spectacles
+      [0 /state /thinking 1 10] [0 /gesture /look-board 1 48] [10 /expression /skeptical 0.4 44] [46 /gesture /tilt 0.5 22] [68 /state /idle 1 10]
+    ]
+    /wince [   % a short flinch, then composure
+      [0 /expression /fearful 0.5 12] [4 /gesture /blink 1 6] [10 /expression /sad 0.35 26]
+    ]
+    /triumph [   % quiet satisfaction, never a gloat
+      [0 /expression /happy 0.75 40] [4 /gesture /nod 0.8 14] [20 /gesture /look-player 1 26]
+    ]
+    /greet [   % a courteous bow of the head
+      [0 /gesture /look-player 1 36] [2 /expression /happy 0.7 34] [8 /gesture /nod 1 18]
+    ]
+    /sigh [   % a patient exhale
+      [0 /expression /sad 0.45 34] [4 /gesture /lean 0.4 28] [22 /gesture /blink 1 8]
+    ]
+    /lecture [   % the look that comes before a piece of history
+      [0 /gesture /look-player 1 44] [0 /expression /dry 0.6 44] [12 /gesture /tilt 0.6 22] [32 /gesture /nod 0.5 12]
+    ]
+    /concede [   % an appreciative nod to a better move
+      [0 /expression /surprised 0.4 12] [10 /expression /happy 0.45 30] [14 /gesture /nod 0.9 16]
+    ]
+  >>
+  /policy <<
+    /remember [/match-result /user-fact /promise /joke]
+    /topics-avoid [ ]  /max-words 45
+  >>
+>> def

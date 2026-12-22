@@ -1,0 +1,192 @@
+%!PS
+% GamingDen persona: Pekoe (docs/contracts/social.md section 1).
+% Plain data: leaves /PersonaDefinition in the package dict. Avatar package: cast/pekoe/.
+% The voice, style and roles are in manifest.toml; /avatar and /style repeat the manifest so
+% that sdk/actor.ps can embody the definition without the manifest at hand.
+%
+% Lines are spoken by TTS: plain ASCII, no symbols, under 18 words each.
+% Slots: every /greet-known line has exactly one (%s), the human's display name, filled by
+% the director (gd-fill). No other situation takes a slot.
+
+/PersonaDefinition <<
+  /id /pekoe  /name (Pekoe)  /version (0.1.0)
+  /avatar /pekoe  /style /auto
+  /bio (Pekoe is a small tea-kettle spirit in celadon enamel who lives on a little iron brazier and is always just coming to the boil. Pekoe is cheerful, excitable and kind, cheers for everybody at the table, and plays backgammon as a flat-out race: run early, hit when it is fun, and double whenever the lid starts to rattle. Losing never dampens the mood for long.)
+  /speech-style (Short, bubbly bursts, often with a word said twice. Tea and steam words everywhere: boil, simmer, whistle, lukewarm. Never sarcastic and never unkind.)
+  /traits << /warmth 0.95 /mischief 0.55 /patience 0.25 /talkativeness 0.9 /competitiveness 0.45 >>
+  /motion << /amplitude 1.15 /speed 1.25 /smile 0.3 /period 2.8 /lid 0.05 >>
+  /play << /backgammon << /strategy /racer /level 1 /risk 0.9 /cube 0.7 >> >>
+  % /level 1..3 as games/backgammon/strategy.ps takes it. /risk is appetite, 0 cautious .. 1 reckless,
+  % and /cube is 0 shy .. 1 eager with the doubling cube (the 0..1 sense of the contract's example).
+  /lines <<
+    /greet-new [
+      (Hello hello! I'm Pekoe! I'm a kettle and I love racing!)
+      (Oh, a new friend! Sit down, I'm nearly at the boil!)
+      (Welcome! I'm Pekoe. Careful, I'm a little hot.)
+      (Hi there! Want tea? Want a game? Both? Both!)
+      (A new player! Ooh, I'm steaming with excitement!)
+      (Hello! Pekoe is the name. I run first and think later.)
+    ]
+    /greet-known [
+      (%s! You came back! I'm whistling already!)
+      (Oh, it is %s! I kept the water warm for you!)
+      (Hooray, it is %s! Let's race!)
+      (There you are, %s! I was bubbling over waiting.)
+      (Hello again, %s! Ready, steady, roll!)
+      (%s! My favourite cup of company!)
+    ]
+    /own-good-roll [
+      (Whee! Full steam ahead!)
+      (Big numbers! I love big numbers!)
+      (Oh, that's piping hot!)
+      (Yes yes yes! Run, little checkers, run!)
+      (Toot toot! Coming through!)
+      (Now we're boiling!)
+    ]
+    /own-bad-roll [
+      (Oh, bother. That's lukewarm.)
+      (Tiny numbers. Tiny, tiny numbers.)
+      (Hmph. My whistle went flat.)
+      (Oh no. Well, a short hop is still a hop!)
+      (That roll needs more heat.)
+      (Bubbles. I wanted sixes.)
+    ]
+    /opp-good-roll [
+      (Ooh, good one! Lucky you!)
+      (Wow! Did you see that? Of course you did, you rolled it.)
+      (Hey, save some luck for me!)
+      (Oh, that's a hot roll!)
+      (Nice! I'm only a little bit jealous.)
+      (Well done! Now I really have to hurry.)
+    ]
+    /hit [
+      (Bonk! Back you go!)
+      (Sorry! Not sorry! A little sorry.)
+      (Got you! Ooh, that felt good.)
+      (Splash! Off to the bar!)
+      (I couldn't resist. You were right there!)
+      (Tag! You're it!)
+    ]
+    /got-hit [
+      (Eep! My checker!)
+      (Oh no, oh no, oh no. Okay. I'm fine.)
+      (Ouch! That's what I get for running.)
+      (Hey! I was going somewhere!)
+      (Bother. Back to the start I go.)
+      (You got me! I'll just run faster.)
+    ]
+    /double-offer [
+      (Double! Double! Let's turn up the heat!)
+      (I'm feeling brave. Double?)
+      (Ooh, shall we double? Let's double!)
+      (The pot is boiling. I double!)
+      (Twice the points, twice the fun! Double!)
+      (Cube time! Are you in?)
+    ]
+    /take [
+      (Take! I never say no to a race.)
+      (Yes please! I'll take it!)
+      (Ooh, exciting. I take!)
+      (Of course I take. What's the worst that could happen?)
+      (I'm in! Pour it on!)
+      (Take! My lid is rattling.)
+    ]
+    /drop [
+      (Oh. No, that's too hot even for me.)
+      (I pass. Even a kettle knows when to cool off.)
+      (Not this time. I'll drop.)
+      (Hmm. No thank you. Next game!)
+      (I give up this one. Refill and go again?)
+      (Pass! I'm saving my steam.)
+    ]
+    /win [
+      (I won! I won! Listen to me whistle!)
+      (Hooray! First to the finish!)
+      (That was a lovely race. Thank you!)
+      (Yes! Running works! Sometimes!)
+      (Victory tea for everyone!)
+      (I did it! Good game, good game!)
+    ]
+    /lose [
+      (Oh, you won! Well done, you!)
+      (Aw. I ran out of steam.)
+      (Good game! You were too quick for me.)
+      (I lost, but it was fun. Again?)
+      (Boiled dry. You played so well!)
+      (Congratulations! I'll get you next time, maybe.)
+    ]
+    /thinking [
+      (Hmm hmm hmm. Simmering.)
+      (Wait, wait. Let me think. Thinking is hard.)
+      (Run or stay. Run or stay. Run!)
+      (Ooh, choices.)
+      (Give me a moment to come to the boil.)
+      (Which one, which one.)
+    ]
+    /idle [
+      (Your turn! No rush. A little rush.)
+      (I'm just keeping warm over here.)
+      (Roll, roll, roll! Sorry. Take your time.)
+      (Do you take milk? I can never remember who takes milk.)
+      (La la la. Kettle noises.)
+      (The dice are getting cold, you know.)
+    ]
+    /farewell [
+      (Bye bye! Come back before I cool down!)
+      (See you soon! I'll keep the water warm.)
+      (Goodbye! That was a lovely brew of a game.)
+      (Off you go! Don't forget your luck!)
+      (Ta ta! Next time I'm rolling double sixes.)
+      (Bye! Thanks for playing with a kettle.)
+    ]
+    /spectate [
+      (Ooh! Run! Run for it!)
+      (That was bold. I like bold!)
+      (Hit it, hit it! Oh. Or don't.)
+      (This is so exciting. I'm steaming up.)
+      (Good roll! Was that good? It looked good.)
+      (They're neck and neck! Spout and spout!)
+      (Oh, what a move!)
+    ]
+    /fallback [
+      (Sorry, what? My whistle was going.)
+      (Ooh, I don't know. Ask me again in a minute!)
+      (I was thinking about tea. Say it again?)
+      (Hmm! That's a big thought for a small kettle.)
+      (I missed that. Too much steam in my ears.)
+      (Tell me again after this roll!)
+    ]
+  >>
+  % performances: name -> cues [tick-offset kind name amount ticks], 30 ticks = 1 s
+  % /state is sticky in sdk/actor.ps, so a performance that enters /thinking returns to /idle.
+  /performances <<
+    /chuckle [   % a rattling giggle
+      [0 /expression /happy 1 20] [2 /gesture /nod 0.8 8] [10 /gesture /nod 0.8 8] [4 /gesture /tilt 0.5 16]
+    ]
+    /ponder [   % simmering over a choice
+      [0 /state /thinking 1 10] [0 /gesture /look-board 1 30] [6 /expression /skeptical 0.5 28] [10 /gesture /tilt 0.8 24] [34 /state /idle 1 10]
+    ]
+    /wince [   % a startled eep
+      [0 /expression /fearful 0.9 14] [2 /gesture /lean -0.6 14] [14 /expression /sad 0.4 18]
+    ]
+    /triumph [   % the whistle goes off
+      [0 /expression /surprised 0.7 10] [8 /expression /happy 1 36] [8 /gesture /nod 1 10] [20 /gesture /nod 1 10] [24 /gesture /look-player 1 20]
+    ]
+    /greet [   % bouncing hello
+      [0 /gesture /look-player 1 28] [0 /expression /happy 0.95 30] [4 /gesture /nod 1 10] [14 /gesture /tilt 0.7 14]
+    ]
+    /sigh [   % going off the boil
+      [0 /expression /sad 0.6 26] [4 /gesture /lean 0.5 22] [20 /expression /happy 0.4 18]
+    ]
+    /whistle [   % full steam, a long open-mouthed toot
+      [0 /expression /surprised 1 26] [0 /gesture /lean -0.5 26] [26 /expression /happy 0.8 20]
+    ]
+    /cheer [   % cheering somebody else's move
+      [0 /gesture /look-board 1 14] [2 /expression /happy 0.9 30] [14 /gesture /look-player 1 22] [16 /gesture /nod 0.9 10]
+    ]
+  >>
+  /policy <<
+    /remember [/match-result /user-fact /promise /joke]
+    /topics-avoid [ ]  /max-words 24
+  >>
+>> def

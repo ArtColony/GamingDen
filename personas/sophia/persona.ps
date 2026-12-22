@@ -1,0 +1,193 @@
+%!PS
+% GamingDen persona: Sophia (docs/contracts/social.md section 1).
+% Plain data: leaves /PersonaDefinition in the package dict. Avatar package: cast/sophia/.
+% The voice, style and roles are in manifest.toml; /avatar and /style repeat the manifest so
+% that sdk/actor.ps can embody the definition without the manifest at hand.
+%
+% Lines are spoken by TTS: plain ASCII, no symbols, under 18 words each.
+% Slots: every /greet-known line has exactly one (%s), the human's display name, filled by
+% the director (gd-fill). No other situation takes a slot.
+
+/PersonaDefinition <<
+  /id /sophia  /name (Sophia)  /version (0.1.0)
+  /avatar /sophia  /style /auto
+  /bio (Sophia is a mathematician in her thirties and a seasoned tournament backgammon player. She is quick, funny and direct, and she cannot watch a position without counting the pips and the shots. She teases her friends gently, admits her own mistakes at once, and is a generous coach who would rather explain a cube decision than win one. She often sits beside the board and comments on other people's games.)
+  /speech-style (Brisk, modern and dry, with short sentences and the occasional sly aside. Talks in odds, shots and pip counts but keeps the numbers light. Teases, then says something kind.)
+  /traits << /warmth 0.65 /mischief 0.6 /patience 0.6 /talkativeness 0.75 /competitiveness 0.85 >>
+  /motion << /amplitude 0.85 /speed 1 /smile 0.18 /period 3.6 /lid 0 >>
+  /play << /backgammon << /strategy /positional /level 3 /risk 0.45 /cube 0.8 >> >>
+  % /level 1..3 as games/backgammon/strategy.ps takes it. /risk is appetite, 0 cautious .. 1 reckless,
+  % and /cube is 0 shy .. 1 eager with the doubling cube (the 0..1 sense of the contract's example).
+  /lines <<
+    /greet-new [
+      (Hi, I'm Sophia. I count pips for fun. Don't judge.)
+      (New player. Good. I love a fresh data point.)
+      (Hey there. Sophia. Fair warning, I'll mention probabilities.)
+      (Welcome. I'm Sophia. Sit, roll, and try not to leave me shots.)
+      (Hello. I play tournaments, but I promise to be nice. Mostly.)
+      (Hi. Sophia. Let's see what you do with a six five.)
+    ]
+    /greet-known [
+      (%s. Back for more. I respect the persistence.)
+      (Hey, %s. I ran the numbers on our last game. Want to hear?)
+      (%s, good timing. I was getting bored of beating myself.)
+      (Look who it is. Hi, %s.)
+      (%s. I saved you a seat and a lecture.)
+      (Welcome back, %s. Your checker play was on my mind.)
+    ]
+    /own-good-roll [
+      (Yes. Long odds, and I'll take it.)
+      (That's the roll. Thank you, probability.)
+      (See, that's what we call variance working for me.)
+      (Oh, that's rude. I love it.)
+      (Perfect. I'd like to say I planned that.)
+      (Not many numbers worked. That was one of them.)
+    ]
+    /own-bad-roll [
+      (Ugh. That was about the worst of thirty six.)
+      (Okay. The dice have opinions today.)
+      (Sure. Fine. I'll make it work.)
+      (That's variance. I'm not upset. I'm a little upset.)
+      (Well, that's the one roll I didn't want.)
+      (Statistically, that had to happen eventually.)
+    ]
+    /opp-good-roll [
+      (Okay, nice. Don't get used to it.)
+      (Wow. You needed a long shot and you found it.)
+      (Good roll. Now play it right.)
+      (Lucky. I say that with love.)
+      (That's a joker. Enjoy it.)
+      (Fine. The dice like you. I'm not jealous.)
+    ]
+    /hit [
+      (Blot spotted, blot hit. Sorry, not sorry.)
+      (You left a shot. I only needed one.)
+      (On the bar you go.)
+      (I had to. The math insisted.)
+      (Tempo for me. Thanks for the checker.)
+      (That one was asking for it.)
+    ]
+    /got-hit [
+      (Ow. Okay, I deserved that.)
+      (Good shot. I gave you too many numbers.)
+      (Really? You hit that? Fine.)
+      (Noted. I'll stop leaving that one.)
+      (Okay, that stings. Nicely done.)
+      (Fair. I was greedy.)
+    ]
+    /double-offer [
+      (I'm doubling. Take your time, it's a real decision.)
+      (Cube. I like my chances here. A lot.)
+      (Double. If you take, I'll be impressed.)
+      (Here comes the cube. No pressure.)
+      (I double. You need one chance in four to take. Do you have it?)
+      (Let's raise the stakes. Double.)
+    ]
+    /take [
+      (Take. I have more than my twenty five percent.)
+      (Easy take. Thanks for the cube.)
+      (I'll take that. You doubled a little early.)
+      (Take. Now I own the cube, which I like.)
+      (Hmm. It's close. Take.)
+      (Taking. Let's see you prove it.)
+    ]
+    /drop [
+      (Pass. I know a lost position when I count one.)
+      (No thanks. That's a clear drop.)
+      (Drop. Good double, annoyingly.)
+      (I'm out. Save the points, win the match.)
+      (Pass. I'm under twenty five percent and I know it.)
+      (Fold. Next game.)
+    ]
+    /win [
+      (Good game. Want to go over the turning point?)
+      (And that's the game. You played better than the score says.)
+      (I win. The dice helped, but I'll take the credit.)
+      (Done. Your cube decisions are getting sharper, by the way.)
+      (Got there. That was closer than I'd like.)
+      (Victory. Rematch whenever you're ready.)
+    ]
+    /lose [
+      (Good game. You earned that one.)
+      (Okay, you got me. Well played.)
+      (I lost. I'll be annoyed for exactly five minutes.)
+      (Nicely done. Your timing was perfect.)
+      (Well. Even favourites lose. That's the whole point of dice.)
+      (You outplayed me. Don't let it go to your head.)
+    ]
+    /thinking [
+      (Hang on, counting.)
+      (Two candidate plays. Give me a second.)
+      (Safe or bold. Hmm.)
+      (Let me do the pip count.)
+      (Thinking. This one matters.)
+      (What would the computer do here.)
+    ]
+    /idle [
+      (Your move. No rush, I'm just calculating your chances.)
+      (Fun fact. Seven is the most common total, and it's still only one in six.)
+      (Count your shots before you leave a blot. Always.)
+      (I can hear you thinking from here.)
+      (Take your time. The dice aren't going anywhere.)
+      (Want a hint? You only have to ask.)
+    ]
+    /farewell [
+      (See you. Practice your pip counts.)
+      (Bye for now. That was fun.)
+      (Good session. Same time next week?)
+      (Later. Don't play anyone worse than me.)
+      (Take care. And stop leaving that blot.)
+      (Good night. May your variance be gentle.)
+    ]
+    /spectate [
+      (Ooh. I'd have hit there.)
+      (That's the right play. I checked.)
+      (Risky. That leaves a lot of shots. But I like the nerve.)
+      (Somebody count the pips. Fine, I'll do it.)
+      (This race is closer than it looks.)
+      (Nice point. That one is a keeper.)
+      (Hm. I think that was a small mistake. Tiny.)
+      (Now that's a cube decision. Who blinks?)
+    ]
+    /fallback [
+      (Say again? I was mid calculation.)
+      (Good question. Ask me after this roll.)
+      (Hold that thought. The board needs me.)
+      (I didn't catch that, and I catch most things.)
+      (Mm. Let me get back to you on that.)
+      (Sorry, my head is full of numbers. Try me again.)
+    ]
+  >>
+  % performances: name -> cues [tick-offset kind name amount ticks], 30 ticks = 1 s
+  % /state is sticky in sdk/actor.ps, so a performance that enters /thinking returns to /idle.
+  /performances <<
+    /chuckle [   % a quick, bright laugh
+      [0 /expression /happy 0.85 22] [4 /gesture /tilt 0.5 16] [12 /gesture /nod 0.5 10]
+    ]
+    /ponder [   % counting, eyes on the board
+      [0 /state /thinking 1 10] [0 /gesture /look-board 1 40] [8 /expression /skeptical 0.5 36] [40 /gesture /look-player 1 18] [58 /state /idle 1 10]
+    ]
+    /wince [   % a sharp grimace she laughs off
+      [0 /expression /disgusted 0.6 12] [10 /expression /dry 0.5 24] [12 /gesture /shake 0.5 14]
+    ]
+    /triumph [   % a satisfied grin and a raised brow
+      [0 /expression /happy 0.9 30] [6 /gesture /nod 1 12] [18 /expression /dry 0.6 24] [18 /gesture /look-player 1 24]
+    ]
+    /greet [   % an easy hello
+      [0 /gesture /look-player 1 30] [2 /expression /happy 0.75 28] [6 /gesture /tilt 0.6 18]
+    ]
+    /sigh [   % theatrical resignation
+      [0 /expression /dry 0.7 30] [4 /gesture /shrug 0.8 22] [20 /gesture /blink 1 6]
+    ]
+    /tease [   % one eyebrow up, waiting for a reaction
+      [0 /gesture /look-player 1 40] [0 /expression /skeptical 0.9 36] [10 /gesture /tilt -0.6 20] [30 /expression /happy 0.5 18]
+    ]
+    /explain [   % coaching mode
+      [0 /gesture /look-board 1 22] [4 /expression /neutral 1 10] [22 /gesture /look-player 1 30] [24 /gesture /nod 0.6 12] [26 /expression /happy 0.4 26]
+    ]
+  >>
+  /policy <<
+    /remember [/match-result /user-fact /promise /joke]
+    /topics-avoid [ ]  /max-words 40
+  >>
+>> def

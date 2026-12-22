@@ -1,0 +1,44 @@
+%!PS
+% Persona packages against the real consumer, sdk/actor.ps: every persona is embodied as an
+% Actor, every authored performance is played, and the pose is drawn.
+%   .tools/bin/pscat --read-root . --headless tests/personas/embody.ps
+%   .tools/bin/pscat --read-root . --png gallery/characters/embodied.png tests/personas/embody.ps
+% Checks per persona: the actor loads the persona's avatar package (pip -> companion, ...),
+% each performance makes the actor busy and leaves it back in /idle and not busy 200 ticks
+% later, and every channel of the pose stays inside the avatar's declared control range.
+(tests/actor/common.ps) run
+<< /PageSize [900 600] >> setpagedevice
+.45 .47 .5 setrgbcolor 0 0 900 600 rectfill
+/ids [ (professor) (sophia) (pekoe) (pip) (vesper) (orbit) ] def
+/avatars << /professor /professor /sophia /sophia /pekoe /pekoe /pip /companion /vesper /concierge /orbit /machine >> def
+/n 0 def
+ids {
+  /pid exch def
+  /def0 (personas/) pid gd-concat (/) gd-concat (persona.ps) gd-load-package /PersonaDefinition get def
+  /a def0 100 n add [ n 3 mod 300 mul  300 n 3 idiv 300 mul sub  300 300 ] mk def
+  /avatar-id a send avatars pid cvn get eq  pid ( embodies its avatar package) gd-concat check
+  /ok true def /woke true def /ranges true def
+  /ctl Avatar begin /avatar-id a send describe end /controls get def
+  def0 /performances get {
+    pop /pf exch def
+    pf /perform a send
+    3 /tick a send
+    /busy? a send not { /woke false def } if
+    1 1 66 { pop 3 /tick a send
+      /pose a send { /v exch def /k exch def
+        ctl k known { v ctl k get 0 get lt v ctl k get 1 get gt or { /ranges false def } if } if } forall
+    } for
+    /state-name a send /idle ne { /ok false def (  not idle after /) print pf = } if
+    /busy? a send { /ok false def (  still busy after /) print pf = } if
+  } forall
+  woke pid ( performances start) gd-concat check
+  ok pid ( returns to idle after every performance) gd-concat check
+  ranges pid ( pose stays inside the declared controls) gd-concat check
+  % a frame mid-chuckle, drawn the way the actor's canvas draws it
+  /chuckle /perform a send 8 /tick a send
+  /p /pose a send def
+  Avatar begin n 3 mod 300 mul  300 n 3 idiv 300 mul sub  300 300 /avatar-id a send /style-name a send p draw end
+  /n n 1 add def
+} forall
+finish
+showpage

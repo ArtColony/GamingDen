@@ -1,0 +1,107 @@
+Avatar begin
+% Professor Quill, an elderly great grey owl in tweed and half-moon spectacles
+actors /professor <<
+ /faceFrame {yaw 13 mul 0 translate 1 yaw .05 mul sub 1 scale}
+ /prop [60 -112] /compatible << /silk true /print true /bounce true >>
+ /preferred /silk /bg 16#27311F /halo 16#55683B /trim 16#E8CF86
+ /sep 43 /eyeY 10 /mouthY -36
+ /plume {16#7E8496 rgb} /dusk {16#555A70 rgb} /buff {16#E6D5B0 rgb} /snow {16#FBF7EE rgb}
+ /tweed {16#8B6B47 rgb} /weave {16#6C5034 rgb} /brass {16#E6B84F rgb}
+ /far {1 yaw side 1 eq {.30}{.03} ifelse mul sub} % the far side narrows like the shared eye
+ /jacket {-130 -180 M -124 -100 -86 -72 -40 -64 C 40 -64 L 86 -72 124 -100 130 -180 C closepath}
+ /skull {0 104 M -50 106 -104 78 -106 14 C -108 -44 -62 -80 0 -80 C
+  62 -80 108 -44 106 14 C 104 78 50 106 0 104 C closepath}
+ /torso {
+  tweed jacket paint
+  gsave jacket clip newpath weave
+   -172 22 -84 { /v exch def -126 21 126 { /u exch def
+     u v M u 7 add v 8 add L u 14 add v L 1.7 S } for } for
+  grestore
+  weave 0 -74 78 14 oval
+  16#7A2E35 rgb -40 -62 M 0 -196 L 40 -62 L F
+  snow -27 -60 M 0 -132 L 27 -60 L F
+  brass 0 -150 3.5 disk 0 -170 3.5 disk
+  {16#A58156 rgb 30 -62 M 74 -80 L 52 -124 L 64 -132 L 22 -180 L 6 -180 L 40 -64 L paint} both
+  {16#E3A72F rgb 3 -88 M 40 -70 L 38 -110 L F
+   16#B97F1E rgb 9 -88 M 34 -79 L 2.4 S 9 -91 M 33 -100 L 2.4 S} both
+  16#B97F1E rgb 0 -89 9 9 oval
+  % breast pocket and the quill
+  weave 44 -128 M 78 -122 L 3 S
+  snow 58 -128 M 60 -108 68 -90 82 -76 C 84 -96 78 -114 64 -128 C F
+  16#C9B79A rgb 60 -128 M 66 -106 72 -92 81 -78 C 2 S
+ }
+ /eye {
+  gsave side 1 scale
+   ink 0 0 23.5 disk
+   gsave newpath 0 0 20.5 0 360 arc clip newpath
+    16#D9801E rgb 0 0 21 disk 16#FFC13D rgb 0 0 15.5 disk
+    gsave side gx 6 mul yaw 2 mul sub mul gy 5 mul translate
+     ink 0 0 10.5 disk 1 setgray side -4 mul 4.5 3.4 disk side 4 mul -4 1.5 disk grestore
+    /edge openEye 1.3 div dup 1 gt {pop 1} if 42 mul -21 add def
+    /rise smile 0 gt {smile 9 mul}{0} ifelse -25 add def
+    16#9CA2B4 rgb
+    -24 edge 4 sub M -10 edge 4 add 10 edge 4 add 24 edge 4 sub C 24 26 L -24 26 L F
+    -24 -26 M -24 rise L -9 rise 7 add 9 rise 7 add 24 rise C 24 -26 L F
+    ink -24 edge 4 sub M -10 edge 4 add 10 edge 4 add 24 edge 4 sub C 2.6 S
+   grestore
+   openEye .15 lt {ink -14 -3 M -6 -10 6 -10 14 -3 C 3 S} if
+   0 35 raise dup 0 lt {6}{9} ifelse mul add translate raise dup 0 gt {-7}{-16} ifelse mul rotate
+   dusk -26 -6 M -12 6 16 10 40 -2 C 26 0 16 -4 6 -8 C -4 -12 -18 -12 -26 -6 C F
+   snow -26 -1 M -14 14 18 18 44 2 C 38 3 34 3 30 2 C 31 -1 L 22 1 14 -1 8 -4 C -3 -9 -17 -8 -26 -1 C F
+  grestore
+ }
+ /head {
+  {gsave yaw side mul 7 mul 0 translate
+    76 0 translate 1 yaw side mul .22 mul sub 1 scale -76 0 translate
+    dusk 46 88 M 68 104 86 118 106 128 C 106 104 102 82 92 56 C paint
+    plume 66 92 M 78 102 88 110 98 116 C 97 104 94 92 90 80 C F grestore} both
+  plume skull paint
+  gsave skull clip newpath 16#6B7187 rgb 0 -150 150 90 oval
+   yaw 50 mul 204 sub 6 80 112 oval grestore
+  /peak yaw 15 mul def
+  dusk -104 34 M -96 84 -48 105 0 104 C 48 105 96 84 104 34 C
+  86 70 peak 30 add 80 peak 30 C peak 30 sub 80 -86 70 -104 34 C F
+  16#9EA4B4 rgb
+  [[-44 86] [0 92] [44 86] [-22 74] [22 74]] { aload pop /v exch def /u exch peak .5 mul add def
+    u 7 sub v M u 3 sub v 7 sub u 3 add v 7 sub u 7 add v C 2.6 S } forall
+  gsave skull clip newpath faceFrame
+   [-1 1] { /side exch def gsave side eyeX eyeY 5 sub translate far 1 scale
+     16#C5B391 rgb 0 0 51 53 oval buff 0 0 47 49 oval
+     16#D8C8A6 rgb 20 40 320 { gsave rotate 30 0 M 43 0 L 2 S grestore } for
+    grestore } forall
+  grestore
+  gsave faceFrame
+   % feathered moustache: the tips ride on the smile
+   [-1 1] { /side exch def gsave yaw 22 mul mouthY translate side 1 scale
+     /tip smile 13 mul asym side mul 4 mul add def
+     16#B9A580 rgb 2 8 M 30 12 54 2 76 -14 tip add C 58 -20 tip .6 mul add 34 -27 6 -21 C F
+     snow 2 13 M 30 17 54 8 76 -9 tip add C 66 -10 tip .8 mul add 60 -11 tip .7 mul add 56 -13 tip .6 mul add C
+     58 -15 tip .6 mul add L 44 -19 tip .3 mul add 26 -22 6 -16 C F
+    grestore } forall
+   pair
+   gsave yaw 22 mul mouthY translate 1 roundness .35 mul sub yaw .1 mul sub 1 scale
+    /cl smile 6 mul asym 2.5 mul sub def /cr smile 6 mul asym 2.5 mul add def /dp jaw 34 mul def
+    jaw .04 gt {
+     16#C9801F rgb -15 cl M -15 -9 dp sub 15 -9 dp sub 15 cr C 8 3 -8 3 -15 cl C F
+     16#4A1C2C rgb -13 cl M -12 -2 dp sub 12 -2 dp sub 13 cr C 8 3 -8 3 -13 cl C
+     closepath gsave fill grestore gsave clip newpath
+     16#E8707A rgb 0 dp -.86 mul 2 sub 8 dp .3 mul oval grestore newpath
+    } if
+    0 jaw 3 mul translate
+    16#F0A830 rgb -17 cl M -15 16 -9 30 0 32 C 9 30 15 16 17 cr C
+    8 cr 1 sub 4 -12 0 -14 C -4 -12 -8 cl 1 sub -17 cl C paint
+    16#FFD98A rgb -3 26 M -7 20 -9 14 -10 8 C 2.6 S
+   grestore
+   % half-moon spectacles
+   brass
+   [-1 1] { /side exch def gsave side eyeX eyeY 13 sub translate far 1 scale
+     -26 0 M 26 0 L 26 -15 15 -25 0 -25 C -15 -25 -26 -15 -26 0 C closepath 3.6 S
+     1 setgray -15 -8 M -9 -17 L 2.4 S -8 -6 M -3 -13 L 2 S brass
+    grestore } forall
+   -1 eyeX 26 add eyeY 13 sub M yaw 22 mul eyeY 2 sub 2 copy 1 eyeX 26 1 yaw .3 mul sub mul sub eyeY 13 sub C 3.4 S
+   -1 eyeX 26 sub eyeY 13 sub M -100 eyeY L 2.6 S
+   1 eyeX 26 1 yaw .3 mul sub mul add eyeY 13 sub M 100 yaw 10 mul sub eyeY L 2.6 S
+  grestore
+ }
+>> put
+end

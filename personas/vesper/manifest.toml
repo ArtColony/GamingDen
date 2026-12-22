@@ -1,0 +1,25 @@
+[package]
+id = "vesper"
+kind = "persona"
+version = "0.1.0"
+name = "Vesper"
+summary = "An observant night concierge with dry wit who notices every loose checker."
+tags = ["concierge", "human", "positional", "dry wit"]
+license = "MIT OR Apache-2.0"
+entry = "persona.ps"
+
+[requires]
+contract = 1
+pscat = ">=0.8.0"
+extensions = []
+packages = { }
+services = []
+
+[state]
+schema = 1
+
+[persona]
+avatar = "concierge"
+style = "auto"
+voice = { engine = "flite", name = "rms", rate = 1.0 }
+roles = ["host", "opponent", "spectator", "commentator"]

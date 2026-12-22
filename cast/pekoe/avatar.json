@@ -1,0 +1,135 @@
+{
+  "schema": 1,
+  "id": "pekoe",
+  "name": "Pekoe",
+  "asset": 1,
+  "core": 1,
+  "tags": [
+    "kettle",
+    "spirit",
+    "portrait"
+  ],
+  "preview": "preview.png",
+  "provenance": "GamingDen original",
+  "dependencies": [
+    "core",
+    "expressions",
+    "features/face",
+    "styles/bounce",
+    "styles/print",
+    "styles/silk"
+  ],
+  "preferred": "bounce",
+  "styles": [
+    "bounce",
+    "print",
+    "silk"
+  ],
+  "views": [
+    0,
+    1
+  ],
+  "bounds": [
+    -160,
+    -160,
+    160,
+    160
+  ],
+  "anchors": {
+    "leftEye": [
+      -37,
+      4
+    ],
+    "rightEye": [
+      37,
+      4
+    ],
+    "neck": [
+      0,
+      -72
+    ],
+    "prop": [
+      0,
+      -134
+    ],
+    "gaze": [
+      0,
+      4
+    ]
+  },
+  "controls": {
+    "smile": [
+      -1,
+      1
+    ],
+    "brow": [
+      -1,
+      1
+    ],
+    "asym": [
+      -1,
+      1
+    ],
+    "lid": [
+      -1,
+      1
+    ],
+    "jaw": [
+      0,
+      1
+    ],
+    "roundness": [
+      0,
+      1
+    ],
+    "gx": [
+      -1,
+      1
+    ],
+    "gy": [
+      -1,
+      1
+    ],
+    "tilt": [
+      -1,
+      1
+    ],
+    "turn": [
+      -1,
+      1
+    ],
+    "blink": [
+      0,
+      1
+    ],
+    "breath": [
+      -1,
+      1
+    ],
+    "lift": [
+      -1,
+      1
+    ],
+    "view": [
+      0,
+      1
+    ],
+    "leftBrow": [
+      -1,
+      1
+    ],
+    "rightBrow": [
+      -1,
+      1
+    ]
+  },
+  "role": "Tea-kettle spirit",
+  "description": "Always just coming to the boil.",
+  "motion": {
+    "amplitude": 1.15,
+    "speed": 1.25,
+    "smile": 0.3,
+    "period": 2.8,
+    "lid": 0.05
+  }
+}

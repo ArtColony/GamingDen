@@ -1,0 +1,135 @@
+{
+  "schema": 1,
+  "id": "sophia",
+  "name": "Sophia",
+  "asset": 1,
+  "core": 1,
+  "tags": [
+    "human",
+    "mathematician",
+    "portrait"
+  ],
+  "preview": "preview.png",
+  "provenance": "GamingDen original",
+  "dependencies": [
+    "core",
+    "expressions",
+    "features/face",
+    "styles/silk",
+    "styles/print",
+    "styles/bounce"
+  ],
+  "preferred": "silk",
+  "styles": [
+    "silk",
+    "print",
+    "bounce"
+  ],
+  "views": [
+    0,
+    1
+  ],
+  "bounds": [
+    -160,
+    -160,
+    160,
+    160
+  ],
+  "anchors": {
+    "leftEye": [
+      -33,
+      13.8
+    ],
+    "rightEye": [
+      33,
+      13.8
+    ],
+    "neck": [
+      0,
+      -72
+    ],
+    "prop": [
+      0,
+      -134
+    ],
+    "gaze": [
+      0,
+      13.8
+    ]
+  },
+  "controls": {
+    "smile": [
+      -1,
+      1
+    ],
+    "brow": [
+      -1,
+      1
+    ],
+    "asym": [
+      -1,
+      1
+    ],
+    "lid": [
+      -1,
+      1
+    ],
+    "jaw": [
+      0,
+      1
+    ],
+    "roundness": [
+      0,
+      1
+    ],
+    "gx": [
+      -1,
+      1
+    ],
+    "gy": [
+      -1,
+      1
+    ],
+    "tilt": [
+      -1,
+      1
+    ],
+    "turn": [
+      -1,
+      1
+    ],
+    "blink": [
+      0,
+      1
+    ],
+    "breath": [
+      -1,
+      1
+    ],
+    "lift": [
+      -1,
+      1
+    ],
+    "view": [
+      0,
+      1
+    ],
+    "leftBrow": [
+      -1,
+      1
+    ],
+    "rightBrow": [
+      -1,
+      1
+    ]
+  },
+  "role": "Mathematician and tournament player",
+  "description": "Counts the pips before you do.",
+  "motion": {
+    "amplitude": 0.85,
+    "speed": 1.0,
+    "smile": 0.18,
+    "period": 3.6,
+    "lid": 0
+  }
+}
