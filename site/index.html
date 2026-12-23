@@ -117,52 +117,52 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
     <ol class="journey">
 <li class="step"><div class="step-id">J1</div><div class="step-body">
 <h3>Jerome enters a favourite room</h3>
-<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge unverified">not yet verified</span></p>
+<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge verified">verified</span> <span class="ev"><code>bash tests/integration.sh lobby</code> (Den and Terrace)</span></p>
 <p class="step-seen"><span class="label">captured for this site</span> The application opens in the Den, headless. <a href="gallery.html#shot-opening">screenshot</a></p>
 </div></li>
 <li class="step"><div class="step-id">J2</div><div class="step-body">
 <h3>The Professor greets him</h3>
-<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge unverified">not yet verified</span></p>
+<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge verified">verified</span> <span class="ev">First-visit and known-player greetings: <code>bash tests/integration.sh save</code></span></p>
 <p class="step-seen"><span class="label">captured for this site</span> An authored greeting appears in the transcript at start. <a href="gallery.html#shot-opening">screenshot</a></p>
 </div></li>
 <li class="step"><div class="step-id">J3</div><div class="step-body">
 <h3>The Professor remembers a previous match</h3>
-<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge unverified">not yet verified</span></p>
+<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge partial">partly</span> <span class="ev">A match-result memory is written (<code>tests/integration.sh match</code>); the known-player greeting does not mention the previous match</span></p>
 <p class="step-seen"><span class="label">captured for this site</span> After a restart the Professor used a returning-player greeting with the player's name, and a user-fact memory was in the database. A reference to a previous <em>match result</em> was not captured here. <a href="gallery.html#shot-restored">screenshot</a></p>
 </div></li>
 <li class="step"><div class="step-id">J4</div><div class="step-body">
 <h3>Jerome selects backgammon</h3>
-<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge unverified">not yet verified</span></p>
+<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge verified">verified</span> <span class="ev"><code>bash tests/integration.sh lobby</code></span></p>
 <p class="step-seen"><span class="label">captured for this site</span> The lobby lists games from package manifests; backgammon starts. <a href="gallery.html#shot-lobby">screenshot</a></p>
 </div></li>
 <li class="step"><div class="step-id">J5</div><div class="step-body">
 <h3>Sophia joins as spectator</h3>
-<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge unverified">not yet verified</span></p>
+<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge partial">partly</span> <span class="ev">Sophia is seated as a spectator from the start; she does not arrive</span></p>
 <p class="step-seen"><span class="label">captured for this site</span> Sophia is present in a spectator frame from the start; there is no separate joining moment yet. <a href="gallery.html#shot-opening">screenshot</a></p>
 </div></li>
 <li class="step"><div class="step-id">J6</div><div class="step-body">
 <h3>Dice and pieces animate</h3>
-<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge unverified">not yet verified</span></p>
+<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge partial">partly</span> <span class="ev">Seen in screenshots, films and a 14 second window run; not asserted by a test</span></p>
 <p class="step-seen"><span class="label">captured for this site</span> Dice and checker animation by the real presentation, here under psanim. <a href="gallery.html#film-dice">film</a></p>
 </div></li>
 <li class="step"><div class="step-id">J7</div><div class="step-body">
 <h3>Characters converse naturally</h3>
-<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge unverified">not yet verified</span></p>
+<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge partial">partly</span> <span class="ev">Typed conversation with the fake adapter is tested. A real model in the app is not verified (issue #46)</span></p>
 <p class="step-seen"><span class="label">captured for this site</span> Typed input and a reply path work headless, with the <em>fake</em> inference adapter only. No conversation with a real model was run for this site. <a href="gallery.html#shot-talk">screenshot</a></p>
 </div></li>
 <li class="step"><div class="step-id">J8</div><div class="step-body">
 <h3>Jerome saves and exits</h3>
-<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge unverified">not yet verified</span></p>
+<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge verified">verified</span> <span class="ev"><code>bash tests/integration.sh save</code></span></p>
 <p class="step-seen"><span class="label">captured for this site</span> A scripted session stored its snapshot and the process ended. <a href="gallery.html#shot-restored">how</a></p>
 </div></li>
 <li class="step"><div class="step-id">J9</div><div class="step-body">
 <h3>Next day the room, board and relationships restore</h3>
-<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge unverified">not yet verified</span></p>
+<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge verified">verified</span> <span class="ev"><code>bash tests/integration.sh save</code>: board, transcript, characters, memories</span></p>
 <p class="step-seen"><span class="label">captured for this site</span> A second process restored position, transcript and greeting from the same data directory (minutes later, not a day). <a href="gallery.html#shot-restored">screenshot</a></p>
 </div></li>
 <li class="step"><div class="step-id">J10</div><div class="step-body">
 <h3>Later a remote human joins and the group continues</h3>
-<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge unverified">not yet verified</span></p>
+<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge planned">not implemented</span> <span class="ev">Design only</span></p>
 <p class="step-seen"><span class="label">design only</span> No remote play exists. The design is on the multiplayer page. <a href="multiplayer-and-agora.html#multiplayer">design</a></p>
 </div></li>
 </ol>

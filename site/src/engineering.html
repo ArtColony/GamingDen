@@ -87,7 +87,10 @@ bash tests/run-rules.sh           # every rules test of every game package</code
   <div class="wrap">
     <h2>Performance</h2>
     <div class="note plan">
-      <p><span class="badge unverified">not yet measured</span> The project owes a measurement of frame time, input latency, processor and memory use for one to four avatars on named hardware. No such measurement had been recorded in the repository when this site was built (there is no <code>docs/performance.md</code>), so this page gives no figures for the application.</p>
+      <p>Measured on an Apple M4 with the host's <code>bench</code> mode (<code>bash tests/app/perf.sh</code>); the full tables are in <code>docs/performance.md</code>. The frame is 33.3 ms at 30 ticks a second.</p>
+      <table><thead><tr><th>Strategy-against-character match, whole loop per tick</th><th>1280&times;800</th><th>2560&times;1600</th></tr></thead>
+      <tbody><tr><td>2 avatars</td><td>5.2 ms</td><td>14.7 ms</td></tr><tr><td>4 avatars</td><td>6.8 ms</td><td>18.5 ms</td></tr></tbody></table>
+      <p>Steady play fits the frame in every scenario measured. What misses it: the room's one-time paint (about 100 ms, or 280 ms at the larger size), and a one-tick dispatch peak that grows by about 8 ms per character. A slow memory rise of 9 MiB over 1.4 million ticks is not yet explained.</p>
     </div>
     <div class="cols-2">
       <div>

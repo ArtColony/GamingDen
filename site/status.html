@@ -106,7 +106,7 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
 </tbody></table></div>
     <div class="note" id="lead-note">
   <h3>Why so many rows say "not yet verified"</h3>
-  <p>The tables on this page are generated from <code>docs/STATUS.md</code>, the one document in the repository allowed to say that something works. A row there changes only when someone records the command that was run. When this site was built, 42 rows still read <em>not yet verified</em>: the ledger had not caught up with the work.</p>
+  <p>The tables on this page are generated from <code>docs/STATUS.md</code>, the one document in the repository allowed to say that something works. A row there changes only when someone records the command that was run. When this site was built, 1 rows still read <em>not yet verified</em>: the ledger had not caught up with the work.</p>
   <p><strong>Integration lead's note, 2026-12-22</strong> (relayed to the documentation build; not yet entered in <code>docs/STATUS.md</code>). Verified by the integration lead in headless and windowed runs of the real application:</p>
   <ul>
     <li>the Den room, and the backgammon board with animated dice and checker moves;</li>
@@ -140,62 +140,62 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
 <tr>
 <td>AC1</td>
 <td>Headless rules tests cover edge cases, invariants, invalid actions, chance replay and match completion</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td><code>bash tests/run-rules.sh</code>; <code>bash tests/oracle/run-diff.sh</code></td>
+<td><span class="badge verified">verified</span></td>
+<td><code>bash tests/run-rules.sh</code> 18 of 18 files; <code>bash tests/oracle/run-diff.sh</code> 3436 positions, 0 mismatches (2026-12-22, <code>e809765</code>)</td>
 </tr>
 <tr>
 <td>AC2</td>
 <td>A human can play a complete backgammon match against a character with legal moves, animated dice and checkers, speech and meaningful reactions</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td>manual run of <code>bash scripts/run.sh</code>; <code>gdhost script</code> end-to-end script</td>
+<td><span class="badge partial">partly</span></td>
+<td>Whole matches run headless with a strategy in the human seat; a human turn by keyboard and mouse events is tested (<code>bash tests/integration.sh match</code>, 2026-12-22, <code>e809765</code>). A whole match by a person at the window is not done (issue #46)</td>
 </tr>
 <tr>
 <td>AC3</td>
 <td>A second game can be installed without changing Rust; new personas, rooms and social policies likewise</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td></td>
+<td><span class="badge verified">verified</span></td>
+<td>Checkers and dominoes added with no change under <code>host/</code>; copied persona, room and policy load with the same binary (<code>bash tests/integration.sh games packages</code>, 2026-12-22, <code>e809765</code>)</td>
 </tr>
 <tr>
 <td>AC4</td>
 <td>Save half way through a match, terminate the host, restart and restore exact game state, character identity and relevant memories</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td></td>
+<td><span class="badge partial">partly</span></td>
+<td>State digest, character ids, transcript and memories restore exactly in a new process (<code>bash tests/integration.sh save</code>, 2026-12-22, <code>e809765</code>). Play after a restore can differ from an uninterrupted run because a strategy has no snapshot</td>
 </tr>
 <tr>
 <td>AC5</td>
 <td>Multiple avatars animate and react independently; speech and inference failures do not block gameplay; bounded conversation prevents runaway inference</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td><code>bash tests/actor/run.sh</code>; <code>bash tests/social/run.sh</code></td>
+<td><span class="badge partial">partly</span></td>
+<td>Inference or speech denied does not block play; inference stays within the policy budget over 20 000 idle ticks (<code>bash tests/integration.sh chat</code>, 2026-12-22, <code>e809765</code>). Independent animation is seen in screenshots, not asserted</td>
 </tr>
 <tr>
 <td>AC6</td>
 <td>A four-seat game demonstrates multiplayer abstractions and hidden-information isolation</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td></td>
+<td><span class="badge partial">partly</span></td>
+<td>Four-seat dominoes runs in the app with events filtered per viewer (<code>bash tests/integration.sh games</code>; <code>games/dominoes/tests/test-hidden.ps</code>, 2026-12-22, <code>e809765</code>). In-memory isolation between packages is by convention</td>
 </tr>
 <tr>
 <td>AC7</td>
 <td>Local and remote adapters obey the same contracts; remote tests cover reconnect, duplicate commands, authorisation and visibility when implemented</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td></td>
+<td><span class="badge planned">not implemented</span></td>
+<td>No remote adapter exists. Design only: <code>docs/architecture/AGORA-MIGRATION.md</code></td>
 </tr>
 <tr>
 <td>AC8</td>
 <td>Security tests enforce capabilities and quotas, or distribution is explicitly restricted to trusted packages until those tests pass</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td>Restriction is documented (security.md, runtime §9); tests: <code>cd host &amp;&amp; cargo test</code></td>
+<td><span class="badge verified">verified</span></td>
+<td>In the restricted form: distribution is limited to trusted local packages (<code>security.md</code>). <code>bash tests/security/run.sh</code>: 84 passed, 5 known gaps (2026-12-22, <code>e809765</code>)</td>
 </tr>
 <tr>
 <td>AC9</td>
 <td>Released builds use pinned released PSCat/psanim/psavatar versions, reproducible instructions and documented upstream changes</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td>Known not met while ADR 0003 pins exist</td>
+<td><span class="badge blocked">blocked</span></td>
+<td>By pscat #1845 and psavatar #13: the canvas libraries and character packages are vendored development pins (ADR 0003). No release has been cut</td>
 </tr>
 <tr>
 <td>AC10</td>
 <td>Human HTML and agent docs accurately reflect the working system; the gallery includes actual rendered results</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td></td>
+<td><span class="badge partial">partly</span></td>
+<td>Site built from this file and real captures (<code>bash scripts/build-site.sh</code>, link check passes, 2026-12-22, <code>e809765</code>). One of nine pages reviewed by the integration lead</td>
 </tr>
 </tbody></table></div>
   </div>
@@ -215,62 +215,62 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
 <tr>
 <td>J1</td>
 <td>Jerome enters a favourite room</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td></td>
+<td><span class="badge verified">verified</span></td>
+<td><code>bash tests/integration.sh lobby</code> (Den and Terrace)</td>
 </tr>
 <tr>
 <td>J2</td>
 <td>The Professor greets him</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td></td>
+<td><span class="badge verified">verified</span></td>
+<td>First-visit and known-player greetings: <code>bash tests/integration.sh save</code></td>
 </tr>
 <tr>
 <td>J3</td>
 <td>The Professor remembers a previous match</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td></td>
+<td><span class="badge partial">partly</span></td>
+<td>A match-result memory is written (<code>tests/integration.sh match</code>); the known-player greeting does not mention the previous match</td>
 </tr>
 <tr>
 <td>J4</td>
 <td>Jerome selects backgammon</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td></td>
+<td><span class="badge verified">verified</span></td>
+<td><code>bash tests/integration.sh lobby</code></td>
 </tr>
 <tr>
 <td>J5</td>
 <td>Sophia joins as spectator</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td></td>
+<td><span class="badge partial">partly</span></td>
+<td>Sophia is seated as a spectator from the start; she does not arrive</td>
 </tr>
 <tr>
 <td>J6</td>
 <td>Dice and pieces animate</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td></td>
+<td><span class="badge partial">partly</span></td>
+<td>Seen in screenshots, films and a 14 second window run; not asserted by a test</td>
 </tr>
 <tr>
 <td>J7</td>
 <td>Characters converse naturally</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td></td>
+<td><span class="badge partial">partly</span></td>
+<td>Typed conversation with the fake adapter is tested. A real model in the app is not verified (issue #46)</td>
 </tr>
 <tr>
 <td>J8</td>
 <td>Jerome saves and exits</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td></td>
+<td><span class="badge verified">verified</span></td>
+<td><code>bash tests/integration.sh save</code></td>
 </tr>
 <tr>
 <td>J9</td>
 <td>Next day the room, board and relationships restore</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td></td>
+<td><span class="badge verified">verified</span></td>
+<td><code>bash tests/integration.sh save</code>: board, transcript, characters, memories</td>
 </tr>
 <tr>
 <td>J10</td>
 <td>Later a remote human joins and the group continues</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td></td>
+<td><span class="badge planned">not implemented</span></td>
+<td>Design only</td>
 </tr>
 </tbody></table></div>
     <p class="fine">The same steps with pictures of what was captured for this site are on the <a href="index.html#journey">overview</a>.</p>
@@ -289,48 +289,48 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
 </tr></thead><tbody>
 <tr>
 <td>Rules (<code>tests/run-rules.sh</code>)</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td>2026-12-22, working tree (uncommitted), PASS; run by the docs agent, not an integration verification (8 of 8 files, while other workstreams were still editing; one earlier run the same hour failed in a file that was being written)</td>
+<td><span class="badge verified">verified</span></td>
+<td>2026-12-22, <code>e809765</code>, PASS, 18 of 18 files</td>
 </tr>
 <tr>
 <td>Rules oracle differential (<code>tests/oracle/run-diff.sh</code>)</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td>2026-12-22, working tree (uncommitted), PASS; run by the docs agent, not an integration verification (0 mismatches)</td>
+<td><span class="badge verified">verified</span></td>
+<td>2026-12-22, <code>e809765</code>, PASS, 0 mismatches</td>
 </tr>
 <tr>
 <td>Host (<code>cd host &amp;&amp; cargo test</code>)</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td>Not run by the docs agent</td>
+<td><span class="badge verified">verified</span></td>
+<td>2026-12-22, <code>e809765</code>, PASS, 39 unit and 15 end-to-end</td>
 </tr>
 <tr>
 <td>Social (<code>tests/social/run.sh</code>)</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td>2026-12-22, working tree (uncommitted), PASS; run by the docs agent, not an integration verification (7 files)</td>
+<td><span class="badge verified">verified</span></td>
+<td>2026-12-22, <code>e809765</code>, PASS</td>
 </tr>
 <tr>
 <td>Actor (<code>tests/actor/run.sh</code>)</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td>2026-12-22, working tree (uncommitted), PASS; run by the docs agent, not an integration verification (6 files)</td>
+<td><span class="badge verified">verified</span></td>
+<td>2026-12-22, <code>e809765</code>, PASS</td>
 </tr>
 <tr>
 <td>Personas (<code>tests/personas/check.ps</code>)</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td>2026-12-22, working tree (uncommitted), PASS; run by the docs agent, not an integration verification (6 personas)</td>
+<td><span class="badge verified">verified</span></td>
+<td>2026-12-22, <code>e809765</code>, PASS, 6 checks</td>
 </tr>
 <tr>
 <td>Kernel and UI (<code>tests/sdk/kernel_test.ps</code>)</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td>2026-12-22, working tree (uncommitted), PASS; run by the docs agent, not an integration verification</td>
+<td><span class="badge verified">verified</span></td>
+<td>2026-12-22, <code>e809765</code>, PASS</td>
 </tr>
 <tr>
 <td>Security (malicious package, exhaustion, out-of-root read)</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td></td>
+<td><span class="badge verified">verified</span></td>
+<td><code>bash tests/security/run.sh</code>, 2026-12-22, <code>e809765</code>: 84 passed, 0 failed, 5 known gaps</td>
 </tr>
 <tr>
 <td>Second storage/memory adapter</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td></td>
+<td><span class="badge planned">not implemented</span></td>
+<td>Ledger issue GD-21</td>
 </tr>
 </tbody></table></div>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Service adapters">
@@ -344,67 +344,67 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
 <tr>
 <td>storage</td>
 <td>SQLite</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td></td>
+<td><span class="badge verified">verified</span></td>
+<td>host tests; <code>tests/integration.sh save</code></td>
 </tr>
 <tr>
 <td>memory</td>
 <td>SQLite + FTS</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td></td>
+<td><span class="badge verified">verified</span></td>
+<td>host tests; <code>tests/integration.sh chat</code></td>
 </tr>
 <tr>
 <td>inference</td>
 <td>fake</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td></td>
+<td><span class="badge verified">verified</span></td>
+<td><code>tests/integration.sh chat</code></td>
 </tr>
 <tr>
 <td>inference</td>
 <td>local endpoint</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td></td>
+<td><span class="badge partial">partly</span></td>
+<td>OpenAI-compatible and Anthropic adapters pass host tests against a local stub server; no real model run in the app</td>
 </tr>
 <tr>
 <td>speech</td>
 <td>fake</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td></td>
+<td><span class="badge verified">verified</span></td>
+<td><code>tests/integration.sh chat</code></td>
 </tr>
 <tr>
 <td>speech</td>
 <td>flite / say</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td></td>
+<td><span class="badge partial">partly</span></td>
+<td>flite ran in a 14 second window run by the integration lead; no test</td>
 </tr>
 <tr>
 <td>speech</td>
 <td>listen (push-to-talk)</td>
 <td><span class="badge unverified">not yet verified</span></td>
-<td></td>
+<td>Never run</td>
 </tr>
 <tr>
 <td>audio</td>
 <td>play</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td></td>
+<td><span class="badge partial">partly</span></td>
+<td>Used by the window run; no test</td>
 </tr>
 <tr>
 <td>catalog</td>
 <td>manifest scanner</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td></td>
+<td><span class="badge verified">verified</span></td>
+<td>host tests; <code>tests/security/run.sh manifests</code></td>
 </tr>
 <tr>
 <td>clock</td>
 <td>wall</td>
-<td><span class="badge unverified">not yet verified</span></td>
-<td></td>
+<td><span class="badge verified">verified</span></td>
+<td>host tests</td>
 </tr>
 <tr>
 <td>all</td>
 <td>PostScript stand-ins under plain <code>pscat</code> (<code>sdk/base.ps</code>)</td>
-<td><span class="badge unverified">not yet verified</span></td>
+<td><span class="badge verified">verified</span></td>
 <td><code>tests/sdk/kernel_test.ps</code></td>
 </tr>
 </tbody></table></div>
@@ -416,11 +416,11 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
 </tr></thead><tbody>
 <tr>
 <td>Language breakdown (PostScript / Rust / other), INIT section 2</td>
-<td><span class="badge unverified">not yet verified</span></td>
+<td><span class="badge verified">verified</span> : implementation 67% PostScript, 31% Rust, 2% other; with tests 72 / 19 / 9; game packages 99% PostScript (<code>bash scripts/build-site.sh</code>). Above INIT's Rust direction: issue #47</td>
 </tr>
 <tr>
 <td>Frame time, latency, CPU, memory for 1 to 4 avatars on named hardware, INIT section 7</td>
-<td><span class="badge unverified">not yet verified</span></td>
+<td><span class="badge verified">verified</span> : <code>docs/performance.md</code> (Apple M4): a bot match costs 5.2 ms a tick with 2 avatars and 6.8 ms with 4 at scale 1, 14.7 and 18.5 ms at scale 2, against a 33.3 ms frame</td>
 </tr>
 </tbody></table></div>
     <p class="fine">What the suites printed when run for this site is on the <a href="engineering.html#tests">Engineering page</a>; the measured language breakdown is on the <a href="architecture.html#language">Architecture page</a>.</p>

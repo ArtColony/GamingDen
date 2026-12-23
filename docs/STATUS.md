@@ -1,8 +1,7 @@
 # Status: implemented, verified, planned
 
 **Owner: the integration lead.** This is the one place that says what works. Other
-documents describe the design and point here. Pre-filled 2026-12-22 with every row
-`not yet verified`; a row changes only when the evidence column names a command that was
+documents describe the design and point here. Filled 2026-12-22 by the integration lead from suites rerun on the final tree (`bash tests/run-all.sh`); a row changes only when the evidence column names a command that was
 run (with date and commit) or a file that exists.
 
 Status values: `not yet verified` · `partly` (say which part) · `verified` (evidence
@@ -24,31 +23,31 @@ given) · `not implemented` · `blocked` (say by what).
 
 | Id | Criterion | Status | Evidence (command, date, commit) |
 |---|---|---|---|
-| AC1 | Headless rules tests cover edge cases, invariants, invalid actions, chance replay and match completion | not yet verified | `bash tests/run-rules.sh`; `bash tests/oracle/run-diff.sh` |
-| AC2 | A human can play a complete backgammon match against a character with legal moves, animated dice and checkers, speech and meaningful reactions | not yet verified | manual run of `bash scripts/run.sh`; `gdhost script` end-to-end script |
-| AC3 | A second game can be installed without changing Rust; new personas, rooms and social policies likewise | not yet verified | |
-| AC4 | Save half way through a match, terminate the host, restart and restore exact game state, character identity and relevant memories | not yet verified | |
-| AC5 | Multiple avatars animate and react independently; speech and inference failures do not block gameplay; bounded conversation prevents runaway inference | not yet verified | `bash tests/actor/run.sh`; `bash tests/social/run.sh` |
-| AC6 | A four-seat game demonstrates multiplayer abstractions and hidden-information isolation | not yet verified | |
-| AC7 | Local and remote adapters obey the same contracts; remote tests cover reconnect, duplicate commands, authorisation and visibility when implemented | not yet verified | |
-| AC8 | Security tests enforce capabilities and quotas, or distribution is explicitly restricted to trusted packages until those tests pass | not yet verified | Restriction is documented ([security.md](security.md), runtime §9); tests: `cd host && cargo test` |
-| AC9 | Released builds use pinned released PSCat/psanim/psavatar versions, reproducible instructions and documented upstream changes | not yet verified | Known not met while ADR 0003 pins exist |
-| AC10 | Human HTML and agent docs accurately reflect the working system; the gallery includes actual rendered results | not yet verified | |
+| AC1 | Headless rules tests cover edge cases, invariants, invalid actions, chance replay and match completion | verified | `bash tests/run-rules.sh` 18 of 18 files; `bash tests/oracle/run-diff.sh` 3436 positions, 0 mismatches (2026-12-22, `e809765`) |
+| AC2 | A human can play a complete backgammon match against a character with legal moves, animated dice and checkers, speech and meaningful reactions | partly | Whole matches run headless with a strategy in the human seat; a human turn by keyboard and mouse events is tested (`bash tests/integration.sh match`, 2026-12-22, `e809765`). A whole match by a person at the window is not done (issue #46) |
+| AC3 | A second game can be installed without changing Rust; new personas, rooms and social policies likewise | verified | Checkers and dominoes added with no change under `host/`; copied persona, room and policy load with the same binary (`bash tests/integration.sh games packages`, 2026-12-22, `e809765`) |
+| AC4 | Save half way through a match, terminate the host, restart and restore exact game state, character identity and relevant memories | partly | State digest, character ids, transcript and memories restore exactly in a new process (`bash tests/integration.sh save`, 2026-12-22, `e809765`). Play after a restore can differ from an uninterrupted run because a strategy has no snapshot |
+| AC5 | Multiple avatars animate and react independently; speech and inference failures do not block gameplay; bounded conversation prevents runaway inference | partly | Inference or speech denied does not block play; inference stays within the policy budget over 20 000 idle ticks (`bash tests/integration.sh chat`, 2026-12-22, `e809765`). Independent animation is seen in screenshots, not asserted |
+| AC6 | A four-seat game demonstrates multiplayer abstractions and hidden-information isolation | partly | Four-seat dominoes runs in the app with events filtered per viewer (`bash tests/integration.sh games`; `games/dominoes/tests/test-hidden.ps`, 2026-12-22, `e809765`). In-memory isolation between packages is by convention |
+| AC7 | Local and remote adapters obey the same contracts; remote tests cover reconnect, duplicate commands, authorisation and visibility when implemented | not implemented | No remote adapter exists. Design only: `docs/architecture/AGORA-MIGRATION.md` |
+| AC8 | Security tests enforce capabilities and quotas, or distribution is explicitly restricted to trusted packages until those tests pass | verified | In the restricted form: distribution is limited to trusted local packages (`security.md`). `bash tests/security/run.sh`: 84 passed, 5 known gaps (2026-12-22, `e809765`) |
+| AC9 | Released builds use pinned released PSCat/psanim/psavatar versions, reproducible instructions and documented upstream changes | blocked | By pscat #1845 and psavatar #13: the canvas libraries and character packages are vendored development pins (ADR 0003). No release has been cut |
+| AC10 | Human HTML and agent docs accurately reflect the working system; the gallery includes actual rendered results | partly | Site built from this file and real captures (`bash scripts/build-site.sh`, link check passes, 2026-12-22, `e809765`). One of nine pages reviewed by the integration lead |
 
 ## Flagship journey (INIT section 14)
 
 | Id | Step | Status | Evidence |
 |---|---|---|---|
-| J1 | Jerome enters a favourite room | not yet verified | |
-| J2 | The Professor greets him | not yet verified | |
-| J3 | The Professor remembers a previous match | not yet verified | |
-| J4 | Jerome selects backgammon | not yet verified | |
-| J5 | Sophia joins as spectator | not yet verified | |
-| J6 | Dice and pieces animate | not yet verified | |
-| J7 | Characters converse naturally | not yet verified | |
-| J8 | Jerome saves and exits | not yet verified | |
-| J9 | Next day the room, board and relationships restore | not yet verified | |
-| J10 | Later a remote human joins and the group continues | not yet verified | |
+| J1 | Jerome enters a favourite room | verified | `bash tests/integration.sh lobby` (Den and Terrace) |
+| J2 | The Professor greets him | verified | First-visit and known-player greetings: `bash tests/integration.sh save` |
+| J3 | The Professor remembers a previous match | partly | A match-result memory is written (`tests/integration.sh match`); the known-player greeting does not mention the previous match |
+| J4 | Jerome selects backgammon | verified | `bash tests/integration.sh lobby` |
+| J5 | Sophia joins as spectator | partly | Sophia is seated as a spectator from the start; she does not arrive |
+| J6 | Dice and pieces animate | partly | Seen in screenshots, films and a 14 second window run; not asserted by a test |
+| J7 | Characters converse naturally | partly | Typed conversation with the fake adapter is tested. A real model in the app is not verified (issue #46) |
+| J8 | Jerome saves and exits | verified | `bash tests/integration.sh save` |
+| J9 | Next day the room, board and relationships restore | verified | `bash tests/integration.sh save`: board, transcript, characters, memories |
+| J10 | Later a remote human joins and the group continues | not implemented | Design only |
 
 ## Test suites
 
@@ -56,35 +55,35 @@ Commands are in [testing.md](testing.md).
 
 | Suite | Status | Last run (date, commit, result) |
 |---|---|---|
-| Rules (`tests/run-rules.sh`) | not yet verified | 2026-12-22, working tree (uncommitted), PASS; run by the docs agent, not an integration verification (8 of 8 files, while other workstreams were still editing; one earlier run the same hour failed in a file that was being written) |
-| Rules oracle differential (`tests/oracle/run-diff.sh`) | not yet verified | 2026-12-22, working tree (uncommitted), PASS; run by the docs agent, not an integration verification (0 mismatches) |
-| Host (`cd host && cargo test`) | not yet verified | Not run by the docs agent |
-| Social (`tests/social/run.sh`) | not yet verified | 2026-12-22, working tree (uncommitted), PASS; run by the docs agent, not an integration verification (7 files) |
-| Actor (`tests/actor/run.sh`) | not yet verified | 2026-12-22, working tree (uncommitted), PASS; run by the docs agent, not an integration verification (6 files) |
-| Personas (`tests/personas/check.ps`) | not yet verified | 2026-12-22, working tree (uncommitted), PASS; run by the docs agent, not an integration verification (6 personas) |
-| Kernel and UI (`tests/sdk/kernel_test.ps`) | not yet verified | 2026-12-22, working tree (uncommitted), PASS; run by the docs agent, not an integration verification |
-| Security (malicious package, exhaustion, out-of-root read) | not yet verified | |
-| Second storage/memory adapter | not yet verified | |
+| Rules (`tests/run-rules.sh`) | verified | 2026-12-22, `e809765`, PASS, 18 of 18 files |
+| Rules oracle differential (`tests/oracle/run-diff.sh`) | verified | 2026-12-22, `e809765`, PASS, 0 mismatches |
+| Host (`cd host && cargo test`) | verified | 2026-12-22, `e809765`, PASS, 39 unit and 15 end-to-end |
+| Social (`tests/social/run.sh`) | verified | 2026-12-22, `e809765`, PASS |
+| Actor (`tests/actor/run.sh`) | verified | 2026-12-22, `e809765`, PASS |
+| Personas (`tests/personas/check.ps`) | verified | 2026-12-22, `e809765`, PASS, 6 checks |
+| Kernel and UI (`tests/sdk/kernel_test.ps`) | verified | 2026-12-22, `e809765`, PASS |
+| Security (malicious package, exhaustion, out-of-root read) | verified | `bash tests/security/run.sh`, 2026-12-22, `e809765`: 84 passed, 0 failed, 5 known gaps |
+| Second storage/memory adapter | not implemented | Ledger issue GD-21 |
 
 ## Service adapters
 
 | Service | Adapter | Status | Evidence |
 |---|---|---|---|
-| storage | SQLite | not yet verified | |
-| memory | SQLite + FTS | not yet verified | |
-| inference | fake | not yet verified | |
-| inference | local endpoint | not yet verified | |
-| speech | fake | not yet verified | |
-| speech | flite / say | not yet verified | |
-| speech | listen (push-to-talk) | not yet verified | |
-| audio | play | not yet verified | |
-| catalog | manifest scanner | not yet verified | |
-| clock | wall | not yet verified | |
-| all | PostScript stand-ins under plain `pscat` (`sdk/base.ps`) | not yet verified | `tests/sdk/kernel_test.ps` |
+| storage | SQLite | verified | host tests; `tests/integration.sh save` |
+| memory | SQLite + FTS | verified | host tests; `tests/integration.sh chat` |
+| inference | fake | verified | `tests/integration.sh chat` |
+| inference | local endpoint | partly | OpenAI-compatible and Anthropic adapters pass host tests against a local stub server; no real model run in the app |
+| speech | fake | verified | `tests/integration.sh chat` |
+| speech | flite / say | partly | flite ran in a 14 second window run by the integration lead; no test |
+| speech | listen (push-to-talk) | not yet verified | Never run |
+| audio | play | partly | Used by the window run; no test |
+| catalog | manifest scanner | verified | host tests; `tests/security/run.sh manifests` |
+| clock | wall | verified | host tests |
+| all | PostScript stand-ins under plain `pscat` (`sdk/base.ps`) | verified | `tests/sdk/kernel_test.ps` |
 
 ## Measurements owed
 
 | Measurement | Status |
 |---|---|
-| Language breakdown (PostScript / Rust / other), INIT section 2 | not yet verified |
-| Frame time, latency, CPU, memory for 1 to 4 avatars on named hardware, INIT section 7 | not yet verified |
+| Language breakdown (PostScript / Rust / other), INIT section 2 | verified: implementation 67% PostScript, 31% Rust, 2% other; with tests 72 / 19 / 9; game packages 99% PostScript (`bash scripts/build-site.sh`). Above INIT's Rust direction: issue #47 |
+| Frame time, latency, CPU, memory for 1 to 4 avatars on named hardware, INIT section 7 | verified: `docs/performance.md` (Apple M4): a bot match costs 5.2 ms a tick with 2 avatars and 6.8 ms with 4 at scale 1, 14.7 and 18.5 ms at scale 2, against a 33.3 ms frame |
