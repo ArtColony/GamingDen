@@ -19,8 +19,9 @@ bash scripts/setup.sh      # installs pscat 0.8.0 into .tools/, builds host/ (gd
 bash scripts/run.sh        # builds if needed, opens the window (gdhost run --root .)
 ```
 
-**The gate is `bash tests/run-all.sh`** (every suite, a summary table, non-zero exit on
-a failure; `--quick` skips the host's cargo tests and the oracle). The work ledger is the
+**The gate is `bash tests/run-all.sh && python3 site/tools/build.py`**: every suite with a
+summary table (`--quick` skips the host's cargo tests and the oracle), then the site and its
+links. Both exit non-zero on a failure. The work ledger is the
 issue list at github.com/ArtColony/GamingDen; take an open issue, and say in it what you
 ran. Suites and their commands are in [docs/testing.md](docs/testing.md); what is
 verified is in [docs/STATUS.md](docs/STATUS.md).
@@ -77,7 +78,7 @@ are owner actions (see [docs/decisions/README.md](docs/decisions/README.md)).
 ## Layout
 
 ```
-INIT.md  AGENTS.md  CLAUDE.md  README.md
+INIT.md  AGENTS.md  CLAUDE.md  README.md  SDLC.md
 app.ps  manifest.toml      application entry and manifest (see docs/STATUS.md)
 sdk/        GamingDen's own PostScript libraries: base, kernel, ui, pkboardgame,
             actor, director, memory, characters (and room, per the social contract)
@@ -144,6 +145,6 @@ Skills for PSCat PostScript, if your environment has them: `pscat:pscat`,
 
 ## Process
 
-The PSCat/psanim lifecycle (issue, branch, PR, independent review, merge; owner approves
-releases) is the model. It is not yet installed here (no `SDLC.md`; work item GD-32).
-Until the GitHub repository exists, the ledger is `docs/roadmap/issues.md`.
+[SDLC.md](SDLC.md): issue, branch, pull request, independent review, merge. `main` is
+protected: a pull request and a green `ci-ok` are required, and the owner merges.
+The ledger is the GitHub issue list; `docs/roadmap/issues.md` is the text it was filed from.

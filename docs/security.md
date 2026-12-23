@@ -128,7 +128,7 @@ it is not a statement that it passes (see [STATUS.md](STATUS.md)). Run with
 | S4 | Out-of-root read | `(/etc/passwd) (r) file`, `..` paths and a symlink out all fail with `invalidfileaccess` | `e2e.rs`: `file_reads_are_confined_to_the_roots` |
 | S5 | No write, network or process operator | `(x) (w) file` fails; no operator named for sockets or processes exists | not found as a separate test |
 | S6 | Malicious manifest | Bad id, missing fields, `entry` with `..`, absolute `entry`, missing entry file are skipped with a reason and never loaded | `host/src/manifest.rs`: `bad_manifests_are_skipped_with_reasons`; `e2e.rs`: `catalog_lists_searches_and_reports_invalid_packages` (fixtures `tests/host/miniapp/games/broken`, `escape`) |
-| S7 | Symlink escape | A package whose entry or directory is a symlink out of the root is refused | `manifest.rs`: `symlinks_cannot_leave_the_package` |
+| S7 | Symlink escape | A package whose entry, manifest or directory is a symlink out of the root is refused | `manifest.rs`: `symlinks_cannot_leave_the_package` |
 | S8 | Capability denial | A request for a service not granted yields `invalidaccess` / `/error /denied` | `host/src/services.rs`: `capability_denial_and_malformed_requests`; `e2e.rs`: `capabilities_backpressure_timeout_and_cancel` |
 | S9 | Backpressure | The 33rd in-flight request is refused | `services.rs`: `backpressure_at_32_in_flight` |
 | S10 | Timeout and cancel | A slow request yields `/timeout`; a cancelled one `/cancelled`; a late answer is dropped | `services.rs`: `timeout_cancel_and_late_answers` |

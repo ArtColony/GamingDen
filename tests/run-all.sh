@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # tests/run-all.sh: every test suite of the repository, one after another, with a summary
-# table. Exit status 0 only when every suite that is present passed.
+# table. Exit status 0 only when every selected suite passed.
 #
 #   bash tests/run-all.sh                 everything
 #   bash tests/run-all.sh --quick         skip the slow ones (host cargo tests, oracle differential)
 #   bash tests/run-all.sh rules social    only the named suites (names: the first column of the table)
 #
-# A suite whose entry point is not in the tree is reported as ABSENT and does not fail the
-# run (workstreams land at different times); a suite that is present and cannot start is a FAIL.
+# A suite whose entry point is not in the tree is reported as ABSENT and fails the run, and an
+# unknown suite name is an error: CI depends on both, or a lost suite would read as passing.
 # Full output of each suite is kept in $GD_TEST_TMP/run-all/<name>.log (default: a temp dir,
 # printed at the end). Needs `bash scripts/setup.sh` to have been run (pscat in .tools/, gdhost built).
 set -u
@@ -16,10 +16,13 @@ PSCAT="${PSCAT:-$ROOT/.tools/bin/pscat}"; G="${GDHOST:-$ROOT/host/target/release
 LOGS="${GD_TEST_TMP:-$(mktemp -d "${TMPDIR:-/tmp}/gd-run-all.XXXXXX")}/run-all"; mkdir -p "$LOGS"
 quick=0; only=()
 for a in "$@"; do case "$a" in --quick) quick=1;; *) only+=("$a");; esac; done
+known=" rules oracle kernel ui actor social personas rooms host integration security "
+for s in ${only[@]+"${only[@]}"}; do case "$s" in *[!a-z]*|"") ok=0;; *) case "$known" in *" $s "*) ok=1;; *) ok=0;; esac;; esac
+  [ $ok -eq 1 ] || { echo "run-all: unknown suite '$s' (known:$known)" >&2; exit 2; }; done
 selected() { [ ${#only[@]} -eq 0 ] && return 0; local s; for s in "${only[@]}"; do [ "$s" = "$1" ] && return 0; done; return 1; }
 
 names=(); results=(); details=(); times=(); failed=0
-record() { names+=("$1"); results+=("$2"); details+=("$3"); times+=("$4"); [ "$2" = FAIL ] && failed=1; printf '%-6s %-12s %s (%ss)\n' "$2" "$1" "$3" "$4"; }
+record() { names+=("$1"); results+=("$2"); details+=("$3"); times+=("$4"); case "$2" in FAIL|ABSENT) failed=1;; esac; printf '%-6s %-12s %s (%ss)\n' "$2" "$1" "$3" "$4"; }
 # suite NAME ENTRY-FILE SLOW? COMMAND...     runs COMMAND from the root; passes on exit 0
 suite() {
   local name="$1" entry="$2" slow="$3"; shift 3
@@ -79,5 +82,6 @@ echo "|---|---|---|---|"
 for i in "${!names[@]}"; do printf '| %s | %s | %s | %s |\n' "${names[$i]}" "${results[$i]}" "${times[$i]}" "${details[$i]}"; done
 echo
 echo "logs: $LOGS"
+[ ${#names[@]} -gt 0 ] || { echo "run-all: no suite ran"; failed=1; }
 if [ $failed -eq 0 ]; then echo "RESULT run-all: PASS"; else echo "RESULT run-all: FAIL"; fi
 exit $failed
