@@ -99,8 +99,9 @@ counts or the exact 512 MiB, which are constants in `host/src/runtime.rs`.
 - **A late cut (#61).** While the dictionary stack grows without end, the 2 s limit is
   noticed late: QA measured about 3 s.
 - **Start-up.** Room, persona and policy packages can load inside `gd-init`, under the 60 s
-  budget. One that loops or fails there stops the application from starting. No test covers
-  this. Game packages load at the first event, under the dispatch budget (S1).
+  budget. A room that loops there stops the application from starting; one that raises an
+  error is rejected and the Den opens instead (tried by hand on 2026-12-23, no test in the
+  suite). Game packages load at the first event, under the dispatch budget (S1).
 - **Recovery is in the application.** A cut during an event delivery leaves the vendored
   `lib/events.ps` busy for good (#53). The application carries on only because `app.ps`
   notices, rebuilds its event queue and abandons the match (S1).
