@@ -27,7 +27,7 @@ case "$want" in
 esac
 
 # name  poster-time
-films="dice-and-moves:6.2 actors:7.6 room:13.6 transition:5.5"
+films="pitch:28 dice-and-moves:6.2 actors:7.6 room:13.6 transition:5.5"
 fail=0
 for entry in $films; do
   name=${entry%%:*}; at=${entry##*:}

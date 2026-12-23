@@ -44,7 +44,7 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
       <span aria-hidden="true" class="theme-icon"></span><span class="theme-text">Auto</span>
     </button>
   </div>
-  <p class="preview-strip"><span class="wrap">Development preview 0.1.0 · trusted local packages only · no Agora integration · see <a href="status.html">Status</a> for what is verified</span></p>
+  <p class="preview-strip"><span class="wrap">Development preview · <a href="status.html">what works today</a></span></p>
 </header>
 <main id="main">
 <div class="page-head">
@@ -174,8 +174,13 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
 <section id="films">
   <div class="wrap">
     <h2>Films</h2>
-    <p class="prose">Short psanim movies whose sources (<code>films/*.ps</code>) load the repository's packages instead of drawing anything themselves. They are evidence that the same PostScript runs under a second host. All are silent. Regenerate with <code>scripts/films.sh</code> (a few minutes).</p>
+    <p class="prose">The first film explains the project and adds its own captions and boxes. The other four are silent and draw nothing but a caption: they load the repository's packages (<code>films/*.ps</code>), which shows the same PostScript running under a second host. Regenerate with <code>scripts/films.sh</code> (a few minutes).</p>
     <div class="gallery">
+<figure class="shot concept" id="film-pitch">
+<video controls preload="none" playsinline poster="assets/films/pitch-poster.png" aria-label="Explainer film: the Den in play, the Den pulled apart into layers, a referee accepting and refusing moves, the folder that makes a character, and what works today."><source src="assets/films/pitch.mp4" type="video/mp4"></video>
+<figcaption><span class="kind concept">explainer film</span> <strong>GamingDen explained</strong> (70 s, captions, a few sound effects). The rooms, boards, characters and spoken lines are the real packages; the captions, the move diagram, the folder list and the status card were drawn for the film.
+<span class="how"><span class="label">Produced by</span> <code>scripts/films.sh pitch</code></span>
+</figcaption></figure>
 <figure class="shot actual" id="film-room">
 <video controls preload="none" playsinline poster="assets/films/room-poster.png" aria-label="Film: the Den with the backgammon board playing itself while the owl and Sophia speak in turn and their lines appear in the conversation panel."><source src="assets/films/room.mp4" type="video/mp4"></video>
 <figcaption><span class="kind actual">actual render (psanim film)</span> <strong>The product without the native host</strong> (19 s, silent). The Den, a seeded match, Professor Quill and Sophia, and the transcript widget, all from the real packages and played by the released psanim 0.3.0. Every sentence is an authored line from the personas; which line is said when is scripted for the film (the director is not loaded).
@@ -527,8 +532,18 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
 <section id="diagrams">
   <div class="wrap">
     <h2>Diagrams</h2>
-    <p class="prose">These are the only pictures on the site that are not output of the application's code: drawings of the design, written in PostScript and rendered by PSCat.</p>
+    <p class="prose">Drawings of the design, not output of the application, written in PostScript and rendered by PSCat. Open one to see it full size.</p>
     <div class="gallery">
+<figure class="shot concept" id="dg-what-is-what">
+<a href="assets/diagrams/what-is-what.svg"><img loading="lazy" src="assets/diagrams/what-is-what.svg" alt="Diagram: GamingDen runs on pscat, uses psavatar&#x27;s faces and is filmed by psanim; Agora is planned." width="1280" height="800"></a>
+<figcaption><span class="kind concept">conceptual illustration</span> <strong>What is what.</strong> GamingDen, pscat, psavatar, psanim and Agora.
+<span class="how"><span class="label">Produced by</span> <code>scripts/build-site.sh --diagrams  (site/diagrams/what-is-what.ps)</code></span>
+</figcaption></figure>
+<figure class="shot concept" id="dg-who-speaks">
+<a href="assets/diagrams/who-speaks.svg"><img loading="lazy" src="assets/diagrams/who-speaks.svg" alt="Diagram: three kinds of reply, with a model reply falling back to a scripted line." width="1280" height="800"></a>
+<figcaption><span class="kind concept">conceptual illustration</span> <strong>Who speaks.</strong> Reactions, scripted lines and model replies, and the fallback between them.
+<span class="how"><span class="label">Produced by</span> <code>scripts/build-site.sh --diagrams  (site/diagrams/who-speaks.ps)</code></span>
+</figcaption></figure>
 <figure class="shot concept" id="dg-components">
 <a href="assets/diagrams/components.svg"><img loading="lazy" src="assets/diagrams/components.svg" alt="Diagram: the host box containing the interpreter with app.ps, sdk, packages and vendored libraries; below it the runtime contract with five operators; below that the services." width="1280" height="800"></a>
 <figcaption><span class="kind concept">conceptual illustration</span> <strong>Components.</strong> The PostScript application inside the native host. Drawn in PostScript and rendered by PSCat; a drawing of the design, not a capture of the program.
@@ -538,11 +553,6 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
 <a href="assets/diagrams/move-flow.svg"><img loading="lazy" src="assets/diagrams/move-flow.svg" alt="Diagram: host events to presentation to room shell to Match submit, then the log entry fanning out to presentation, room log, director and next actor." width="1280" height="800"></a>
 <figcaption><span class="kind concept">conceptual illustration</span> <strong>One human move.</strong> Drawn in PostScript and rendered by PSCat; a drawing of the design, not a capture of the program.
 <span class="how"><span class="label">Produced by</span> <code>scripts/build-site.sh --diagrams  (pscat --read-root . --transparent --svg, site/diagrams/move-flow.ps)</code></span>
-</figcaption></figure>
-<figure class="shot concept" id="dg-layers">
-<a href="assets/diagrams/layers.svg"><img loading="lazy" src="assets/diagrams/layers.svg" alt="Diagram: five stacked layers named ui, actors, board, board-bg and room with what repaints each." width="1280" height="800"></a>
-<figcaption><span class="kind concept">conceptual illustration</span> <strong>Layers.</strong> Drawn in PostScript and rendered by PSCat; a drawing of the design, not a capture of the program.
-<span class="how"><span class="label">Produced by</span> <code>scripts/build-site.sh --diagrams  (pscat --read-root . --transparent --svg, site/diagrams/layers.ps)</code></span>
 </figcaption></figure>
 <figure class="shot concept" id="dg-authority">
 <a href="assets/diagrams/authority.svg"><img loading="lazy" src="assets/diagrams/authority.svg" alt="Sequence diagram: client A sends a command to the authority, which answers and informs spectator client B; a retry is answered as a duplicate; a stale command is refused." width="1280" height="800"></a>
@@ -565,7 +575,7 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
     <div>
       <p class="wordmark">GamingDen</p>
       <p>A PostScript game room in the PSCatLabs ecosystem. Development preview; not a stable release.</p>
-      <p class="fine">Built 2026-12-22 from the working tree. Engine <code>pscat</code> 0.8.0 (released crate); films <code>psanim</code> 0.3.0 (released).</p>
+      <p class="fine">Built 2026-12-23 from the working tree. Engine <code>pscat</code> 0.8.0 (released crate); films <code>psanim</code> 0.3.0 (released).</p>
     </div>
     <div>
       <h2>For people</h2>

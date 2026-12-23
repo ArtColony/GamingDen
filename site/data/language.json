@@ -22,10 +22,10 @@
   },
   {
    "lines": {
-    "Configuration": 806,
-    "HTML/CSS/JS": 1291,
-    "PostScript": 23032,
-    "Python": 1231,
+    "Configuration": 1148,
+    "HTML/CSS/JS": 1293,
+    "PostScript": 23274,
+    "Python": 1224,
     "Rust": 5931,
     "Shell": 1635
    },

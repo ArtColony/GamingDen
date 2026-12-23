@@ -136,26 +136,19 @@ def gen_md_table(path, heading):
 
 # ---------------------------------------------------------------------------- journey
 def gen_journey():
-    """The flagship journey: wording and status from docs/STATUS.md; what this site build
-    itself observed (with a link to the evidence) from site/data/journey.json."""
+    """The flagship journey for the overview. The status is read from docs/STATUS.md, so it
+    cannot drift; the plain wording is site/data/journey.json. Evidence is on the Status page."""
     table = find_table("docs/STATUS.md", "Flagship journey")
-    seen = json.loads(read("site/data/journey.json"))
+    words = json.loads(read("site/data/journey.json"))
     out = ['<ol class="journey">']
-    for row in table[1:]:
-        jid, step, status = row[0], row[1], row[2]
-        evidence = row[3] if len(row) > 3 else ""
-        note = seen.get(jid, {})
-        out.append('<li class="step"><div class="step-id">%s</div><div class="step-body">' % jid)
-        out.append('<h3>%s</h3>' % md_inline(step))
-        out.append('<p class="step-status"><span class="label">docs/STATUS.md</span> %s%s</p>'
-                   % (status_badge(status), (' <span class="ev">%s</span>' % md_inline(evidence)) if evidence else ""))
-        if note:
-            link = ""
-            if note.get("href"):
-                link = ' <a href="%s">%s</a>' % (note["href"], html.escape(note.get("link", "evidence")))
-            out.append('<p class="step-seen"><span class="label">%s</span> %s%s</p>'
-                       % (html.escape(note.get("kind", "seen in this build")), note["text"], link))
-        out.append("</div></li>")
+    for n, row in enumerate(table[1:], 1):
+        w = words.get(row[0])
+        if not w:
+            errors.append("journey.json: no wording for %s" % row[0])
+            continue
+        out.append('<li class="step"><div class="step-id" aria-hidden="true">%d</div><div class="step-body">'
+                   '<h3>%s</h3><p class="step-status">%s</p><p>%s <a href="%s">%s</a></p></div></li>'
+                   % (n, html.escape(w["title"]), status_badge(row[2]), html.escape(w["text"]), w["href"], html.escape(w["link"])))
     out.append("</ol>")
     return "\n".join(out)
 
@@ -295,7 +288,7 @@ def gen_language(data):
         out.append('<p class="lang-nums"><b class="k-ps">PostScript %.0f%%</b> (%d lines) · <b class="k-rs">Rust %.0f%%</b> (%d) · '
                    '<b class="k-ot">other %.0f%%</b> (%d) <span class="fine">%s</span></p></div>'
                    % (p[0], ps, p[1], rs, p[2], other, html.escape(detail)))
-    out.append('<div class="lang-row target"><h4>INIT\'s directional target <span>for GamingDen-specific implementation; '
+    out.append('<div class="lang-row target"><h4>The project brief\'s target <span>for GamingDen-specific implementation; '
                '"not measured estimates or quotas"</span></h4>'
                '<div class="bar" role="img" aria-label="Target: PostScript 75 percent, Rust 20 percent, other 5 percent">'
                '<span class="ps" style="width:75%"></span><span class="rs" style="width:20%"></span><span class="ot" style="width:5%"></span></div>'
@@ -309,7 +302,7 @@ def gen_language(data):
         rows.append("<tr><td><code>games/%s</code></td><td>%d</td><td>%d</td><td>%.0f%%</td><td>%d</td></tr>"
                     % (g, ps, tot - ps, 100.0 * ps / tot, tests))
     out.append('<div class="table-wrap" tabindex="0" role="region" aria-label="Game packages"><table><caption>Game packages '
-               '<span class="src">INIT asks for 90 to 100%% PostScript in ordinary game packages</span></caption>'
+               '<span class="src">The project brief asks for 90 to 100%% PostScript in ordinary game packages</span></caption>'
                '<thead><tr><th scope="col">Package</th><th scope="col">PostScript lines</th><th scope="col">Other lines (manifest)</th>'
                '<th scope="col">PostScript share</th><th scope="col">Test lines (all languages)</th></tr></thead><tbody>%s</tbody></table></div>'
                % "".join(rows))

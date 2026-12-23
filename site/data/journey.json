@@ -1,62 +1,62 @@
 {
  "J1": {
-  "kind": "captured for this site",
-  "text": "The application opens in the Den, headless.",
+  "title": "You walk into a room",
+  "text": "Two to choose from: the Den, a study at dusk, and the Terrace by the sea.",
   "href": "gallery.html#shot-opening",
-  "link": "screenshot"
+  "link": "See it"
  },
  "J2": {
-  "kind": "captured for this site",
-  "text": "An authored greeting appears in the transcript at start.",
+  "title": "The Professor greets you",
+  "text": "With one line for a new face and another for a returning one.",
   "href": "gallery.html#shot-opening",
-  "link": "screenshot"
+  "link": "See it"
  },
  "J3": {
-  "kind": "captured for this site",
-  "text": "After a restart the Professor used a returning-player greeting with the player's name, and a user-fact memory was in the database. A reference to a previous <em>match result</em> was not captured here.",
+  "title": "He remembers your last match",
+  "text": "The result is saved, but he does not mention it yet.",
   "href": "gallery.html#shot-restored",
-  "link": "screenshot"
+  "link": "See it"
  },
  "J4": {
-  "kind": "captured for this site",
-  "text": "The lobby lists games from package manifests; backgammon starts.",
+  "title": "You choose backgammon",
+  "text": "From a lobby that lists the games it finds.",
   "href": "gallery.html#shot-lobby",
-  "link": "screenshot"
+  "link": "See it"
  },
  "J5": {
-  "kind": "captured for this site",
-  "text": "Sophia is present in a spectator frame from the start; there is no separate joining moment yet.",
+  "title": "Sophia comes to watch",
+  "text": "She is already in her chair when you arrive; there is no entrance.",
   "href": "gallery.html#shot-opening",
-  "link": "screenshot"
+  "link": "See it"
  },
  "J6": {
-  "kind": "captured for this site",
-  "text": "Dice and checker animation by the real presentation, here under psanim.",
+  "title": "Dice roll and pieces move",
+  "text": "You can see it in the films. No automatic test checks it.",
   "href": "gallery.html#film-dice",
-  "link": "film"
+  "link": "Watch"
  },
  "J7": {
-  "kind": "captured for this site",
-  "text": "Typed input and a reply path work headless, with the <em>fake</em> inference adapter only. No conversation with a real model was run for this site.",
+  "title": "You talk",
+  "text": "Scripted replies work. A real language model has answered inside the game once; longer conversation is untested.",
   "href": "gallery.html#shot-talk",
-  "link": "screenshot"
+  "link": "See it"
  },
  "J8": {
-  "kind": "captured for this site",
-  "text": "A scripted session stored its snapshot and the process ended.",
+  "title": "You save and leave",
+  "text": "With a button, on quitting, and every 30 seconds.",
   "href": "gallery.html#shot-restored",
-  "link": "how"
+  "link": "See it"
  },
  "J9": {
-  "kind": "captured for this site",
-  "text": "A second process restored position, transcript and greeting from the same data directory (minutes later, not a day).",
+  "title": "Tomorrow, everything is still there",
+  "text": "The position, the conversation and what the characters were told.",
   "href": "gallery.html#shot-restored",
-  "link": "screenshot"
+  "link": "See it"
  },
  "J10": {
-  "kind": "design only",
-  "text": "No remote play exists. The design is on the multiplayer page.",
+  "title": "A friend joins from far away",
+  "text": "Designed only.",
   "href": "multiplayer-and-agora.html#multiplayer",
-  "link": "design"
+  "link": "The design"
  }
 }

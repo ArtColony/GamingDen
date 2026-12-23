@@ -19,7 +19,7 @@
       <p>Backgammon's move rules are easy to get subtly wrong: you must use both dice when you can, the higher one when only one can be played, doubles up to four times, entry from the bar first, exact or highest-point bearing off. The PostScript rules engine (<code>games/backgammon/rules.ps</code>) answers one question for every position: the set of positions reachable by a maximal legal turn.</p>
       <p>An <strong>independent oracle</strong> answers the same question. It is a Python program written <em>without reading the PostScript rules</em>, from the US Backgammon Federation rules and the state schema, by brute force: enumerate every way to play the dice step by step, keep the longest turns, apply the higher-die rule. Independence is the point; it is never shipped or loaded by the application.</p>
       <p>The corpus is <strong>3436 positions</strong>: hand-written named edge cases for both seats (each with hand-computed expected turns), the start position with all 21 rolls, positions met in random self-play under mixed policies, and random positions including bear-off and heavy-bar cases that need not be reachable. The generator also checks the oracle against itself: mirror symmetry between seats and independence of dice order.</p>
-      <p>The differential test compares, position by position, the two sets of resulting positions. It passes with zero mismatches (run again while building this site; the integration lead reports the same). Scoring is checked separately on 26 finished games labelled by hand: single, gammon, backgammon.</p>
+      <p>The differential test compares, position by position, the two sets of resulting positions. It passes with zero mismatches. Scoring is checked separately on 26 finished games labelled by hand: single, gammon, backgammon.</p>
 <pre class="sh"><code>bash tests/oracle/run-diff.sh     # the differential test
 bash tests/run-rules.sh           # every rules test of every game package</code></pre>
     </div>
@@ -45,7 +45,7 @@ bash tests/run-rules.sh           # every rules test of every game package</code
 <section id="tests" class="walnut">
   <div class="wrap">
     <h2>Test suites</h2>
-    <p class="prose">Most of the system is tested without a window: the PostScript suites run under the plain <code>pscat</code> 0.8.0 CLI, and the host has deterministic headless modes in which time advances only with tick events and the services are fakes. Results below are from a run made while building this site; they are a snapshot of a working tree other people were editing, not a release sign-off. The official record is <a href="status.html#suites">the ledger</a>.</p>
+    <p class="prose">Most of the system is tested without a window: the PostScript suites run under the plain <code>pscat</code> 0.8.0 CLI, and the host has deterministic headless modes in which time advances only with tick events and the services are fakes. The output below is from one recorded run. The official record is on the <a href="status.html#suites">Status page</a>.</p>
     <!--gen:tests-->
     <div class="table-wrap" tabindex="0" role="region" aria-label="Test suites">
       <table>
@@ -70,7 +70,7 @@ bash tests/run-rules.sh           # every rules test of every game package</code
     <div class="prose">
       <h2>A second host, for real: the films</h2>
       <p>The claim "the PostScript does not depend on the native host" is easy to write and easy to get wrong. The films on this site test it. Each is a short psanim movie source (<code>films/*.ps</code>) that loads the repository's own <code>sdk/</code>, vendored <code>lib/</code>, the backgammon package, the room packages and the personas, and plays them with the <strong>released</strong> psanim 0.3.0 command-line tool, which embeds PSCat 0.8.0. One psanim <code>step</code> is one 30 Hz tick; the scene is the packages' own paint.</p>
-      <p><strong>Result:</strong> no change to <code>sdk/</code>, <code>lib/</code>, <code>games/</code>, <code>rooms/</code>, <code>personas/</code> or <code>cast/</code> was needed, and <code>psanim check</code> reports no problems for all four films. The object, canvas, events and timeline libraries from PSCat's main branch, GamingDen's Match, the backgammon presentation with its tweens, the transcript widget and four simultaneous actors all ran as written.</p>
+      <p><strong>Result:</strong> no change to <code>sdk/</code>, <code>lib/</code>, <code>games/</code>, <code>rooms/</code>, <code>personas/</code> or <code>cast/</code> was needed, and <code>psanim check</code> reported no problems for the four package films. The object, canvas, events and timeline libraries from PSCat's main branch, GamingDen's Match, the backgammon presentation with its tweens, the transcript widget and four simultaneous actors all ran as written.</p>
       <p>Two things to know when doing this, neither a defect: psanim has words of its own (<code>now</code>, <code>frame</code>, <code>step</code>, <code>clock</code>, <code>width</code>, <code>wait</code>…), so film-level names are prefixed; and setup code before <code>animation</code> runs twice, so it must be safe to repeat. The package code met both without being written for psanim.</p>
       <p class="fine">Limits of the evidence: services are stand-ins under psanim (no storage, no inference, no sound), the director is not loaded in the films, and input events are not fed. It shows the rules, presentation, actors and widgets are host-independent; it does not show a second <em>interactive</em> host.</p>
     </div>
@@ -88,8 +88,8 @@ bash tests/run-rules.sh           # every rules test of every game package</code
     <h2>Performance</h2>
     <div class="note plan">
       <p>Measured on an Apple M4 with the host's <code>bench</code> mode (<code>bash tests/app/perf.sh</code>); the full tables are in <code>docs/performance.md</code>. The frame is 33.3 ms at 30 ticks a second.</p>
-      <table><thead><tr><th>Strategy-against-character match, whole loop per tick</th><th>1280&times;800</th><th>2560&times;1600</th></tr></thead>
-      <tbody><tr><td>2 avatars</td><td>5.2 ms</td><td>14.7 ms</td></tr><tr><td>4 avatars</td><td>6.8 ms</td><td>18.5 ms</td></tr></tbody></table>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Loop time per tick"><table><thead><tr><th>Strategy-against-character match, whole loop per tick</th><th>1280&times;800</th><th>2560&times;1600</th></tr></thead>
+      <tbody><tr><td>2 avatars</td><td>5.2 ms</td><td>14.7 ms</td></tr><tr><td>4 avatars</td><td>6.8 ms</td><td>18.5 ms</td></tr></tbody></table></div>
       <p>Steady play fits the frame in every scenario measured. What misses it: the room's one-time paint (about 100 ms, or 280 ms at the larger size), and a one-tick dispatch peak that grows by about 8 ms per character. A slow memory rise of 9 MiB over 1.4 million ticks is not yet explained.</p>
     </div>
     <div class="cols-2">
@@ -141,7 +141,6 @@ bash tests/run-rules.sh           # every rules test of every game package</code
     </div>
     <h3>Models and outbound data</h3>
     <p class="prose">The interpreter cannot reach the network; the host's inference adapter can, when you choose one. By default none is chosen and nothing leaves the machine. A request carries what you typed, the public description of the game and any recalled notes. Recalled notes are quoted as data, the model has no tool that applies a move, and replies are treated as plain text; those are mitigations in PostScript, not host-enforced boundaries. Speech in and out uses local programs only.</p>
-    <p class="fine">One correction to the agent-facing <code>docs/security.md</code> (section 5), which says a cloud adapter is selected when an API key is present in the environment. The code (<code>host/src/inference.rs</code>) does that only for <code>GAMINGDEN_LLM=auto</code>; with the variable unset it selects nothing unless a local URL is given. This site follows the code.</p>
     <h3>The path to lifting the restriction</h3>
     <ol class="prose">
       <li><strong>Now:</strong> trusted local packages; the restriction is documented in the README, the security document and here.</li>
@@ -150,6 +149,6 @@ bash tests/run-rules.sh           # every rules test of every game package</code
       <li><strong>Per-package grants</strong> at the host, once it can tell which package is asking.</li>
       <li>Only after the two "malicious package" tests (cross-package read, service abuse) <em>fail as attacks</em> is the restriction lifted, and then for packages from a registry with approved signers.</li>
     </ol>
-    <p class="fine">The full threat table (T1 to T12) and the security test list (S1 to S15), with which tests exist in the tree, are in <code>docs/security.md</code>. Some listed tests are not written yet (memory exhaustion, an explicit no-write-operator test, the two malicious-package tests, prompt injection through a recalled note).</p>
+    <p class="fine">The full threat table (T1 to T12) and the security test list (S1 to S15), are in <code>docs/security.md</code>. The security suite passes 84 checks and records 5 known gaps, attacks that still succeed (<code>bash tests/security/run.sh</code>).</p>
   </div>
 </section>

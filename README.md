@@ -1,50 +1,62 @@
 # GamingDen
 
-A game room where people and embodied AI characters play board games, talk while they
-play, and come back to the same room later. Backgammon is the first game. GamingDen is a
-PostScript application: rules, boards, rooms, characters and the social director are
-PostScript packages that run on a small native host. It is also the first application
-used to work out the programming model for Agora, the planned agent-oriented successor
-to NeWS and HyperCard in the PSCatLabs ecosystem.
+A game room on your Mac where the other players are characters. Play backgammon against
+an owl professor, talk while you play, and find the room as you left it next time.
+All of it, rules, boards, faces and conversation, is written in PostScript.
 
-## Status
+**Read the docs: <https://artcolony.github.io/GamingDen/>** · [Watch the 70-second film](https://artcolony.github.io/GamingDen/#film)
 
-**Development preview (0.1.0). Not a stable release.**
+[![The Den: a backgammon match against Professor Quill, with Sophia watching](site/assets/shots/den-opening.png)](https://artcolony.github.io/GamingDen/)
 
-- What is implemented and verified: [docs/STATUS.md](docs/STATUS.md). That table is the
-  only place this repository claims something works.
-- Packages are **trusted local code only**. All packages share one interpreter;
-  installing a package runs its author's code with the application's privileges. Do not
-  install packages you have not read. See [docs/security.md](docs/security.md).
-- Two upstream dependencies are temporary development pins (PSCat's live libraries and
-  psavatar's character packages, vendored at recorded commits). See
-  [docs/decisions/0003-temporary-development-pins.md](docs/decisions/0003-temporary-development-pins.md).
-- There is no Agora integration. The plan is in
-  [docs/architecture/AGORA-MIGRATION.md](docs/architecture/AGORA-MIGRATION.md).
+## Why PostScript?
+
+It is a complete programming language that also draws. One language can hold a game's
+rules, its board, a character's face and the room around them, so a new game or
+character is a folder you drop in, with nothing to compile. GamingDen tests how far that
+idea goes in a real, interactive application.
+
+## What works
+
+This is a **development preview** (0.1.0).
+
+| Works today | Early | Not built |
+|---|---|---|
+| Full backgammon against six characters | Checkers and dominoes | Playing with remote friends |
+| Two rooms | Language-model replies | Protection from untrusted packages |
+| Typed chat with scripted replies | Spoken voices | A packaged download |
+| Save, quit and resume | | Agora integration |
+
+The evidence is in [docs/STATUS.md](docs/STATUS.md).
+
+**Only add packages you have read.** They all share one interpreter, so installing one
+runs its author's code with the application's privileges ([docs/security.md](docs/security.md)).
 
 ## Quick start
 
 macOS, with a Rust toolchain (https://rustup.rs). From the repository root:
 
 ```sh
-bash scripts/setup.sh     # installs the pinned pscat 0.8.0 CLI into .tools/ and builds the host
+bash scripts/setup.sh     # installs the pinned pscat 0.8.0 into .tools/ and builds the host
 bash scripts/run.sh       # opens GamingDen
 ```
 
-Whether the application shell is in place yet is stated in
-[docs/STATUS.md](docs/STATUS.md). The test suites run without it:
+The window opens in the Den with a match against Professor Quill ready to play. No model,
+voice or account is needed, and by default nothing you type leaves your Mac.
+[Controls, characters and model settings](https://artcolony.github.io/GamingDen/play.html).
 
-```sh
-bash tests/oracle/run-diff.sh     # backgammon rules against an independent oracle
-bash tests/actor/run.sh           # character animation runtime
-(cd host && cargo test)           # the host
-```
+To run every test: `bash tests/run-all.sh` ([docs/testing.md](docs/testing.md)).
 
-All suites: [docs/testing.md](docs/testing.md).
+## Names you will meet
 
-Speech and language-model replies are optional; the game is designed to stay playable
-without them. Which model provider the host uses, and how to keep everything on the
-machine, is in [docs/security.md](docs/security.md), section 5.
+| Name | What it is |
+|---|---|
+| **pscat** | The PostScript interpreter GamingDen runs on |
+| **Host** (`gdhost`) | The small Rust program that provides the window, storage and services |
+| **psanim** | Turns PostScript programs into films; it made the ones on the site |
+| **psavatar** | Supplies the kit for drawing characters' faces |
+| **Persona, actor** | A persona describes a character; an actor is its moving face on screen |
+| **Director** | The code that decides who speaks and when |
+| **Agora** | Planned, not built: a shared environment where people and AI agents use live PostScript programs, in the spirit of NeWS (Sun's PostScript window system) and Apple's HyperCard. GamingDen is its first trial application |
 
 ## How it is built
 
@@ -75,12 +87,13 @@ Read [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md) for the desi
 | `host/` | The Rust host, binary `gdhost` |
 | `tests/`, `scripts/`, `gallery/` | Tests, setup and gallery scripts, actual renders |
 | `docs/` | Agent-facing documentation: [docs/README.md](docs/README.md) |
-| `site/` | Human-facing HTML site |
+| `site/`, `films/` | Sources of the [site](https://artcolony.github.io/GamingDen/) and its films |
 
 ## Documentation
 
 | For | Start at |
 |---|---|
+| People: what it is, how to play, how it works | <https://artcolony.github.io/GamingDen/> |
 | The mission | [INIT.md](INIT.md) |
 | Product requirements and the flagship journey | [docs/PRD.md](docs/PRD.md) |
 | Architecture | [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md) |
