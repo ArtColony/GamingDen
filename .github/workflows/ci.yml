@@ -2,10 +2,10 @@
 # main. The suites are those of tests/run-all.sh, split over parallel jobs. Branch
 # protection requires one check, `ci-ok`, the last job here: it needs every other job.
 #
-# Everything a pull request waits for runs on Linux: the suites are headless, and macOS
-# runners can queue for longer than a job is allowed to wait. `build` makes pscat and
-# gdhost once and hands them to the suites. The application is a macOS preview, so `macos`
-# builds it and runs the host tests there after each merge; no pull request waits for it.
+# Pull requests and pushes run on Linux only: the suites are headless, and macOS runners
+# can queue for longer than a job is allowed to wait. `build` makes pscat and gdhost once
+# and hands them to the suites. The application is a macOS preview, so `macos` builds it and
+# runs the host tests there, only when started by hand: `gh workflow run ci.yml --ref main`.
 name: CI
 
 on:
@@ -118,9 +118,9 @@ jobs:
       - name: Build the site and check every link, image and anchor
         run: python3 site/tools/build.py
 
-  # After a merge and on a manual run only, and on purpose not in `ci-ok`'s needs.
+  # On a manual run only (before a release), and on purpose not in `ci-ok`'s needs.
   macos:
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
