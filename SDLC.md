@@ -88,7 +88,8 @@ required, the `ci-ok` check must pass, and force-pushes and deletion are refused
 - **A branch need not be up to date** with `main` to merge. CI on every push to `main` is
   the safety net.
 - `ci-ok` is the last job of `.github/workflows/ci.yml` and needs every other job there
-  except `macos`, which runs after a merge. The rest run on Linux.
+  except `macos`. Pull requests and pushes use Linux runners only; `macos` runs only when
+  started by hand (`gh workflow run ci.yml --ref main`), which a release needs first.
 
 ## Who merges
 
