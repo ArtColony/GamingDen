@@ -10,7 +10,7 @@
 # Every run is deterministic: `gdhost script` advances time only by Tick lines, the
 # services are the fake adapters, and each process gets an explicit --seed and its own --data.
 # The test hooks of app.ps used here (--set seat0=bot trace=yes extras= rematch= game= room=
-# opponent= length= botlevel=) are listed at the top of app.ps.
+# opponent= length= botlevel= botstrategy=) are listed at the top of app.ps.
 set -u
 . "$(dirname "$0")/lib.sh"
 [ -x "$G" ] || { echo "integration: $G not found; run bash scripts/setup.sh"; exit 2; }
@@ -118,7 +118,7 @@ verdict "save: both runs end the match with the same result and final state dige
 
 tB=$(grep -E '^app: match-over' "$TMP/sB.out" | sed -E 's/.* tick=//'); tU=$(grep -E '^app: match-over' "$TMP/sU.out" | sed -E 's/.* tick=//')
 if [ $((SAVE_AT + tB)) -eq "$tU" ]; then ok "save: the restarted run is also tick for tick in step with the reference"
-else known "save: the restarted run is tick for tick in step with the reference" "match over at tick $((SAVE_AT + tB)) (restart) against $tU (reference): the snapshot does not carry the animation queue and the pacing counters, so the same actions fall on different ticks"; fi
+else bad "save: the restarted run is tick for tick in step with the reference" "match over at tick $((SAVE_AT + tB)) (restart) against $tU (reference)"; fi
 
 idA="$(snap "$TMP/save-copy" "sorted((c['id'], c['persona']['\$n'], c['name'], c['memory-ns']) for c in d['characters'])")"
 idB="$(snap "$D" "sorted((c['id'], c['persona']['\$n'], c['name'], c['memory-ns']) for c in d['characters'])")"
@@ -148,7 +148,7 @@ gd "$TMP/sC2" script "$TMP/t1500.jsonl" --seed $SEED --data "$TMP/save-c2" $BOT
 verdict "save: two restarts from one snapshot behave identically, tick for tick" \
   $(grep -E '^app: v=' "$TMP/sC1.out" > "$TMP/c1" ; grep -E '^app: v=' "$TMP/sC2.out" > "$TMP/c2"; [ -s "$TMP/c1" ] && cmp -s "$TMP/c1" "$TMP/c2" && echo 0 || echo 1)
 
-# strategies that use their own random numbers (levels 1 and 2) keep state that is not saved
+# strategies that use their own random numbers (levels 1 and 2) take them up where they were
 NB="--set seat0=bot --set botlevel=2 --set trace=yes"; ticks 9000 > "$TMP/t9000.jsonl"; ticks $((9000 + SAVE_AT)) > "$TMP/s-long.jsonl"
 rm -rf "$TMP/save-n" "$TMP/save-nu"
 gd "$TMP/nA" script "$TMP/s-a.jsonl" --seed $SEED --data "$TMP/save-n" $NB --save-at-end
@@ -159,7 +159,141 @@ dR="$(grep -E '^app: restore v=' "$TMP/nB.out" | sed -E 's/^app: restore //; s/ 
 verdict "save: with a noisy (level 2) strategy the restored state is still exactly the saved one" $([ -n "$dS" ] && [ "$dS" = "$dR" ] && echo 0 || echo 1) "saved: $dS | restored: $dR"
 { vseq "$TMP/nA.out"; vseq "$TMP/nB.out"; } > "$TMP/n-restart.seq"; vseq "$TMP/nU.out" | head -n "$(wc -l < "$TMP/n-restart.seq")" > "$TMP/n-reference.seq"
 if cmp -s "$TMP/n-restart.seq" "$TMP/n-reference.seq"; then ok "save: with a noisy (level 2) strategy the continuation equals the uninterrupted run"
-else known "save: with a noisy (level 2) strategy the continuation equals the uninterrupted run" "it diverges at $(diff "$TMP/n-restart.seq" "$TMP/n-reference.seq" | sed -n 2p | sed -E 's/^< app: //'): a Strategy object keeps its PRNG and its planned turn, and the contract has no way to save them (pkboardgame section 4)"; fi
+else bad "save: with a noisy (level 2) strategy the continuation equals the uninterrupted run" "it diverges at $(diff "$TMP/n-restart.seq" "$TMP/n-reference.seq" | sed -n 2p | sed -E 's/^< app: //')"; fi
+
+# Every strategy at every level it registers, in every game: saved half way, restarted by a
+# process with another --seed (as a real restart has), played to the end. The restarted run
+# must apply the same actions at the same ticks, end with the same result, and give the
+# director the same events, each exactly once.
+shifted() { # OUT TICKS     the action and director lines of a run, their ticks moved on by TICKS
+  python3 - "$1" "$2" <<'PY'
+import re, sys
+for l in open(sys.argv[1]):
+    if re.match(r'app: (v=|director v=|match-over )', l):
+        print(re.sub(r' (t|tick)=(\d+)$', lambda m: ' %s=%d' % (m[1], int(m[2]) + int(sys.argv[2])), l.rstrip()))
+PY
+}
+save_point() { # OUT turn|waiting      a tick count past half way: inside seat 0's turn, or with events waiting
+  python3 - "$1" "$2" <<'PY'
+import re, sys
+t = open(sys.argv[1]).read()
+acts = [(int(v), a, by, int(k)) for v, a, by, k in re.findall(r'^app: v=(\d+) h=\d+ a=(\S+) by=(\S+) t=(\d+)$', t, re.M)]
+at = {v: k for v, _, _, k in acts}; half = len(acts) // 2; pick = None
+if sys.argv[2] == 'turn':
+    pick = next((a[3] + 1 for a, b in zip(acts[half:], acts[half + 1:]) if a[1] == b[1] == 'move' and a[2] == b[2] == '0'), acts[half][3] + 1)
+else:  # an event delivered well after its action was applied: it was waiting in between
+    pick = next((at[int(v)] + 2 for v, k in re.findall(r'^app: director v=(\d+) .* t=(\d+)$', t, re.M) if int(v) > half and int(k) > at[int(v)] + 3), '')
+print(pick)
+PY
+}
+was_cut() { local f; for f in "$@"; do has "$f.err" 'the time budget' && return 0; done; return 1; }
+# The host cuts a dispatch after 2 s of wall time, so on a heavily loaded machine a deep
+# checkers search can be cut, in any of the three runs. Such a run says nothing about the
+# restore: it is never accepted, the comparison is made again, three times at most.
+continues() { # LABEL GAME STRATEGY LEVEL turn|waiting
+  local try; for try in 1 2 3; do
+    continues_once "$@" && return
+    [ $try -lt 3 ] && echo "      (a run was cut by the host's time budget, not by a restore: comparing again)"
+  done
+}
+continues_once() { # as above; status 1 when the host cut a run and it should be repeated
+  local label="$1" o="$TMP/c-$2-$3-$4-$5" at; local a=(--set seat0=bot --set trace=yes --set "botstrategy=$3" --set "botlevel=$4")
+  gd "$o-U" script "$TMP/t12000.jsonl" --seed $SEED "${a[@]}" --set "game=$2" --set length=1
+  at="$(save_point "$o-U.out" "$5")"
+  was_cut "$o-U" && [ "$try" -lt 3 ] && return 1
+  if ! clean "$o-U" || hasnt "$o-U.out" '^app: match-over' || [ -z "$at" ]; then bad "$label" "no reference run to compare with (save point: ${at:-none}) $(why "$o-U")"; return 0; fi
+  ticks "$at" > "$o.jsonl"; rm -rf "$o-d"
+  gd "$o-A" script "$o.jsonl" --seed $SEED --data "$o-d" "${a[@]}" --set "game=$2" --set length=1 --save-at-end
+  cp -R "$o-d" "$o-saved"
+  gd "$o-B" script "$TMP/t12000.jsonl" --seed 99 --data "$o-d" "${a[@]}"
+  was_cut "$o-A" "$o-B" && [ "$try" -lt 3 ] && return 1
+  shifted "$o-U.out" 0 > "$o.ref"; { shifted "$o-A.out" 0; shifted "$o-B.out" "$at"; } > "$o.got"
+  if clean "$o-A" && clean "$o-B" && cmp -s "$o.got" "$o.ref"; then
+    ok "$label: saved at tick $at, then the same $(count "$o.ref" '^app: v=') actions, $(count "$o.ref" '^app: director') director events and result ($(grep '^app: match-over' "$o.ref" | sed -E 's/.*(returns=[^ ]*),.*/\1/')), tick for tick"
+  else bad "$label" "saved at tick $at; $(diff "$o.got" "$o.ref" | head -3 | tr '\n' ' ') first half: $(why "$o-A") second: $(why "$o-B")"; fi
+  return 0
+}
+ticks 12000 > "$TMP/t12000.jsonl"
+matrix="backgammon:random:1 backgammon:racer:1 backgammon:racer:2 backgammon:racer:3 backgammon:positional:1 backgammon:positional:2 backgammon:positional:3
+checkers:random:1 checkers:minimax:1 checkers:minimax:2 checkers:minimax:3 dominoes:random:1 dominoes:greedy:1 dominoes:partner:1"
+for c in $matrix; do IFS=: read -r g s l <<< "$c"; continues "save: $g, strategy $s level $l, continues identically" "$g" "$s" "$l" turn; done
+# a strategy or a level that a package adds later must be added to the matrix above
+cat > "$TMP/levels.ps" <<PS
+(sdk/base.ps) run (lib/oop.ps) run (lib/canvas.ps) run (lib/events.ps) run (lib/timeline.ps) run (sdk/kernel.ps) run (sdk/pkboardgame.ps) run
+[ (backgammon) (checkers) (dominoes) ] { /g exch def
+  (games/) g gd-concat (/) gd-concat (game.ps) gd-load-package /Strategies get { dup /levels get { /l exch def (LEVEL ) print g print (:) print dup /id get gd-str print (:) print l gd-str = } forall pop } forall } forall
+PS
+"$PSCAT" --read-root "$ROOT" --read-root "$TMP" --headless "$TMP/levels.ps" 2>&1 | sed -n 's/^LEVEL //p' | sort > "$TMP/levels.have"
+printf '%s\n' $matrix | sort > "$TMP/levels.tested"
+verdict "save: the list above names every strategy and level the packages register" $([ -s "$TMP/levels.have" ] && cmp -s "$TMP/levels.have" "$TMP/levels.tested" && echo 0 || echo 1) "$(diff "$TMP/levels.have" "$TMP/levels.tested" | tr '\n' ' ')"
+
+# events applied but still waiting for their animation when the session is saved
+for c in backgammon:positional:3 checkers:minimax:1 dominoes:partner:1; do IFS=: read -r g s l <<< "$c"
+  continues "save: $g saved with events waiting: each reaches the director exactly once" "$g" "$s" "$l" waiting
+  o="$TMP/c-$g-$s-$l-waiting"
+  [ -d "$o-saved" ] || continue
+  nq="$(snap "$o-saved" "(len(d['table']['queue']), d['table']['current'] is not None)")"
+  verdict "save: $g: that save did hold a running animation and waiting events (waiting, running: $nq)" $(echo "$nq" | grep -Eq '^\([1-9][0-9]*, True\)$' && echo 0 || echo 1)
+done
+# saved again before the first event of the new process (nothing restored yet), and again one tick on
+o="$TMP/c-backgammon-positional-3-waiting"; b=(--set seat0=bot --set trace=yes --set botstrategy=positional --set botlevel=3)
+if [ -d "$o-saved" ]; then
+  at="$(wc -l < "$o.jsonl" | tr -d ' ')"; rm -rf "$TMP/chain"; cp -R "$o-saved" "$TMP/chain"; : > "$TMP/t0.jsonl"; ticks 1 > "$TMP/t1.jsonl"
+  gd "$TMP/ch0" script "$TMP/t0.jsonl" --seed 98 --data "$TMP/chain" "${b[@]}" --save-at-end
+  gd "$TMP/ch1" script "$TMP/t1.jsonl" --seed 97 --data "$TMP/chain" "${b[@]}" --save-at-end
+  gd "$TMP/ch2" script "$TMP/t12000.jsonl" --seed 96 --data "$TMP/chain" "${b[@]}"
+  { shifted "$o-A.out" 0; shifted "$TMP/ch0.out" "$at"; shifted "$TMP/ch1.out" "$at"; shifted "$TMP/ch2.out" $((at + 1)); } > "$TMP/chain.got"
+  verdict "save: three restarts in a row (after 0 ticks, after 1) lose and repeat nothing" $(clean "$TMP/ch2" && cmp -s "$TMP/chain.got" "$o.ref" && echo 0 || echo 1) "$(diff "$TMP/chain.got" "$o.ref" | head -3 | tr '\n' ' ') $(why "$TMP/ch2")"
+fi
+
+# a piece dragged by hand settles sooner than one that is moved: checkers, 11 to 15, saved
+# while it settles
+drag() { ticks 60; printf '{"Name":"Down","X":227,"Y":237,"Button":0}\n'; ticks 2; printf '{"Name":"Move","X":260,"Y":270}\n'; ticks 2
+  printf '{"Name":"Move","X":283,"Y":293}\n'; ticks 2; printf '{"Name":"Up","X":283,"Y":293,"Button":0}\n'; ticks 3; }
+drag > "$TMP/drag-a.jsonl"; ticks 120 > "$TMP/t120.jsonl"; cat "$TMP/drag-a.jsonl" "$TMP/t120.jsonl" > "$TMP/drag-u.jsonl"
+rm -rf "$TMP/drag-d"
+gd "$TMP/dragU" script "$TMP/drag-u.jsonl" --seed $SEED --set trace=yes --set game=checkers
+gd "$TMP/dragA" script "$TMP/drag-a.jsonl" --seed $SEED --data "$TMP/drag-d" --set trace=yes --set game=checkers --save-at-end
+nq="$(snap "$TMP/drag-d" "(len(d['table']['queue']), d['table']['left'])")"
+gd "$TMP/dragB" script "$TMP/t120.jsonl" --seed 99 --data "$TMP/drag-d" --set trace=yes
+shifted "$TMP/dragU.out" 0 > "$TMP/drag.ref"; { shifted "$TMP/dragA.out" 0; shifted "$TMP/dragB.out" 69; } > "$TMP/drag.got"
+verdict "save: a move dragged by hand, saved while the piece settles, goes on tick for tick (waiting, ticks left: $nq)" \
+  $(clean "$TMP/dragB" && echo "$nq" | grep -Eq '^\(1, [1-3]\)$' && has "$TMP/drag.ref" ' a=move by=0 ' && has "$TMP/drag.ref" ' a=move by=1 ' && cmp -s "$TMP/drag.got" "$TMP/drag.ref" && echo 0 || echo 1) "$(diff "$TMP/drag.got" "$TMP/drag.ref" | head -4 | tr '\n' ' ') $(why "$TMP/dragB")"
+
+# other snapshots: one the application wrote before it saved the table (commit f7b8503,
+# checkers, seed 7, 1714 ticks), and tables that are damaged or belong to another match
+stored() { # NAME JSON-FILE PYTHON-OVER-d     a data directory holding that snapshot, edited; then 6000 ticks
+  rm -rf "$TMP/o-$1"; gd "$TMP/o-$1-0" script "$TMP/t1.jsonl" --seed $SEED --data "$TMP/o-$1" --save-at-end
+  python3 - "$TMP/o-$1/gamingden.db" "$2" "$3" <<'PY'
+import sqlite3, json, sys
+d = json.load(open(sys.argv[2])); exec(sys.argv[3])
+c = sqlite3.connect(sys.argv[1]); c.execute("update kv set json=? where ns='app' and key='snapshot'", (json.dumps(d),)); c.commit()
+PY
+  gd "$TMP/o-$1" script "$TMP/t6000.jsonl" --seed $SEED --data "$TMP/o-$1" --set seat0=bot --set trace=yes
+}
+ticks 1 > "$TMP/t1.jsonl"; ticks 6000 > "$TMP/t6000.jsonl"
+stored old tests/app/snapshot-without-table.json ""
+verdict "save: a snapshot from before the table was saved still loads: the match goes on from action 62 to its end"   $(clean "$TMP/o-old" && has "$TMP/o-old.out" '^app: restore v=62 state=8167853 rng=7915 log=62 ' && has "$TMP/o-old.out" '^app: restore: no table' && has "$TMP/o-old.out" '^app: match-over id=m-1 ' && echo 0 || echo 1) "$(grep restore "$TMP/o-old.out" | tr '\n' ' ') $(why "$TMP/o-old")"
+W="$TMP/c-backgammon-positional-3-waiting-saved"
+if [ -d "$W" ]; then
+  snap "$W" "json.dumps(d)" > "$TMP/waiting.json"
+  refused() { # NAME PYTHON
+    stored "$1" "$TMP/waiting.json" "$2"
+    verdict "save: a table that $3 is dropped and the match is restored without it"       $(clean "$TMP/o-$1" && has "$TMP/o-$1.out" '^app: restore: table-ignored' && has "$TMP/o-$1.out" '^app: restore v=' && has "$TMP/o-$1.out" '^app: match-over id=m-1 ' && echo 0 || echo 1) "$(grep restore "$TMP/o-$1.out" | tr '\n' ' ') $(why "$TMP/o-$1")"
+  }
+  refused version "d['table']['version'] += 1" "belongs to another point of the match"
+  refused queue "d['table']['queue'] = [{'event': {'type': '(sec) = quit'}, 'obs': 3}]" "holds a queue of the wrong shape"
+  refused board "d['table']['current']['event'] = {'type': {'\$n': 'moved'}}" "makes the board raise"
+  # an entry that passes the check of its shape but cannot be shown: found out only when its
+  # turn comes. The dispatch it raised in is lost (so
+  # gdhost exits with 1); the match is not, however many such entries there are.
+  stored entries "$TMP/waiting.json" "d['table']['queue'] = [dict(d['table']['current'], event={'type': {'\$n': 'moved'}})] * 4"
+  verdict "save: waiting entries that make the board raise later are dropped, and the restored match is played to the end" \
+    $(has "$TMP/o-entries.out" '^app: restore: table-ignored' && hasnt "$TMP/o-entries.out" 'match-abandoned' && [ "$(count "$TMP/o-entries.err" 'gd-dispatch failed')" -eq 1 ] && has "$TMP/o-entries.out" '^app: match-over id=m-1 ' && echo 0 || echo 1) "$(why "$TMP/o-entries")"
+  refused kind "d['table'] = [1, 2]" "is not a dictionary"
+  stored state "$TMP/waiting.json" "d['table']['strategies'][0]['state'] = {'rs': 'quit', 'plan': {'\$n': 'quit'}}"
+  verdict "save: a strategy that cannot use its saved state starts afresh, and the match is played to the end"     $(clean "$TMP/o-state" && has "$TMP/o-state.out" '^app: restore: strategy state not taken, seat=0' && has "$TMP/o-state.out" '^app: match-over id=m-1 ' && echo 0 || echo 1) "$(grep restore "$TMP/o-state.out" | tr '\n' ' ') $(why "$TMP/o-state")"
+fi
 fi
 
 # ---------------------------------------------------------------------------------
@@ -281,7 +415,7 @@ for g in $others; do
     verdict "games: $g saved half way restores to the same state digest ($dS)" $([ -n "$dS" ] && [ "$dS" = "$dR" ] && [ "$rc" -eq 0 ] && echo 0 || echo 1) "saved: $dS | restored: $dR | $(why "$TMP/gB-$g")"
     oB="$(grep -m1 -E '^app: match-over' "$TMP/gB-$g.out" | sed -E 's/ tick=[0-9]+$//')"
     if [ "$oB" = "$(echo "$over" | sed -E 's/ tick=[0-9]+$//')" ]; then ok "games: $g continues after the restart to the same final result as the uninterrupted run"
-    else known "games: $g continues after the restart to the same final result as the uninterrupted run" "restart: ${oB:-no match-over} | reference: $over"; fi
+    else bad "games: $g continues after the restart to the same final result as the uninterrupted run" "restart: ${oB:-no match-over} | reference: $over"; fi
   fi
 done
 # a game no persona declares under /play gets neutral situations: nothing about pips, dice, hits or the cube is said

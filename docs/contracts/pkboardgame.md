@@ -91,6 +91,23 @@ use `/clone` and `/apply` on **its own state built from the observation**
 (`/from-observation` on the definition when the game supports it); it never sees the
 match. A strategy package registers `<< /id /name /games [ids] /levels [...] /make { config -- strategy } >>`.
 
+A strategy that keeps anything between two calls of `/choose` (a random stream, the rest
+of a planned turn) also answers these two, or a match does not go on after a restore as it
+would have without the interruption:
+
+| Message | Stack | Meaning |
+|---|---|---|
+| `/snapshot` | `-- dict` | Everything it keeps, as plain data (runtime contract section 6) nested at most 8 deep, because it is saved inside other data; anything else is not saved. Not its configuration: `/make` gives that again. |
+| `/resume` | `dict -- bool` | Take a dict that `/snapshot` answered. It is stored data: check its shape. `false` means it was not usable and nothing changed. |
+
+Both are optional; a strategy without them starts afresh after a restore. The random stream
+is saved, not derived from the match version, because a planned turn has to be saved in any
+case. The match does not know its strategies, so whoever seats them saves their state beside
+the match snapshot, with each strategy's registered `/id`, and gives it back only to a
+strategy of that id (`bg-strategy-save`, `bg-strategy-resume` in `sdk/pkboardgame.ps`;
+`/table` in the snapshot of `app.ps`). The `/rng-seed` of the context must also be the same
+after a restore: the application saves it.
+
 ## 5. Presentation
 
 An object created by the game package's `/presentation` factory:
