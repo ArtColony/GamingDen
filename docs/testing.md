@@ -103,7 +103,10 @@ the rules text.
 Tracked in [roadmap/issues.md](roadmap/issues.md): security tests S2, S5, S13 to S15
 ([security.md](security.md) section 6, GD-16); the second storage and memory adapter
 test (GD-21); the end-to-end application script with save and restart (GD-13); the
-performance baseline (GD-17); remote tests (GD-26); a single CI entry point (GD-32).
+performance baseline (GD-17); remote tests (GD-26).
+
+CI (`.github/workflows/ci.yml`) runs every suite of `tests/run-all.sh` on each pull
+request; its `ci-ok` job is the check `main` requires.
 
 ## Added after QA (2026-12-22)
 
