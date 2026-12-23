@@ -144,3 +144,26 @@ Scoring: single 1, gammon 2 (loser bore off none), backgammon 3 (loser bore off 
 has a checker on the bar or in the winner's home board), times the cube. Crawford rule:
 the first game after a player reaches match point minus one is played without doubling.
 No Jacoby, no beavers, no automatic doubles in `/standard`.
+
+## 7. Open points found by the second and third games (2026-12-22)
+
+Checkers and dominoes were written against sections 1 to 5 without changing the SDK.
+Each point below is what the packages do today; none is yet normative.
+
+| Point | Today | Proposed |
+|---|---|---|
+| Event visibility | `Match` gives every event to every listener. Dominoes marks events `/visible` (`/all` or seats) and answers `/events-for (events viewer -- events)`. | `/visible` in the contract; `Match` filters per participant. A caller must use `/events-for` when the definition understands it. |
+| Hidden information | `/from-observation` cannot exist without inventing hands; dominoes answers `/legal-from-observation`. | Make `/legal-from-observation` the optional message; strategies for `/hidden` games work on observations only. |
+| Teams | Dominoes keeps `/teams` in state, side = `seat mod 2`, `/returns` per side. | `/teams` in `/meta`, and `/returns` defined for teams. |
+| Seat counts | `/seats [min max]` cannot say "2 or 4". | Allow a list of counts. |
+| One identity on two seats | `Match /observe` resolves an id to its first seat. | Observe by (id, seat). |
+| Chance | A deal is one chance node per tile (28 log entries). | A sampled-chance message, or batched entries. |
+| Observation per event | `/on-event` gets one observation per action. | One per event, or a note that the observation may be ahead of the event. |
+| Draws | Checkers returns 0 for both seats; `/outcome` kinds are per game. | A standard `/draw` outcome. |
+| Set-up positions | Checkers accepts `/board` and `/turn` in config so a set-up match replays. | A standard `/position` config key. |
+| Situations and vocabulary | The director's situation names are backgammon-worded. | The definition exports `/situations`; personas key lines by game. |
+| Strategy defaults | Personas carry `/play` per game id; other games get the last registered strategy. | Manifest names a default strategy and a level mapping. |
+| Theme ids | The room's `/board-theme` is passed as is; unknown ids fall back per game. | State that ids are shared hints and unknown ids must fall back. |
+| Config | Unknown config keys are ignored by both packages. | Say so. |
+| Attach context | `/names` and `/focus-on-click` are used by all three boards. | Add to section 5. |
+| Budget | `bg-play-step` fixes `/budget-ms 50`. | Parameter. |

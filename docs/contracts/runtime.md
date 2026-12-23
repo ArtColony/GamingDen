@@ -142,7 +142,7 @@ and hands each manifest to the app as a dict with name keys and an added `/root`
 (`~/Library/Application Support/GamingDen/packages/<kind>s/`), mounted read-only.
 
 Entry files are loaded with `run` inside a kernel wrapper that gives the package a
-dictionary of its own and records what it registers (`sdk/kernel.ps`: `gd-load-package`).
+dictionary of its own and records what it registers (`sdk/base.ps`: `gd-load-package`).
 
 ## 8. Layers
 
@@ -175,3 +175,19 @@ gdhost memory list|export|forget ...                      # inspect and edit mem
 plus `{"Name":"Tick","ticks":30}`; time advances only by ticks, so scripts are deterministic.
 In `shot` and `script` modes speech and inference use the deterministic fake adapters
 unless `--live-services` is given.
+
+## 11. Corrections recorded after integration (2026-12-22)
+
+Found when the contract was checked against the code. The code is the behaviour; a
+drift check is ledger issue GD-2.
+
+- Layers in use: `/room /board-bg /board /actors /ui`. A presentation that answers
+  `/paint-static`, `/paint-dynamic` and `/root-canvas` has its static art painted once on
+  `/board-bg`; otherwise the whole board paints on `/board`.
+- The host also provides a test-only `debug` service and `speech stop-listen`.
+- `gdhost` has more than section 10 lists: `bench`, `memory edit`, and the options
+  `--deny`, `--grant`, `--fresh`, `--seed`, `--scale`, `--probe`, `--paint`. See
+  `host/README.md`, which is the reference for the command line.
+- A manifest reaches PostScript as a dictionary with the `[package]` fields at the top
+  level and each other table under its own name; values are strings, not names.
+- Inference is off unless chosen: `GAMINGDEN_LLM` defaults to `none`.

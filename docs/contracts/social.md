@@ -1,7 +1,7 @@
 # Social contract v1: personas, characters, actors, director, memory, rooms
 
 Status: normative for GamingDen 0.1. Libraries: `sdk/actor.ps`, `sdk/director.ps`,
-`sdk/memory.ps`, `sdk/room.ps`. All PostScript on `lib/oop.ps`.
+`sdk/memory.ps`, `sdk/characters.ps`. All PostScript on `lib/oop.ps`.
 
 ## 1. Persona package (`personas/<id>/`): the reusable definition
 
@@ -56,7 +56,7 @@ Plain data, stored under storage ns `characters`, key = instance id:
    /stats << /matches 3 >> >>
 ```
 
-A persona upgrade keeps the instance; `sdk/room.ps` migrates on `/persona-version`
+A persona upgrade keeps the instance; `sdk/characters.ps` migrates on `/persona-version`
 change by re-reading the definition (identity, memories and relationships are untouched).
 
 ## 3. Actor (live embodiment): class `Actor` in `sdk/actor.ps`
@@ -71,7 +71,7 @@ One per character present in a room. Independent animation state, voice and canc
 | `/perform` | `name --` | Play an authored performance from the persona. |
 | `/look-at` | `x y --` | Aim gaze at a stage point (the board, another actor, the pointer). |
 | `/speak` | `<< /text /duration /visemes /envelope /started >> --` | Drive the mouth from a speech result until `/stop-speaking` or the duration ends. |
-| `/stop` | `--` | Cancel speech and cues (interruption). |
+| `/halt` | `--` | Cancel speech and cues (interruption). |
 | `/pose` | `-- dict` | The psavatar direction dict now. |
 
 Pose evaluation follows psavatar's evaluator (`src/lib.rs` at the pinned commit): idle
@@ -97,7 +97,7 @@ Budgets (fields of the policy dict, defaults): `/floor` one speaker at a time;
 `/cooldown-ticks 90` per actor after speaking; `/agent-chain-max 2` consecutive
 character-to-character replies without a human event; `/inference-per-minute 6`;
 `/inference-in-flight 1` per actor; `/reply-timeout-ms 12000`; `/human-priority` true
-(a human utterance cancels pending character speech and inference: `/stop`).
+(a human utterance cancels pending character speech and inference: `/stop-all`).
 
 Prompt assembly (director, PostScript): persona bio and speech style, role, relationship
 summary, up to 6 recalled memories **quoted as data** under a heading that says they are
