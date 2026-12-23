@@ -60,7 +60,7 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
     </div>
     <figure class="frame-fig">
       <a href="assets/shots/den-opening.png"><img class="frame" src="assets/shots/den-opening.png" width="1280" height="800" alt="The GamingDen window: a walnut-panelled study at dusk with a backgammon board, Professor Quill the owl in a brass frame greeting the player, and Sophia in a smaller frame as spectator."></a>
-      <figcaption><span class="kind actual">actual screenshot</span> The Den as the application opens: Professor Quill to play, Sophia watching.</figcaption>
+      <figcaption><span class="kind actual">actual screenshot</span> The Den as the application opens: your opponent is Professor Quill, and Sophia is watching.</figcaption>
     </figure>
   </div>
 </div>
@@ -82,8 +82,8 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
     <h2>Why PostScript?</h2>
     <p class="prose">PostScript is a complete programming language that also draws. One language can hold a game's rules, its board, a character's face and the room around them, so a new game or character is a folder you drop in, with nothing to compile. GamingDen tests how far that idea goes in a real, interactive application.</p>
     <div class="cols">
-      <div class="card felt-top"><h3>Swap any piece</h3><p>Games, rooms and characters are separate packages. The lobby lists whatever folders it finds. <a href="packages.html">Make one</a></p></div>
-      <div class="card"><h3>The same code everywhere</h3><p>The code that runs in the window also runs in the tests and plays in the film above.</p></div>
+      <div class="card felt-top"><h3>Swap any piece</h3><p>Games, rooms and characters are separate packages. The lobby lists the folders it finds, for now up to four rooms, four games and eight characters. <a href="packages.html">Make one</a></p></div>
+      <div class="card"><h3>The same code everywhere</h3><p>The rules, rooms, boards and faces that run in the window also run in the tests, and play in the film above.</p></div>
       <div class="card dusk-top"><h3>One thing it costs</h3><p>All packages share one interpreter, so one package can interfere with another. Only add packages you have read. <a href="engineering.html#security">Security</a></p></div>
     </div>
     <figure class="diagram">
@@ -115,9 +115,9 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
 <li class="step"><div class="step-id" aria-hidden="true">4</div><div class="step-body"><h3>You choose backgammon</h3><p class="step-status"><span class="badge verified">verified</span></p><p>From a lobby that lists the games it finds. <a href="gallery.html#shot-lobby">See it</a></p></div></li>
 <li class="step"><div class="step-id" aria-hidden="true">5</div><div class="step-body"><h3>Sophia comes to watch</h3><p class="step-status"><span class="badge partial">partly</span></p><p>She is already in her chair when you arrive; there is no entrance. <a href="gallery.html#shot-opening">See it</a></p></div></li>
 <li class="step"><div class="step-id" aria-hidden="true">6</div><div class="step-body"><h3>Dice roll and pieces move</h3><p class="step-status"><span class="badge partial">partly</span></p><p>You can see it in the films. No automatic test checks it. <a href="gallery.html#film-dice">Watch</a></p></div></li>
-<li class="step"><div class="step-id" aria-hidden="true">7</div><div class="step-body"><h3>You talk</h3><p class="step-status"><span class="badge partial">partly</span></p><p>Scripted replies work. A real language model has answered inside the game once; longer conversation is untested. <a href="gallery.html#shot-talk">See it</a></p></div></li>
+<li class="step"><div class="step-id" aria-hidden="true">7</div><div class="step-body"><h3>You talk</h3><p class="step-status"><span class="badge partial">partly</span></p><p>Scripted replies work. Replies from a real language model are not yet verified. <a href="gallery.html#shot-talk">See it</a></p></div></li>
 <li class="step"><div class="step-id" aria-hidden="true">8</div><div class="step-body"><h3>You save and leave</h3><p class="step-status"><span class="badge verified">verified</span></p><p>With a button, on quitting, and every 30 seconds. <a href="gallery.html#shot-restored">See it</a></p></div></li>
-<li class="step"><div class="step-id" aria-hidden="true">9</div><div class="step-body"><h3>Tomorrow, everything is still there</h3><p class="step-status"><span class="badge verified">verified</span></p><p>The position, the conversation and what the characters were told. <a href="gallery.html#shot-restored">See it</a></p></div></li>
+<li class="step"><div class="step-id" aria-hidden="true">9</div><div class="step-body"><h3>Tomorrow, the room is as you left it</h3><p class="step-status"><span class="badge verified">verified</span></p><p>The position, the score, the recent conversation and what the characters were told. <a href="gallery.html#shot-restored">See it</a></p></div></li>
 <li class="step"><div class="step-id" aria-hidden="true">10</div><div class="step-body"><h3>A friend joins from far away</h3><p class="step-status"><span class="badge planned">not implemented</span></p><p>Designed only. <a href="multiplayer-and-agora.html#multiplayer">The design</a></p></div></li>
 </ol>
     <p class="fine" style="margin-top:1.2rem">The evidence for each step is on the <a href="status.html#journey">Status page</a>.</p>
@@ -133,7 +133,7 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
     <div>
       <h2>What is here today</h2>
       <ul>
-        <li><strong>Backgammon</strong> with the full rules: opening roll, maximum dice use, bar, bearing off, the doubling cube, match scoring with Crawford. Checked against an independent oracle. <a href="engineering.html#rules">How</a></li>
+        <li><strong>Backgammon</strong> with the full rules: opening roll, maximum dice use, bar, bearing off, the doubling cube, match scoring with Crawford. The legal moves are checked against an independent program. <a href="engineering.html#rules">How</a></li>
         <li><strong>Two rooms</strong>, the Den and the Terrace, and three board themes.</li>
         <li><strong>Six characters</strong> with their own faces, voices, authored lines and playing styles. <a href="characters.html">Meet them</a></li>
         <li><strong>Conversation</strong> typed at the table, answered by authored lines always and by a model when you choose a provider. Nothing leaves the machine by default.</li>

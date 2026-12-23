@@ -37,7 +37,7 @@
  },
  "J7": {
   "title": "You talk",
-  "text": "Scripted replies work. A real language model has answered inside the game once; longer conversation is untested.",
+  "text": "Scripted replies work. Replies from a real language model are not yet verified.",
   "href": "gallery.html#shot-talk",
   "link": "See it"
  },
@@ -48,8 +48,8 @@
   "link": "See it"
  },
  "J9": {
-  "title": "Tomorrow, everything is still there",
-  "text": "The position, the conversation and what the characters were told.",
+  "title": "Tomorrow, the room is as you left it",
+  "text": "The position, the score, the recent conversation and what the characters were told.",
   "href": "gallery.html#shot-restored",
   "link": "See it"
  },

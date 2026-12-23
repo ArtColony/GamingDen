@@ -21,12 +21,13 @@ This is a **development preview** (0.1.0).
 
 | Works today | Early | Not built |
 |---|---|---|
-| Full backgammon against six characters | Checkers and dominoes | Playing with remote friends |
+| Backgammon with the full rules, against any of six characters | Checkers and dominoes | Playing with remote friends |
 | Two rooms | Language-model replies | Protection from untrusted packages |
 | Typed chat with scripted replies | Spoken voices | A packaged download |
 | Save, quit and resume | | Agora integration |
 
-The evidence is in [docs/STATUS.md](docs/STATUS.md).
+The evidence is in [docs/STATUS.md](docs/STATUS.md). Whole matches have been run
+automatically; no person has yet played one start to finish at the window.
 
 **Only add packages you have read.** They all share one interpreter, so installing one
 runs its author's code with the application's privileges ([docs/security.md](docs/security.md)).
