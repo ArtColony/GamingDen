@@ -20,7 +20,7 @@
 %   FmPersona  ( id -- PersonaDefinition )
 %   FmLine     ( persona-def /situation index -- string )   an authored line, verbatim
 %   FmSay      ( table actor persona-def string ms -- )     transcript line + /speak
-%   FmCaption  ( string -- )            a film caption bar (the only drawing films add)
+%   FmCaption  ( string -- )            a film caption bar (the only drawing films add, except pitch.ps: see its header)
 
 (sdk/base.ps) run
 (lib/oop.ps) run (lib/canvas.ps) run (lib/events.ps) run (lib/timeline.ps) run
@@ -159,7 +159,7 @@
   end
 } def
 
-% ---- the one thing films draw themselves: a caption bar ------------------------------
+% ---- the one thing these helpers draw themselves: a caption bar ------------------------------
 /FmCaption { % string --
   gsave
   0.07 0.05 0.05 setrgbcolor 0.86 setalpha 0 0 830 40 rectfill 1 setalpha

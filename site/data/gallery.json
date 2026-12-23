@@ -162,6 +162,16 @@
   "how": "tests/app/shots.sh  (gdhost shot --seed 7 --scale 1)"
  },
  {
+  "id": "film-pitch",
+  "group": "films",
+  "kind": "explainer film",
+  "caption": "<strong>GamingDen explained</strong> (70 s, captions, a few sound effects). The rooms, boards, characters and spoken lines are the real packages; the captions, the move diagram, the folder list and the status card were drawn for the film.",
+  "alt": "Explainer film: the Den in play, the Den pulled apart into layers, a referee accepting and refusing moves, the folder that makes a character, and what works today.",
+  "how": "scripts/films.sh pitch",
+  "file": "assets/films/pitch.mp4",
+  "poster": "assets/films/pitch-poster.png"
+ },
+ {
   "id": "film-room",
   "group": "films",
   "caption": "<strong>The product without the native host</strong> (19 s, silent). The Den, a seeded match, Professor Quill and Sophia, and the transcript widget, all from the real packages and played by the released psanim 0.3.0. Every sentence is an authored line from the personas; which line is said when is scripted for the film (the director is not loaded).",
@@ -727,6 +737,24 @@
   "how": "echo '/DemoTheme /NAME def /DemoScene /SCENE def (games/dominoes/tests/board_demo.ps) run' | .tools/bin/pscat --read-root . --png OUT.png -"
  },
  {
+  "id": "dg-what-is-what",
+  "group": "diagrams",
+  "kind": "conceptual illustration",
+  "caption": "<strong>What is what.</strong> GamingDen, pscat, psavatar, psanim and Agora.",
+  "alt": "Diagram: GamingDen runs on pscat, uses psavatar's faces and is filmed by psanim; Agora is planned.",
+  "how": "scripts/build-site.sh --diagrams  (site/diagrams/what-is-what.ps)",
+  "file": "assets/diagrams/what-is-what.svg"
+ },
+ {
+  "id": "dg-who-speaks",
+  "group": "diagrams",
+  "kind": "conceptual illustration",
+  "caption": "<strong>Who speaks.</strong> Reactions, scripted lines and model replies, and the fallback between them.",
+  "alt": "Diagram: three kinds of reply, with a model reply falling back to a scripted line.",
+  "how": "scripts/build-site.sh --diagrams  (site/diagrams/who-speaks.ps)",
+  "file": "assets/diagrams/who-speaks.svg"
+ },
+ {
   "id": "dg-components",
   "group": "diagrams",
   "caption": "<strong>Components.</strong> The PostScript application inside the native host. Drawn in PostScript and rendered by PSCat; a drawing of the design, not a capture of the program.",
@@ -743,15 +771,6 @@
   "how": "scripts/build-site.sh --diagrams  (pscat --read-root . --transparent --svg, site/diagrams/move-flow.ps)",
   "kind": "conceptual illustration",
   "file": "assets/diagrams/move-flow.svg"
- },
- {
-  "id": "dg-layers",
-  "group": "diagrams",
-  "caption": "<strong>Layers.</strong> Drawn in PostScript and rendered by PSCat; a drawing of the design, not a capture of the program.",
-  "alt": "Diagram: five stacked layers named ui, actors, board, board-bg and room with what repaints each.",
-  "how": "scripts/build-site.sh --diagrams  (pscat --read-root . --transparent --svg, site/diagrams/layers.ps)",
-  "kind": "conceptual illustration",
-  "file": "assets/diagrams/layers.svg"
  },
  {
   "id": "dg-authority",

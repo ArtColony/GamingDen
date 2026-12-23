@@ -1,0 +1,24 @@
+pitch: 1280x800 units, 70s at 30 fps = 2100 frames, stateful
+  loaded in 103.7 ms; 16 frames sampled at 320x200
+  frame    time    ms   luma  cover  motion   (motion: difference from the next frame)
+      0   0.00s  45.7  0.055  0.000  0.0123
+    140   4.67s  20.6  0.212  0.863  0.0003
+    280   9.33s  25.0  0.213  0.862  0.0011
+    420  14.00s   1.2  0.066  0.033  0.0023
+    560  18.67s   1.3  0.098  0.202  0.0025
+    700  23.33s  16.7  0.115  0.562  0.0001
+    840  28.00s  17.0  0.118  0.568  0.0000
+    980  32.67s  15.4  0.118  0.568  0.0000
+   1119  37.30s   1.1  0.099  0.320  0.0007
+   1259  41.97s   1.1  0.110  0.406  0.0000
+   1399  46.63s   1.2  0.111  0.409  0.0000
+   1539  51.30s  11.1  0.266  0.584  0.0001
+   1679  55.97s  11.3  0.266  0.584  0.0001
+   1819  60.63s   1.3  0.142  0.426  0.0000
+   1959  65.30s   1.3  0.142  0.426  0.0000
+   2099  69.97s   1.3  0.142  0.426  0.0000
+  mean 10.8 ms/frame; slowest frame 0 at 45.7 ms (at preview size)
+  scanned 14 of 2095 frame pairs for pops, tile by tile (around the sampled frames only; `--all` scans every frame)
+  note: opens from the background
+  sounds the ticks made: /chime 1, /click 2, /knock 1, /pluck 1, /whoosh 1
+  ok: no problems found

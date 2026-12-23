@@ -12,6 +12,18 @@
   </div>
 </div>
 
+<section id="summary">
+  <div class="wrap">
+    <h2>In short</h2>
+    <div class="cols">
+      <div class="card felt-top"><h3>Works</h3><ul><li>Backgammon with the full rules, against any of six characters</li><li>Two rooms</li><li>Typed chat with scripted replies</li><li>Save, quit and resume</li><li>Adding a game, room or character without rebuilding</li></ul></div>
+      <div class="card"><h3>Early</h3><ul><li>Checkers and dominoes</li><li>Language-model replies</li><li>Spoken voices</li></ul></div>
+      <div class="card wine-top"><h3>Not built</h3><ul><li>Playing with remote friends</li><li>Protection from untrusted packages</li><li>A packaged download</li><li>Agora integration</li></ul></div>
+    </div>
+    <p class="fine">No person has yet played a whole match at the window; whole matches have been run automatically. The rest of this page is the evidence.</p>
+  </div>
+</section>
+
 <section id="release">
   <div class="wrap">
     <h2>Release state</h2>
@@ -30,7 +42,7 @@
 <section id="acceptance" class="walnut">
   <div class="wrap">
     <h2>Acceptance criteria</h2>
-    <p class="prose">The ten criteria the project set itself at the start (INIT section 14).</p>
+    <p class="prose">The ten criteria the project set itself at the start (from its <a href="https://github.com/ArtColony/GamingDen/blob/main/INIT.md">project brief</a>).</p>
     <!--gen:status:Acceptance criteria-->
   </div>
 </section>
@@ -39,7 +51,7 @@
   <div class="wrap">
     <h2>Flagship journey</h2>
     <!--gen:status:Flagship journey-->
-    <p class="fine">The same steps with pictures of what was captured for this site are on the <a href="index.html#journey">overview</a>.</p>
+    <p class="fine">The same steps in plain words, with pictures, are on the <a href="index.html#journey">overview</a>.</p>
   </div>
 </section>
 
@@ -60,10 +72,10 @@
     <!--gen:compat:Releases and pins-->
     <!--gen:compat:Capability matrix-->
     <div class="note">
-      <h4>Added by the documentation build</h4>
-      <p>The matrix row "Playing a canvas/timeline program as a film … to be re-probed by the film task" has been probed: four films load the vendored libraries and GamingDen's packages under the released <code>psanim</code> 0.3.0 CLI with no source change and <code>psanim check</code> reports no problems. <a href="engineering.html#second-host">Details</a></p>
+      <h4>Films under psanim</h4>
+      <p>The row "Playing a canvas/timeline program as a film" is settled: the films on this site load the vendored libraries and GamingDen's packages under the released <code>psanim</code> 0.3.0 CLI with no source change and <code>psanim check</code> reports no problems. <a href="engineering.html#second-host">Details</a></p>
     </div>
-    <p class="fine">The repository is public at <a href="https://github.com/ArtColony/GamingDen">github.com/ArtColony/GamingDen</a>; there is no release. Upstream requests were filed on 2026-12-22: PSCat issue 1845 and a comment on issue 1813, psavatar issues 13, 14 and 15, psanim issue 720, and Agora issues 2 to 10. The text and evidence of each are in <code>docs/audit/upstream-issues.md</code> and <code>docs/architecture/AGORA-REQUIREMENTS.md</code> section 7. GamingDen's own forty work items are issues 1 to 40 in its repository. These facts are as reported by the integration lead and the ledger; this site build did not contact GitHub.</p>
+    <p class="fine">The repository is public at <a href="https://github.com/ArtColony/GamingDen">github.com/ArtColony/GamingDen</a>; there is no release. Upstream requests were filed on 2026-12-22: PSCat issue 1845 and a comment on issue 1813, psavatar issues 13, 14 and 15, psanim issue 720, and Agora issues 2 to 10. The text and evidence of each are in <code>docs/audit/upstream-issues.md</code> and <code>docs/architecture/AGORA-REQUIREMENTS.md</code> section 7. GamingDen's own forty work items are issues 1 to 40 in its repository.</p>
   </div>
 </section>
 
@@ -109,7 +121,7 @@
         <li>macOS only. Runs from a checkout; no packaged download.</li>
         <li>Temporary upstream pins (see above).</li>
         <li>No top-level licence file yet; manifests declare <code>MIT OR Apache-2.0</code>.</li>
-        <li>No continuous integration. A Pages workflow file for this site exists and has never been run.</li>
+        <li>No release process yet.</li>
       </ul></div>
     </div>
   </div>

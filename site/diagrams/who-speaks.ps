@@ -1,0 +1,32 @@
+%!PS
+% Who speaks: three kinds of reply, each covering for the one that is slower.
+% Source of the facts: sdk/director.ps (/reply-timeout-ms 12000, /dr-job-fallback).
+(site/diagrams/kit.ps) run
+1000 470 DkPage
+(The game never waits for AI) 32 424 24 DkBold
+(three ways a character can answer) 374 424 15 DkDim
+
+32 210 290 170 DkFelt DkBox
+(1  A reaction) 52 340 21 DkBold (always, at once) 52 316 15 DkDim
+(A glance at the board,) 52 280 17 DkText (a wince, a nod.) 52 256 17 DkText
+(no text, no cost) 52 226 14 DkDim
+
+355 210 290 170 DkLeather DkBox
+(2  A scripted line) 375 340 21 DkBold (always available) 375 316 15 DkDim
+(About a hundred lines per) 375 280 17 DkText (character, by situation.) 375 256 17 DkText
+(stored on your Mac) 375 226 14 DkDim
+
+678 210 290 170 DkDusk DkBox
+(3  A model reply) 698 340 21 DkBold (only if you turn it on) 698 316 15 DkDim
+(Answers what you typed,) 698 280 17 DkText (in character.) 698 256 17 DkText
+(may be slow, may fail) 698 226 14 DkDim
+
+% the fallback arrow, 3 back to 2
+DkBrass aload pop setrgbcolor 1.6 setlinewidth newpath 823 210 moveto 823 160 lineto 500 160 lineto stroke
+500 160 500 206 DkArrow
+(off, over budget, or no answer in 12 seconds: a scripted line instead) 512 138 14 DkDim
+
+32 32 936 74 DkPanel DkBox
+(Meanwhile the board stays yours.) 52 74 18 DkBold
+(Take your turn whenever you like. Sending a message interrupts whoever is speaking.) 52 48 16 DkText
+showpage

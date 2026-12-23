@@ -229,7 +229,8 @@ See [ADR 0005](../decisions/0005-layered-rendering.md) and runtime §8.
 | Layer (back to front) | Content | Typical damage |
 |---|---|---|
 | `/room` | Static room art from RoomDefinition `/draw` | On entering a room or changing theme |
-| `/board` | Board, pieces, dice, highlights | During piece and dice animation; on selection |
+| `/board-bg` | The board's static art | On entering a room or changing theme |
+| `/board` | Pieces, dice, cube, highlights | During piece and dice animation; on selection |
 | `/actors` | All avatars (`Avatar draw` with each actor's pose) | When a pose changes beyond the threshold: blinks, speech, gestures |
 | `/ui` | Buttons, transcript, input, overlays | On input and new text |
 

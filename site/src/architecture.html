@@ -104,8 +104,8 @@
   <div class="wrap">
     <h2>Data flow: one human move</h2>
     <figure class="diagram">
-      <img loading="lazy" src="assets/diagrams/move-flow.svg" width="1000" height="520" alt="Diagram in two rows. Top row: 1, the host sends pointer events through gd-dispatch; 2, the presentation hit-tests, highlights legal targets and builds an action dict; 3, the room shell wraps it as a command with by, action, expect and key; 4, Match submit, the authority, checks the key, the seat, the expected version, that the game is not over, whose turn it is and that the action is legal, then applies it, logs it and increments the version. Bottom row: the log entry goes to four listeners: the presentation's on-event starts a tween; a room log, which is designed but not written by the 0.1 shell; the director may react; and the next actor is driven, chance or a character's strategy.">
-      <figcaption><span class="kind concept">conceptual illustration</span> <code>site/diagrams/move-flow.ps</code>. Steps 4 and 5 are the only place game state changes. The separate room log is in the contract and not yet in the shell: today the match log inside the snapshot is the durable record.</figcaption>
+      <img loading="lazy" src="assets/diagrams/move-flow.svg" width="1000" height="520" alt="Diagram in two rows. Top row: 1, the host sends pointer events through gd-dispatch; 2, the presentation hit-tests, highlights legal targets and builds an action dict; 3, the room shell wraps it as a command with by and action; 4, Match submit, the authority, checks the key, the seat, the expected version, that the game is not over, whose turn it is and that the action is legal, then applies it, logs it and increments the version. Bottom row: what happened goes to three listeners: the presentation's on-event starts a tween; the director may react; and the next actor is driven, chance or a character's strategy.">
+      <figcaption><span class="kind concept">conceptual illustration</span> <code>site/diagrams/move-flow.ps</code>. Only the <code>Match</code> changes the game: it applies moves (step 4) and draws the dice. The durable record is the match log inside the saved snapshot; a separate room log is designed and not built.</figcaption>
     </figure>
     <div class="cols">
       <div class="card"><h3>Authority</h3><p><code>Match /submit</code> is the single writer. A presentation only proposes an action that is an element of the legal list it was given; it does not change its own picture until the event comes back.</p></div>
@@ -118,16 +118,15 @@
 <section id="layers">
   <div class="wrap cols-2">
     <figure class="diagram">
-      <img loading="lazy" src="assets/diagrams/layers.svg" width="1000" height="470" alt="Diagram: five stacked sheets from front to back: ui (buttons, transcript, text input, lobby), actors (every avatar), board (checkers, dice, cube, highlights), board-bg (the board's static art) and room (the room's art), each with what causes it to repaint.">
-      <figcaption><span class="kind concept">conceptual illustration</span> <code>site/diagrams/layers.ps</code>. Layer names are <code>/gd-layers</code> in <code>app.ps</code>.</figcaption>
+      <img loading="lazy" src="assets/films/pitch-poster.png" width="960" height="600" alt="The Den pulled apart into four sheets, bottom to top: the room (rooms/den), the game board (games/backgammon), the characters (personas and cast) and the conversation (sdk/ui.ps).">
+      <figcaption>The real Den, each sheet painted by its own package; a frame of <code>films/pitch.ps</code>. In the application the board is split in two, so there are five layers.</figcaption>
     </figure>
     <div class="prose">
       <h2>Layers</h2>
       <p>PSCat has no retained canvases by design, and repainting a whole illustrated room for every blink would be wasteful. So the application declares named layers and the host keeps a pixel buffer for each. PostScript marks a layer stale with <code>gd.damage</code>; the host calls <code>gd-paint</code> for that layer only and composites.</p>
       <p>The shell declares five: the room's art, the board's static art, the moving parts of the board, the actors, and the user interface. Painting is pure: it runs between <code>save</code> and <code>restore</code>, so nothing a paint changes survives. State changes happen only in dispatch.</p>
       <p>Hit-testing does not depend on layers: PSCat's canvas tree routes pointer events to the canvas under the pointer, in PostScript.</p>
-      <p class="fine">The agent-facing overview still lists four layers; the code has five (<code>/board-bg</code> was split out so a move repaints only what moves). The code is right.</p>
-    </div>
+          </div>
   </div>
 </section>
 
@@ -177,7 +176,7 @@
 <section id="language" class="walnut">
   <div class="wrap">
     <h2>Language breakdown, measured</h2>
-    <p class="prose">INIT asks the project to aim for roughly three quarters PostScript and to report the actual numbers. These are counted from the working tree each time the site is built.</p>
+    <p class="prose">The <a href="https://github.com/ArtColony/GamingDen/blob/main/INIT.md">project brief</a> aims for about three quarters PostScript. These are the real numbers, counted each time the site is built.</p>
     <div class="note">
       <!--gen:language-->
     </div>

@@ -44,7 +44,7 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
       <span aria-hidden="true" class="theme-icon"></span><span class="theme-text">Auto</span>
     </button>
   </div>
-  <p class="preview-strip"><span class="wrap">Development preview 0.1.0 · trusted local packages only · no Agora integration · see <a href="status.html">Status</a> for what is verified</span></p>
+  <p class="preview-strip"><span class="wrap">Development preview · <a href="status.html">what works today</a></span></p>
 </header>
 <main id="main">
 <div class="page-head">
@@ -121,7 +121,7 @@ bash scripts/run.sh       # builds if needed and opens the window</code></pre>
         <li><strong>Authored lines</strong>: each persona carries about a hundred short lines for greetings, good and bad rolls, hits, the cube, wins and losses. These work with no model at all.</li>
         <li><strong>Model replies</strong>: when you have chosen a provider (below), what you type is answered in character, with the public state of the game and a few recalled notes as context. If the model is slow, missing or over the room's budget, the character falls back to an authored line.</li>
       </ul>
-      <p>A human always has priority: typing interrupts a character who is speaking and cancels a pending model request.</p>
+      <p>A human always has priority: sending a message interrupts a character who is speaking and cancels a pending model request.</p>
       <div class="note plan">
         <p><span class="badge planned">not verified</span> <strong>Voice input.</strong> The host has a push-to-talk path (<code>speech listen</code>: record, then transcribe with a local Whisper). It has never been run end to end. Type for now.</p>
       </div>
@@ -206,7 +206,7 @@ bash scripts/run.sh       # builds if needed and opens the window</code></pre>
     <div>
       <p class="wordmark">GamingDen</p>
       <p>A PostScript game room in the PSCatLabs ecosystem. Development preview; not a stable release.</p>
-      <p class="fine">Built 2026-12-22 from the working tree. Engine <code>pscat</code> 0.8.0 (released crate); films <code>psanim</code> 0.3.0 (released).</p>
+      <p class="fine">Built 2026-12-23 from the working tree. Engine <code>pscat</code> 0.8.0 (released crate); films <code>psanim</code> 0.3.0 (released).</p>
     </div>
     <div>
       <h2>For people</h2>

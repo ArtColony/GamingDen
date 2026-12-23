@@ -44,129 +44,83 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
       <span aria-hidden="true" class="theme-icon"></span><span class="theme-text">Auto</span>
     </button>
   </div>
-  <p class="preview-strip"><span class="wrap">Development preview 0.1.0 · trusted local packages only · no Agora integration · see <a href="status.html">Status</a> for what is verified</span></p>
+  <p class="preview-strip"><span class="wrap">Development preview · <a href="status.html">what works today</a></span></p>
 </header>
 <main id="main">
 <div class="page-head hero">
   <div class="wrap hero-grid">
     <div>
       <p class="kicker">GamingDen · development preview 0.1.0</p>
-      <h1>Do sit down. <em>The board has been waiting.</em></h1>
-      <p class="lede">A game room where people and embodied characters play board games, talk while they play, and come back to the same room later. Backgammon is the first game. Everything you see, and every rule behind it, is PostScript.</p>
+      <h1>Play backgammon <em>with characters who talk back.</em></h1>
+      <p class="lede">GamingDen is a game room on your Mac. You sit down with an owl professor or a red panda courier, play a proper match, talk while you play, and find the room as you left it next time. The game is written in PostScript, the language of laser printers.</p>
       <div class="cta-row">
         <a class="button primary" href="play.html">Run it on your Mac</a>
-        <a class="button ghost" href="gallery.html">Screenshots and films</a>
+        <a class="button ghost" href="#film">Watch the 70-second film</a>
       </div>
     </div>
     <figure class="frame-fig">
       <a href="assets/shots/den-opening.png"><img class="frame" src="assets/shots/den-opening.png" width="1280" height="800" alt="The GamingDen window: a walnut-panelled study at dusk with a backgammon board, Professor Quill the owl in a brass frame greeting the player, and Sophia in a smaller frame as spectator."></a>
-      <figcaption><span class="kind actual">actual screenshot</span> The Den as the application opens. The headline is Professor Quill's own first line, from <code>personas/professor/persona.ps</code>. <a href="gallery.html#shot-opening">How it was captured</a></figcaption>
+      <figcaption><span class="kind actual">actual screenshot</span> The Den as the application opens: your opponent is Professor Quill, and Sophia is watching.</figcaption>
     </figure>
   </div>
 </div>
 
-<section>
+<section id="film" class="felt">
   <div class="wrap">
-    <div class="cols">
-      <div class="card">
-        <h3>A room, not a chat window</h3>
-        <p>You visit a place: the Den at dusk, or the Terrace by the sea. Characters sit in their frames, watch the board, react to the dice and say things in their own voice. The game keeps going whether or not a language model or a voice is available.</p>
-      </div>
-      <div class="card felt-top">
-        <h3>PostScript first</h3>
-        <p>Rules, boards, rooms, characters, the social director and the user interface are PostScript packages. A small Rust host supplies the window, storage and services through five native operators. A new game or character is a directory, not a rebuild.</p>
-        <p><a href="architecture.html">How it is built</a></p>
-      </div>
-      <div class="card dusk-top">
-        <h3>A first application for Agora</h3>
-        <p>GamingDen is also how the PSCatLabs ecosystem is working out what a persistent, agent-friendly PostScript application needs from an operating environment. It runs standalone today; the path to Agora is a plan, not an integration.</p>
-        <p><a href="multiplayer-and-agora.html">Multiplayer and Agora</a></p>
-      </div>
-    </div>
+    <h2>What it is, in 70 seconds</h2>
+    <figure class="shot">
+      <video controls playsinline preload="metadata" poster="assets/films/pitch-poster.png" aria-label="Explainer film. The Den with a match in play; the Den pulled apart into the room, the game, the characters and the conversation; a legal move accepted and an illegal one refused by the referee; the folder that makes the character Pip; and a list of what works, what is early and what is not built.">
+        <source src="assets/films/pitch.mp4" type="video/mp4">
+      </video>
+      <figcaption>Captions on screen; the only sound is a few effects. The rooms, boards and characters are the game's own code, animated by <code>psanim</code>; the captions and boxes were drawn for the film. <a href="gallery.html#films">More films</a></figcaption>
+    </figure>
   </div>
 </section>
 
-<section class="felt">
-  <div class="wrap cols-2">
-    <div>
-      <p class="kicker" style="color:#ffe1a0">A film of the product</p>
-      <h2>The same packages, played by a second host</h2>
-      <p>This is not a screen recording. The film loads the Den, the backgammon package, the personas and the transcript widget from the repository and plays them with the released <code>psanim</code> 0.3.0: a real seeded match, real authored lines, the characters' own animation. It is the working evidence that GamingDen's PostScript does not depend on its native host.</p>
-      <p class="fine">Who says which line when is scripted for the film; in the application the director decides. The film is silent. <a href="gallery.html#film-room">Details and the other films</a></p>
+<section id="why">
+  <div class="wrap">
+    <h2>Why PostScript?</h2>
+    <p class="prose">PostScript is a complete programming language that also draws. One language can hold a game's rules, its board, a character's face and the room around them, so a new game or character is a folder you drop in, with nothing to compile. GamingDen tests how far that idea goes in a real, interactive application.</p>
+    <div class="cols">
+      <div class="card felt-top"><h3>Swap any piece</h3><p>Games, rooms and characters are separate packages. The lobby lists the folders it finds, for now up to four rooms, four games and eight characters. <a href="packages.html">Make one</a></p></div>
+      <div class="card"><h3>The same code everywhere</h3><p>The rules, rooms, boards and faces that run in the window also run in the tests, and play in the film above.</p></div>
+      <div class="card dusk-top"><h3>One thing it costs</h3><p>All packages share one interpreter, so one package can interfere with another. Only add packages you have read. <a href="engineering.html#security">Security</a></p></div>
     </div>
-    <figure class="shot actual">
-      <video controls muted playsinline preload="metadata" data-autoplay poster="assets/films/room-poster.png" aria-label="Film: the Den with the backgammon board playing itself while Professor Quill and Sophia speak in turn and their lines appear in the conversation panel.">
-        <source src="assets/films/room.mp4" type="video/mp4">
-      </video>
-      <figcaption><span class="kind actual">actual render (psanim film)</span> <code>films/room.ps</code>, 19 seconds. Plays muted when in view unless your system asks for reduced motion.</figcaption>
+    <figure class="diagram">
+      <img loading="lazy" src="assets/diagrams/what-is-what.svg" width="1000" height="560" alt="Diagram. GamingDen, the part you run, is written in PostScript and shown by a small Rust program called the host. It runs on pscat, the PostScript interpreter. psavatar supplies the kit for drawing faces. psanim turns GamingDen's code into films. Agora, planned and not built, is a shared environment for live PostScript programs; GamingDen is its first trial application.">
+      <figcaption>The names you will meet on this site.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="talk" class="walnut">
+  <div class="wrap">
+    <h2>Talking to the characters</h2>
+    <p class="prose">Characters react and speak with no AI model at all. Turn a model on and they can also answer what you type. By default nothing you type leaves your Mac. <a href="play.html#providers">Choosing a model</a></p>
+    <figure class="diagram">
+      <img loading="lazy" src="assets/diagrams/who-speaks.svg" width="1000" height="470" alt="Diagram of three ways a character can answer. One, a reaction such as a glance or a nod, always and at once. Two, a scripted line, about a hundred per character, always available. Three, a model reply, only if you turn it on. If the model is off, over budget or silent for 12 seconds, a scripted line is used instead. The board stays playable throughout.">
     </figure>
   </div>
 </section>
 
 <section id="journey">
   <div class="wrap">
-    <p class="kicker">The flagship journey</p>
-    <h2>An evening, step by step, with its honest status</h2>
-    <p class="prose">The project is measured against one story: Jerome enters a favourite room; the Professor greets him and remembers a previous match; he picks backgammon; Sophia joins as spectator; dice and pieces animate; the characters talk; he saves and leaves; next day everything is still there; later a remote friend joins. Each step carries two lines. The first is the official status, copied at build time from <code>docs/STATUS.md</code>. The second is what was captured while making this site, with the picture.</p>
-    <ul class="legend" aria-label="Status legend">
-      <li><span class="badge verified">verified</span> evidence recorded in the ledger</li>
-      <li><span class="badge partial">partly</span> some of it</li>
-      <li><span class="badge unverified">not yet verified</span> no evidence recorded yet</li>
-      <li><span class="badge planned">not implemented</span> future work</li>
-    </ul>
+    <p class="kicker">Where it stands</p>
+    <h2>One evening, and how much of it works</h2>
+    <p class="prose">We measure the project against one story: you enter, play, talk, leave, and come back tomorrow to the same room.</p>
     <ol class="journey">
-<li class="step"><div class="step-id">J1</div><div class="step-body">
-<h3>Jerome enters a favourite room</h3>
-<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge verified">verified</span> <span class="ev"><code>bash tests/integration.sh lobby</code> (Den and Terrace)</span></p>
-<p class="step-seen"><span class="label">captured for this site</span> The application opens in the Den, headless. <a href="gallery.html#shot-opening">screenshot</a></p>
-</div></li>
-<li class="step"><div class="step-id">J2</div><div class="step-body">
-<h3>The Professor greets him</h3>
-<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge verified">verified</span> <span class="ev">First-visit and known-player greetings: <code>bash tests/integration.sh save</code></span></p>
-<p class="step-seen"><span class="label">captured for this site</span> An authored greeting appears in the transcript at start. <a href="gallery.html#shot-opening">screenshot</a></p>
-</div></li>
-<li class="step"><div class="step-id">J3</div><div class="step-body">
-<h3>The Professor remembers a previous match</h3>
-<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge partial">partly</span> <span class="ev">A match-result memory is written (<code>tests/integration.sh match</code>); the known-player greeting does not mention the previous match</span></p>
-<p class="step-seen"><span class="label">captured for this site</span> After a restart the Professor used a returning-player greeting with the player's name, and a user-fact memory was in the database. A reference to a previous <em>match result</em> was not captured here. <a href="gallery.html#shot-restored">screenshot</a></p>
-</div></li>
-<li class="step"><div class="step-id">J4</div><div class="step-body">
-<h3>Jerome selects backgammon</h3>
-<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge verified">verified</span> <span class="ev"><code>bash tests/integration.sh lobby</code></span></p>
-<p class="step-seen"><span class="label">captured for this site</span> The lobby lists games from package manifests; backgammon starts. <a href="gallery.html#shot-lobby">screenshot</a></p>
-</div></li>
-<li class="step"><div class="step-id">J5</div><div class="step-body">
-<h3>Sophia joins as spectator</h3>
-<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge partial">partly</span> <span class="ev">Sophia is seated as a spectator from the start; she does not arrive</span></p>
-<p class="step-seen"><span class="label">captured for this site</span> Sophia is present in a spectator frame from the start; there is no separate joining moment yet. <a href="gallery.html#shot-opening">screenshot</a></p>
-</div></li>
-<li class="step"><div class="step-id">J6</div><div class="step-body">
-<h3>Dice and pieces animate</h3>
-<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge partial">partly</span> <span class="ev">Seen in screenshots, films and a 14 second window run; not asserted by a test</span></p>
-<p class="step-seen"><span class="label">captured for this site</span> Dice and checker animation by the real presentation, here under psanim. <a href="gallery.html#film-dice">film</a></p>
-</div></li>
-<li class="step"><div class="step-id">J7</div><div class="step-body">
-<h3>Characters converse naturally</h3>
-<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge partial">partly</span> <span class="ev">Typed conversation with the fake adapter is tested. A real model in the app is not verified (issue #46)</span></p>
-<p class="step-seen"><span class="label">captured for this site</span> Typed input and a reply path work headless, with the <em>fake</em> inference adapter only. No conversation with a real model was run for this site. <a href="gallery.html#shot-talk">screenshot</a></p>
-</div></li>
-<li class="step"><div class="step-id">J8</div><div class="step-body">
-<h3>Jerome saves and exits</h3>
-<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge verified">verified</span> <span class="ev"><code>bash tests/integration.sh save</code></span></p>
-<p class="step-seen"><span class="label">captured for this site</span> A scripted session stored its snapshot and the process ended. <a href="gallery.html#shot-restored">how</a></p>
-</div></li>
-<li class="step"><div class="step-id">J9</div><div class="step-body">
-<h3>Next day the room, board and relationships restore</h3>
-<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge verified">verified</span> <span class="ev"><code>bash tests/integration.sh save</code>: board, transcript, characters, memories</span></p>
-<p class="step-seen"><span class="label">captured for this site</span> A second process restored position, transcript and greeting from the same data directory (minutes later, not a day). <a href="gallery.html#shot-restored">screenshot</a></p>
-</div></li>
-<li class="step"><div class="step-id">J10</div><div class="step-body">
-<h3>Later a remote human joins and the group continues</h3>
-<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge planned">not implemented</span> <span class="ev">Design only</span></p>
-<p class="step-seen"><span class="label">design only</span> No remote play exists. The design is on the multiplayer page. <a href="multiplayer-and-agora.html#multiplayer">design</a></p>
-</div></li>
+<li class="step"><div class="step-id" aria-hidden="true">1</div><div class="step-body"><h3>You walk into a room</h3><p class="step-status"><span class="badge verified">verified</span></p><p>Two to choose from: the Den, a study at dusk, and the Terrace by the sea. <a href="gallery.html#shot-opening">See it</a></p></div></li>
+<li class="step"><div class="step-id" aria-hidden="true">2</div><div class="step-body"><h3>The Professor greets you</h3><p class="step-status"><span class="badge verified">verified</span></p><p>With one line for a new face and another for a returning one. <a href="gallery.html#shot-opening">See it</a></p></div></li>
+<li class="step"><div class="step-id" aria-hidden="true">3</div><div class="step-body"><h3>He remembers your last match</h3><p class="step-status"><span class="badge partial">partly</span></p><p>The result is saved, but he does not mention it yet. <a href="gallery.html#shot-restored">See it</a></p></div></li>
+<li class="step"><div class="step-id" aria-hidden="true">4</div><div class="step-body"><h3>You choose backgammon</h3><p class="step-status"><span class="badge verified">verified</span></p><p>From a lobby that lists the games it finds. <a href="gallery.html#shot-lobby">See it</a></p></div></li>
+<li class="step"><div class="step-id" aria-hidden="true">5</div><div class="step-body"><h3>Sophia comes to watch</h3><p class="step-status"><span class="badge partial">partly</span></p><p>She is already in her chair when you arrive; there is no entrance. <a href="gallery.html#shot-opening">See it</a></p></div></li>
+<li class="step"><div class="step-id" aria-hidden="true">6</div><div class="step-body"><h3>Dice roll and pieces move</h3><p class="step-status"><span class="badge partial">partly</span></p><p>You can see it in the films. No automatic test checks it. <a href="gallery.html#film-dice">Watch</a></p></div></li>
+<li class="step"><div class="step-id" aria-hidden="true">7</div><div class="step-body"><h3>You talk</h3><p class="step-status"><span class="badge partial">partly</span></p><p>Scripted replies work. Replies from a real language model are not yet verified. <a href="gallery.html#shot-talk">See it</a></p></div></li>
+<li class="step"><div class="step-id" aria-hidden="true">8</div><div class="step-body"><h3>You save and leave</h3><p class="step-status"><span class="badge verified">verified</span></p><p>With a button, on quitting, and every 30 seconds. <a href="gallery.html#shot-restored">See it</a></p></div></li>
+<li class="step"><div class="step-id" aria-hidden="true">9</div><div class="step-body"><h3>Tomorrow, the room is as you left it</h3><p class="step-status"><span class="badge verified">verified</span></p><p>The position, the score, the recent conversation and what the characters were told. <a href="gallery.html#shot-restored">See it</a></p></div></li>
+<li class="step"><div class="step-id" aria-hidden="true">10</div><div class="step-body"><h3>A friend joins from far away</h3><p class="step-status"><span class="badge planned">not implemented</span></p><p>Designed only. <a href="multiplayer-and-agora.html#multiplayer">The design</a></p></div></li>
 </ol>
-    <p class="fine" style="margin-top:1.2rem">The ledger was still being filled in when this site was built. The integration lead's own list of what has been verified, and what has not, is on the <a href="status.html#lead-note">Status page</a>.</p>
+    <p class="fine" style="margin-top:1.2rem">The evidence for each step is on the <a href="status.html#journey">Status page</a>.</p>
   </div>
 </section>
 
@@ -179,7 +133,7 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
     <div>
       <h2>What is here today</h2>
       <ul>
-        <li><strong>Backgammon</strong> with the full rules: opening roll, maximum dice use, bar, bearing off, the doubling cube, match scoring with Crawford. Checked against an independent oracle. <a href="engineering.html#rules">How</a></li>
+        <li><strong>Backgammon</strong> with the full rules: opening roll, maximum dice use, bar, bearing off, the doubling cube, match scoring with Crawford. The legal moves are checked against an independent program. <a href="engineering.html#rules">How</a></li>
         <li><strong>Two rooms</strong>, the Den and the Terrace, and three board themes.</li>
         <li><strong>Six characters</strong> with their own faces, voices, authored lines and playing styles. <a href="characters.html">Meet them</a></li>
         <li><strong>Conversation</strong> typed at the table, answered by authored lines always and by a model when you choose a provider. Nothing leaves the machine by default.</li>
@@ -216,7 +170,7 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
     <div>
       <p class="wordmark">GamingDen</p>
       <p>A PostScript game room in the PSCatLabs ecosystem. Development preview; not a stable release.</p>
-      <p class="fine">Built 2026-12-22 from the working tree. Engine <code>pscat</code> 0.8.0 (released crate); films <code>psanim</code> 0.3.0 (released).</p>
+      <p class="fine">Built 2026-12-23 from the working tree. Engine <code>pscat</code> 0.8.0 (released crate); films <code>psanim</code> 0.3.0 (released).</p>
     </div>
     <div>
       <h2>For people</h2>

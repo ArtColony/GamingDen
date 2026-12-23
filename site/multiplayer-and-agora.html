@@ -44,7 +44,7 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
       <span aria-hidden="true" class="theme-icon"></span><span class="theme-text">Auto</span>
     </button>
   </div>
-  <p class="preview-strip"><span class="wrap">Development preview 0.1.0 · trusted local packages only · no Agora integration · see <a href="status.html">Status</a> for what is verified</span></p>
+  <p class="preview-strip"><span class="wrap">Development preview · <a href="status.html">what works today</a></span></p>
 </header>
 <main id="main">
 <div class="page-head">
@@ -146,11 +146,11 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
 <section id="mapping">
   <div class="wrap">
     <h2>The mapping, reconciled with what Agora's documents say</h2>
-    <p class="prose">GamingDen's founding brief (INIT) proposed which Agora component each local capability would map to, as hypotheses to check. Reading Agora's actual design found that three match only in part and three differ. This is the corrected table.</p>
+    <p class="prose">GamingDen's project brief proposed which Agora component each local capability would map to, as hypotheses to check. Reading Agora's actual design found that three match only in part and three differ. This is the corrected table.</p>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Agora mapping">
       <table>
         <caption>Local capability to Agora boundary <span class="src">Summarised from <code>docs/architecture/AGORA-REQUIREMENTS.md</code> section 2 (Agora main at <code>6f199f9</code>)</span></caption>
-        <thead><tr><th scope="col">Local capability</th><th scope="col">INIT's hypothesis</th><th scope="col">What Agora's design says</th><th scope="col">Verdict</th></tr></thead>
+        <thead><tr><th scope="col">Local capability</th><th scope="col">The brief's hypothesis</th><th scope="col">What Agora's design says</th><th scope="col">Verdict</th></tr></thead>
         <tbody>
           <tr><td>Application host, windows, canvases, remote display</td><td>Stage / execution runtime</td><td>Stage is a display server and window policy, not an execution runtime. Programs run in PSCat and psanim. Remote and appliance display is Muse. No document says how a program on a surface calls a provider.</td><td><span class="badge blocked">differs</span> Three components, and a missing service bridge</td></tr>
           <tr><td>Room identity, membership, presence, shared events</td><td>Commons and messaging</td><td>Commons has peer identity, grants, discovery and an event channel. Its membership is of peers, not of a room. Post is addressed store-and-forward with no chat history.</td><td><span class="badge blocked">differs</span> Nothing in Agora is a room, presence or live chat; the room authority is a new provider</td></tr>
@@ -219,7 +219,7 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
     <div>
       <p class="wordmark">GamingDen</p>
       <p>A PostScript game room in the PSCatLabs ecosystem. Development preview; not a stable release.</p>
-      <p class="fine">Built 2026-12-22 from the working tree. Engine <code>pscat</code> 0.8.0 (released crate); films <code>psanim</code> 0.3.0 (released).</p>
+      <p class="fine">Built 2026-12-23 from the working tree. Engine <code>pscat</code> 0.8.0 (released crate); films <code>psanim</code> 0.3.0 (released).</p>
     </div>
     <div>
       <h2>For people</h2>

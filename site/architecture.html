@@ -44,7 +44,7 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
       <span aria-hidden="true" class="theme-icon"></span><span class="theme-text">Auto</span>
     </button>
   </div>
-  <p class="preview-strip"><span class="wrap">Development preview 0.1.0 · trusted local packages only · no Agora integration · see <a href="status.html">Status</a> for what is verified</span></p>
+  <p class="preview-strip"><span class="wrap">Development preview · <a href="status.html">what works today</a></span></p>
 </header>
 <main id="main">
 <div class="page-head">
@@ -155,8 +155,8 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
   <div class="wrap">
     <h2>Data flow: one human move</h2>
     <figure class="diagram">
-      <img loading="lazy" src="assets/diagrams/move-flow.svg" width="1000" height="520" alt="Diagram in two rows. Top row: 1, the host sends pointer events through gd-dispatch; 2, the presentation hit-tests, highlights legal targets and builds an action dict; 3, the room shell wraps it as a command with by, action, expect and key; 4, Match submit, the authority, checks the key, the seat, the expected version, that the game is not over, whose turn it is and that the action is legal, then applies it, logs it and increments the version. Bottom row: the log entry goes to four listeners: the presentation's on-event starts a tween; a room log, which is designed but not written by the 0.1 shell; the director may react; and the next actor is driven, chance or a character's strategy.">
-      <figcaption><span class="kind concept">conceptual illustration</span> <code>site/diagrams/move-flow.ps</code>. Steps 4 and 5 are the only place game state changes. The separate room log is in the contract and not yet in the shell: today the match log inside the snapshot is the durable record.</figcaption>
+      <img loading="lazy" src="assets/diagrams/move-flow.svg" width="1000" height="520" alt="Diagram in two rows. Top row: 1, the host sends pointer events through gd-dispatch; 2, the presentation hit-tests, highlights legal targets and builds an action dict; 3, the room shell wraps it as a command with by and action; 4, Match submit, the authority, checks the key, the seat, the expected version, that the game is not over, whose turn it is and that the action is legal, then applies it, logs it and increments the version. Bottom row: what happened goes to three listeners: the presentation's on-event starts a tween; the director may react; and the next actor is driven, chance or a character's strategy.">
+      <figcaption><span class="kind concept">conceptual illustration</span> <code>site/diagrams/move-flow.ps</code>. Only the <code>Match</code> changes the game: it applies moves (step 4) and draws the dice. The durable record is the match log inside the saved snapshot; a separate room log is designed and not built.</figcaption>
     </figure>
     <div class="cols">
       <div class="card"><h3>Authority</h3><p><code>Match /submit</code> is the single writer. A presentation only proposes an action that is an element of the legal list it was given; it does not change its own picture until the event comes back.</p></div>
@@ -169,16 +169,15 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
 <section id="layers">
   <div class="wrap cols-2">
     <figure class="diagram">
-      <img loading="lazy" src="assets/diagrams/layers.svg" width="1000" height="470" alt="Diagram: five stacked sheets from front to back: ui (buttons, transcript, text input, lobby), actors (every avatar), board (checkers, dice, cube, highlights), board-bg (the board's static art) and room (the room's art), each with what causes it to repaint.">
-      <figcaption><span class="kind concept">conceptual illustration</span> <code>site/diagrams/layers.ps</code>. Layer names are <code>/gd-layers</code> in <code>app.ps</code>.</figcaption>
+      <img loading="lazy" src="assets/films/pitch-poster.png" width="960" height="600" alt="The Den pulled apart into four sheets, bottom to top: the room (rooms/den), the game board (games/backgammon), the characters (personas and cast) and the conversation (sdk/ui.ps).">
+      <figcaption>The real Den, each sheet painted by its own package; a frame of <code>films/pitch.ps</code>. In the application the board is split in two, so there are five layers.</figcaption>
     </figure>
     <div class="prose">
       <h2>Layers</h2>
       <p>PSCat has no retained canvases by design, and repainting a whole illustrated room for every blink would be wasteful. So the application declares named layers and the host keeps a pixel buffer for each. PostScript marks a layer stale with <code>gd.damage</code>; the host calls <code>gd-paint</code> for that layer only and composites.</p>
       <p>The shell declares five: the room's art, the board's static art, the moving parts of the board, the actors, and the user interface. Painting is pure: it runs between <code>save</code> and <code>restore</code>, so nothing a paint changes survives. State changes happen only in dispatch.</p>
       <p>Hit-testing does not depend on layers: PSCat's canvas tree routes pointer events to the canvas under the pointer, in PostScript.</p>
-      <p class="fine">The agent-facing overview still lists four layers; the code has five (<code>/board-bg</code> was split out so a move repaints only what moves). The code is right.</p>
-    </div>
+          </div>
   </div>
 </section>
 
@@ -228,20 +227,20 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
 <section id="language" class="walnut">
   <div class="wrap">
     <h2>Language breakdown, measured</h2>
-    <p class="prose">INIT asks the project to aim for roughly three quarters PostScript and to report the actual numbers. These are counted from the working tree each time the site is built.</p>
+    <p class="prose">The <a href="https://github.com/ArtColony/GamingDen/blob/main/INIT.md">project brief</a> aims for about three quarters PostScript. These are the real numbers, counted each time the site is built.</p>
     <div class="note">
       <div class="lang">
 <div class="lang-row"><h4>Implementation <span>app.ps, sdk/, the packages (games, personas, rooms, policies, GamingDen&#x27;s own cast/), host/src, manifests; no tests</span></h4>
-<div class="bar" role="img" aria-label="PostScript 67 percent, Rust 31 percent, other 2 percent"><span class="ps" style="width:67.09%"></span><span class="rs" style="width:31.07%"></span><span class="ot" style="width:1.84%"></span></div>
-<p class="lang-nums"><b class="k-ps">PostScript 67%</b> (11677 lines) · <b class="k-rs">Rust 31%</b> (5408) · <b class="k-ot">other 2%</b> (321) <span class="fine">PostScript 11677, Rust 5408, Configuration 321</span></p></div>
+<div class="bar" role="img" aria-label="PostScript 67 percent, Rust 31 percent, other 2 percent"><span class="ps" style="width:67.04%"></span><span class="rs" style="width:31.12%"></span><span class="ot" style="width:1.84%"></span></div>
+<p class="lang-nums"><b class="k-ps">PostScript 67%</b> (11677 lines) · <b class="k-rs">Rust 31%</b> (5421) · <b class="k-ot">other 2%</b> (321) <span class="fine">PostScript 11677, Rust 5421, Configuration 321</span></p></div>
 <div class="lang-row"><h4>Implementation and tests <span>the above plus tests/, package tests, host/tests, the Python rules oracle and scripts/</span></h4>
-<div class="bar" role="img" aria-label="PostScript 72 percent, Rust 19 percent, other 9 percent"><span class="ps" style="width:71.82%"></span><span class="rs" style="width:19.02%"></span><span class="ot" style="width:9.16%"></span></div>
-<p class="lang-nums"><b class="k-ps">PostScript 72%</b> (22398 lines) · <b class="k-rs">Rust 19%</b> (5931) · <b class="k-ot">other 9%</b> (2858) <span class="fine">PostScript 22398, Rust 5931, Shell 1395, Configuration 746, Python 717</span></p></div>
+<div class="bar" role="img" aria-label="PostScript 72 percent, Rust 19 percent, other 9 percent"><span class="ps" style="width:71.78%"></span><span class="rs" style="width:19.05%"></span><span class="ot" style="width:9.17%"></span></div>
+<p class="lang-nums"><b class="k-ps">PostScript 72%</b> (22398 lines) · <b class="k-rs">Rust 19%</b> (5944) · <b class="k-ot">other 9%</b> (2862) <span class="fine">PostScript 22398, Rust 5944, Shell 1399, Configuration 746, Python 717</span></p></div>
 <div class="lang-row"><h4>Everything GamingDen wrote <span>the above plus this site&#x27;s sources, the film sources and their scripts</span></h4>
-<div class="bar" role="img" aria-label="PostScript 68 percent, Rust 17 percent, other 15 percent"><span class="ps" style="width:67.89%"></span><span class="rs" style="width:17.48%"></span><span class="ot" style="width:14.63%"></span></div>
-<p class="lang-nums"><b class="k-ps">PostScript 68%</b> (23032 lines) · <b class="k-rs">Rust 17%</b> (5931) · <b class="k-ot">other 15%</b> (4963) <span class="fine">PostScript 23032, Rust 5931, Shell 1635, HTML/CSS/JS 1291, Python 1231, Configuration 806</span></p></div>
-<div class="lang-row target"><h4>INIT's directional target <span>for GamingDen-specific implementation; "not measured estimates or quotas"</span></h4><div class="bar" role="img" aria-label="Target: PostScript 75 percent, Rust 20 percent, other 5 percent"><span class="ps" style="width:75%"></span><span class="rs" style="width:20%"></span><span class="ot" style="width:5%"></span></div><p class="lang-nums"><b class="k-ps">PostScript about 75%</b> · <b class="k-rs">Rust about 20%</b> · <b class="k-ot">other about 5%</b></p></div>
-<div class="table-wrap" tabindex="0" role="region" aria-label="Game packages"><table><caption>Game packages <span class="src">INIT asks for 90 to 100% PostScript in ordinary game packages</span></caption><thead><tr><th scope="col">Package</th><th scope="col">PostScript lines</th><th scope="col">Other lines (manifest)</th><th scope="col">PostScript share</th><th scope="col">Test lines (all languages)</th></tr></thead><tbody><tr><td><code>games/backgammon</code></td><td>2017</td><td>22</td><td>99%</td><td>1620</td></tr><tr><td><code>games/checkers</code></td><td>1536</td><td>22</td><td>99%</td><td>1539</td></tr><tr><td><code>games/dominoes</code></td><td>1565</td><td>22</td><td>99%</td><td>1393</td></tr></tbody></table></div>
+<div class="bar" role="img" aria-label="PostScript 68 percent, Rust 17 percent, other 15 percent"><span class="ps" style="width:67.82%"></span><span class="rs" style="width:17.32%"></span><span class="ot" style="width:14.86%"></span></div>
+<p class="lang-nums"><b class="k-ps">PostScript 68%</b> (23274 lines) · <b class="k-rs">Rust 17%</b> (5944) · <b class="k-ot">other 15%</b> (5101) <span class="fine">PostScript 23274, Rust 5944, Shell 1639, HTML/CSS/JS 1293, Python 1224, Configuration 945</span></p></div>
+<div class="lang-row target"><h4>The project brief's target <span>for GamingDen-specific implementation; "not measured estimates or quotas"</span></h4><div class="bar" role="img" aria-label="Target: PostScript 75 percent, Rust 20 percent, other 5 percent"><span class="ps" style="width:75%"></span><span class="rs" style="width:20%"></span><span class="ot" style="width:5%"></span></div><p class="lang-nums"><b class="k-ps">PostScript about 75%</b> · <b class="k-rs">Rust about 20%</b> · <b class="k-ot">other about 5%</b></p></div>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Game packages"><table><caption>Game packages <span class="src">The project brief asks for 90 to 100% PostScript in ordinary game packages</span></caption><thead><tr><th scope="col">Package</th><th scope="col">PostScript lines</th><th scope="col">Other lines (manifest)</th><th scope="col">PostScript share</th><th scope="col">Test lines (all languages)</th></tr></thead><tbody><tr><td><code>games/backgammon</code></td><td>2017</td><td>22</td><td>99%</td><td>1620</td></tr><tr><td><code>games/checkers</code></td><td>1536</td><td>22</td><td>99%</td><td>1539</td></tr><tr><td><code>games/dominoes</code></td><td>1565</td><td>22</td><td>99%</td><td>1393</td></tr></tbody></table></div>
 <p class="fine">Method: non-blank lines of .ps .rs .toml .sh .py .yml .html .css .js; excluded: lib/, cast/companion, cast/concierge, cast/machine (vendored), .tools/, host/target/, gallery/, site/assets/, Cargo.lock, Markdown, JSON data and the built site pages. Vendored upstream PostScript not counted above: 4746 lines. Measured at build time by <code>site/tools/build.py</code>; data in <code>site/data/language.json</code>.</p></div>
     </div>
     <p class="prose">Read honestly: <strong>the 75 / 20 / 5 direction is not met on the implementation alone</strong>. Without tests the split is about two thirds PostScript and just under a third Rust, because the host is not small: SQLite storage and memory with full-text search, four inference adapters (a local or OpenAI-compatible endpoint, Anthropic, the <code>claude</code> command line, a fake), speech through <code>flite</code> or <code>say</code> with a timed fallback, a windowed mode and headless modes, manifest validation and the plain-data codec. Counting tests, most of which are PostScript, the Rust share falls to about a fifth. The ordinary game packages do meet the 90 to 100% target: apart from a manifest and one shell script they are PostScript only. The figures above are measured at every build and will move as the tree does.</p>
@@ -255,7 +254,7 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
     <div>
       <p class="wordmark">GamingDen</p>
       <p>A PostScript game room in the PSCatLabs ecosystem. Development preview; not a stable release.</p>
-      <p class="fine">Built 2026-12-22 from the working tree. Engine <code>pscat</code> 0.8.0 (released crate); films <code>psanim</code> 0.3.0 (released).</p>
+      <p class="fine">Built 2026-12-23 from the working tree. Engine <code>pscat</code> 0.8.0 (released crate); films <code>psanim</code> 0.3.0 (released).</p>
     </div>
     <div>
       <h2>For people</h2>

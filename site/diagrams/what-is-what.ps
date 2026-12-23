@@ -1,0 +1,35 @@
+%!PS
+% What is what: the project names a reader meets, one line each, and what exists today.
+(site/diagrams/kit.ps) run
+1000 560 DkPage
+(What is what) 32 516 24 DkBold
+(five names you will meet, and how they relate) 200 516 15 DkDim
+
+% GamingDen, on its host, on pscat
+270 330 460 150 DkFelt DkBox
+(GamingDen) 292 440 24 DkBold (this project, the part you run) 440 440 15 DkDim
+(The game room: rules, rooms, characters and talk,) 292 410 16 DkText
+(written in PostScript, shown in a Mac window by a) 292 388 16 DkText
+(small Rust program called the host \(gdhost\).) 292 366 16 DkText
+
+270 140 460 118 DkLeather DkBox
+(pscat) 292 218 24 DkBold (the PostScript interpreter) 370 218 15 DkDim
+(Reads PostScript and runs it. GamingDen has one) 292 188 16 DkText
+(inside, and every rule and picture runs in it.) 292 166 16 DkText
+500 330 500 260 DkArrow (runs on) 512 290 14 DkDim
+
+24 330 196 150 DkDusk DkBox
+(psavatar) 40 440 21 DkBold
+(Drawing kit for the) 40 412 15 DkText (characters' faces.) 40 392 15 DkText (Copied in, not yet) 40 366 15 DkDim (a release.) 40 347 15 DkDim
+220 405 266 405 DkArrow
+
+780 330 196 150 DkDusk DkBox
+(psanim) 796 440 21 DkBold
+(Turns PostScript into) 796 412 15 DkText (films. Made the videos) 796 392 15 DkText (on this site from the) 796 372 15 DkText (game's own code.) 796 352 15 DkText
+734 405 776 405 DkArrow
+
+% Agora: future, dashed
+gsave [ 7 5 ] 0 setdash DkMuted aload pop setrgbcolor 1.5 setlinewidth 32 28 936 76 10 DkRR stroke grestore
+(Agora) 52 70 22 DkBold (planned, not built) 128 71 15 DkDim
+(A shared environment where people and AI agents use live PostScript programs. GamingDen is its first trial application.) 52 44 15 DkText
+showpage

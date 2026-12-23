@@ -277,3 +277,4 @@ section.felt .note :not(pre) > code, section.walnut .note :not(pre) > code { bac
 section.felt .note .fine, section.walnut .note .fine { color: var(--ink-2); }
 .theme-toggle, #theme-toggle, .site-header button { white-space: nowrap; }
 @media (max-width: 560px) { td { overflow-wrap: anywhere; } }
+.cols + figure.diagram { margin-top: 1.8rem; }
