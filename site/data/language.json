@@ -4,7 +4,7 @@
    "lines": {
     "Configuration": 321,
     "PostScript": 11677,
-    "Rust": 5408
+    "Rust": 5421
    },
    "name": "Implementation",
    "what": "app.ps, sdk/, the packages (games, personas, rooms, policies, GamingDen's own cast/), host/src, manifests; no tests"
@@ -14,20 +14,20 @@
     "Configuration": 746,
     "PostScript": 22398,
     "Python": 717,
-    "Rust": 5931,
-    "Shell": 1395
+    "Rust": 5944,
+    "Shell": 1399
    },
    "name": "Implementation and tests",
    "what": "the above plus tests/, package tests, host/tests, the Python rules oracle and scripts/"
   },
   {
    "lines": {
-    "Configuration": 806,
+    "Configuration": 945,
     "HTML/CSS/JS": 1293,
     "PostScript": 23274,
     "Python": 1224,
-    "Rust": 5931,
-    "Shell": 1635
+    "Rust": 5944,
+    "Shell": 1639
    },
    "name": "Everything GamingDen wrote",
    "what": "the above plus this site's sources, the film sources and their scripts"
