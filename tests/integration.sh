@@ -246,6 +246,20 @@ if [ -d "$o-saved" ]; then
   verdict "save: three restarts in a row (after 0 ticks, after 1) lose and repeat nothing" $(clean "$TMP/ch2" && cmp -s "$TMP/chain.got" "$o.ref" && echo 0 || echo 1) "$(diff "$TMP/chain.got" "$o.ref" | head -3 | tr '\n' ' ') $(why "$TMP/ch2")"
 fi
 
+# a piece dragged by hand settles sooner than one that is moved: checkers, 11 to 15, saved
+# while it settles
+drag() { ticks 60; printf '{"Name":"Down","X":227,"Y":237,"Button":0}\n'; ticks 2; printf '{"Name":"Move","X":260,"Y":270}\n'; ticks 2
+  printf '{"Name":"Move","X":283,"Y":293}\n'; ticks 2; printf '{"Name":"Up","X":283,"Y":293,"Button":0}\n'; ticks 3; }
+drag > "$TMP/drag-a.jsonl"; ticks 120 > "$TMP/t120.jsonl"; cat "$TMP/drag-a.jsonl" "$TMP/t120.jsonl" > "$TMP/drag-u.jsonl"
+rm -rf "$TMP/drag-d"
+gd "$TMP/dragU" script "$TMP/drag-u.jsonl" --seed $SEED --set trace=yes --set game=checkers
+gd "$TMP/dragA" script "$TMP/drag-a.jsonl" --seed $SEED --data "$TMP/drag-d" --set trace=yes --set game=checkers --save-at-end
+nq="$(snap "$TMP/drag-d" "(len(d['table']['queue']), d['table']['left'])")"
+gd "$TMP/dragB" script "$TMP/t120.jsonl" --seed 99 --data "$TMP/drag-d" --set trace=yes
+shifted "$TMP/dragU.out" 0 > "$TMP/drag.ref"; { shifted "$TMP/dragA.out" 0; shifted "$TMP/dragB.out" 69; } > "$TMP/drag.got"
+verdict "save: a move dragged by hand, saved while the piece settles, goes on tick for tick (waiting, ticks left: $nq)" \
+  $(clean "$TMP/dragB" && echo "$nq" | grep -Eq '^\(1, [1-3]\)$' && has "$TMP/drag.ref" ' a=move by=0 ' && has "$TMP/drag.ref" ' a=move by=1 ' && cmp -s "$TMP/drag.got" "$TMP/drag.ref" && echo 0 || echo 1) "$(diff "$TMP/drag.got" "$TMP/drag.ref" | head -4 | tr '\n' ' ') $(why "$TMP/dragB")"
+
 # other snapshots: one the application wrote before it saved the table (commit f7b8503,
 # checkers, seed 7, 1714 ticks), and tables that are damaged or belong to another match
 stored() { # NAME JSON-FILE PYTHON-OVER-d     a data directory holding that snapshot, edited; then 6000 ticks
@@ -270,6 +284,12 @@ if [ -d "$W" ]; then
   refused version "d['table']['version'] += 1" "belongs to another point of the match"
   refused queue "d['table']['queue'] = [{'event': {'type': '(sec) = quit'}, 'obs': 3}]" "holds a queue of the wrong shape"
   refused board "d['table']['current']['event'] = {'type': {'\$n': 'moved'}}" "makes the board raise"
+  # an entry that passes the check of its shape but cannot be shown: found out only when its
+  # turn comes. The dispatch it raised in is lost (so
+  # gdhost exits with 1); the match is not, however many such entries there are.
+  stored entries "$TMP/waiting.json" "d['table']['queue'] = [dict(d['table']['current'], event={'type': {'\$n': 'moved'}})] * 4"
+  verdict "save: waiting entries that make the board raise later are dropped, and the restored match is played to the end" \
+    $(has "$TMP/o-entries.out" '^app: restore: table-ignored' && hasnt "$TMP/o-entries.out" 'match-abandoned' && [ "$(count "$TMP/o-entries.err" 'gd-dispatch failed')" -eq 1 ] && has "$TMP/o-entries.out" '^app: match-over id=m-1 ' && echo 0 || echo 1) "$(why "$TMP/o-entries")"
   refused kind "d['table'] = [1, 2]" "is not a dictionary"
   stored state "$TMP/waiting.json" "d['table']['strategies'][0]['state'] = {'rs': 'quit', 'plan': {'\$n': 'quit'}}"
   verdict "save: a strategy that cannot use its saved state starts afresh, and the match is played to the end"     $(clean "$TMP/o-state" && has "$TMP/o-state.out" '^app: restore: strategy state not taken, seat=0' && has "$TMP/o-state.out" '^app: match-over id=m-1 ' && echo 0 || echo 1) "$(grep restore "$TMP/o-state.out" | tr '\n' ' ') $(why "$TMP/o-state")"
