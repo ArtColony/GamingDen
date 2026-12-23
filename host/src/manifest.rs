@@ -180,7 +180,14 @@ pub fn load_package(
     if !canon_dir.starts_with(&canon_root) {
         return Err("package directory is a symlink that leaves the package root".into());
     }
+    // Nor may the manifest: a parse error quotes the line it fails on, so reading a link
+    // to a file outside the package would put a line of that file in the message.
     let path = dir.join("manifest.toml");
+    let canon_manifest = path.canonicalize().map_err(|e| format!("manifest.toml: {e}"))?;
+    if !canon_manifest.starts_with(&canon_dir) {
+        return Err("manifest.toml is a symlink that leaves the package".into());
+    }
+    let path = canon_manifest;
     let meta = std::fs::metadata(&path).map_err(|e| format!("manifest.toml: {e}"))?;
     if meta.len() > 256 * 1024 {
         return Err("manifest.toml is larger than 256 KiB".into());
@@ -477,6 +484,11 @@ mod tests {
         fs::write(real.join("manifest.toml"), manifest("away", "game", "game.ps")).unwrap();
         fs::write(real.join("game.ps"), "% entry\n").unwrap();
         std::os::unix::fs::symlink(&real, root.join("games").join("away")).unwrap();
+        // the manifest is a symlink to a file outside; no line of it may be quoted
+        fs::write(outside.join("secret.txt"), "hidden:line\n").unwrap();
+        let d4 = root.join("games").join("manlink");
+        fs::create_dir_all(&d4).unwrap();
+        std::os::unix::fs::symlink(outside.join("secret.txt"), d4.join("manifest.toml")).unwrap();
         // a symlink that stays inside the package is fine
         let d3 = make(&root, "games", "inside", &manifest("inside", "game", "game.ps"), None);
         fs::write(d3.join("real.ps"), "% entry\n").unwrap();
@@ -485,8 +497,9 @@ mod tests {
         let scan = scan(&root, None);
         let ids: Vec<_> = scan.packages.iter().map(|p| p.id.as_str()).collect();
         assert_eq!(ids, ["inside"]);
-        assert_eq!(scan.invalid.len(), 3);
+        assert_eq!(scan.invalid.len(), 4);
         assert!(scan.invalid.iter().all(|i| i.reason.contains("symlink")), "{:#?}", scan.invalid);
+        assert!(!scan.invalid.iter().any(|i| i.reason.contains("hidden")), "{:#?}", scan.invalid);
     }
 
     #[test]

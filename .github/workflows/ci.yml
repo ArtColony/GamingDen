@@ -1,0 +1,150 @@
+# The quality gate (SDLC.md, `quality_gate`) on every pull request and every push to
+# main. The suites are those of tests/run-all.sh, split over parallel jobs. Branch
+# protection requires one check, `ci-ok`, the last job here: it needs every other job.
+#
+# Everything a pull request waits for runs on Linux: the suites are headless, and macOS
+# runners can queue for longer than a job is allowed to wait. `build` makes pscat and
+# gdhost once and hands them to the suites. The application is a macOS preview, so `macos`
+# builds it and runs the host tests there after each merge; no pull request waits for it.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to a pull request replaces its run; each push to main keeps its own.
+concurrency:
+  group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TOOLCHAIN: "1.96.1" # SDLC.md `toolchain`; move both in one pull request
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        run: |
+          rustup toolchain install "$TOOLCHAIN" --profile minimal
+          rustup default "$TOOLCHAIN"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            .tools
+            host/target
+            ~/.cargo/registry
+          key: build-${{ runner.os }}-${{ runner.arch }}-${{ env.TOOLCHAIN }}-${{ hashFiles('host/Cargo.lock', 'scripts/setup.sh') }}
+      - name: Install pscat and build the host
+        run: bash scripts/setup.sh
+      - name: Host tests
+        run: bash tests/run-all.sh host
+      - name: Pack the two binaries (tar keeps the executable bit)
+        run: tar czf bin.tgz .tools/bin/pscat host/target/release/gdhost
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bin
+          path: bin.tgz
+          retention-days: 7 # so "re-run failed jobs" still finds it
+
+  # Three separate jobs and not a matrix: a matrix reports one combined result, which can
+  # read as success when one of its jobs never got a runner.
+  rules:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: bin
+      - run: tar xzf bin.tgz
+      - name: Run
+        env:
+          GD_TEST_TMP: ${{ runner.temp }}/gd
+        run: bash tests/run-all.sh rules oracle kernel ui actor social personas rooms
+      - name: Print the logs of a failed run
+        if: failure()
+        run: tail -n 60 "$RUNNER_TEMP"/gd/run-all/*.log
+
+  integration:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: bin
+      - run: tar xzf bin.tgz
+      - name: Run
+        env:
+          GD_TEST_TMP: ${{ runner.temp }}/gd
+        run: bash tests/run-all.sh integration
+      - name: Print the logs of a failed run
+        if: failure()
+        run: tail -n 60 "$RUNNER_TEMP"/gd/run-all/*.log
+
+  security:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: bin
+      - run: tar xzf bin.tgz
+      - name: Run
+        env:
+          GD_TEST_TMP: ${{ runner.temp }}/gd
+        run: bash tests/run-all.sh security
+      - name: Print the logs of a failed run
+        if: failure()
+        run: tail -n 60 "$RUNNER_TEMP"/gd/run-all/*.log
+
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the site and check every link, image and anchor
+        run: python3 site/tools/build.py
+
+  # After a merge and on a manual run only, and on purpose not in `ci-ok`'s needs.
+  macos:
+    if: github.event_name != 'pull_request'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        run: |
+          rustup toolchain install "$TOOLCHAIN" --profile minimal
+          rustup default "$TOOLCHAIN"
+      - name: Install pscat and build the host
+        run: bash scripts/setup.sh
+      - name: Host tests
+        run: bash tests/run-all.sh host
+
+  # The one required status check. `if: always()` so it reports even when a job it needs
+  # failed: a skipped `ci-ok` would read as passing. Add every new job a
+  # pull request must pass to `needs`.
+  ci-ok:
+    if: always()
+    needs: [build, rules, integration, security, site]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every needed job passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$NEEDS" | jq -e 'all(.[]; .result == "success")' >/dev/null
