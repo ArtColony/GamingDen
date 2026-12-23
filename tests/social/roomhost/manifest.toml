@@ -1,0 +1,19 @@
+[package]
+id = "roomhost"
+kind = "app"
+version = "0.1.0"
+name = "Room host test"
+summary = "Drives sdk/room.ps on the real host for tests/social/room_host.sh."
+tags = ["test"]
+license = "MIT OR Apache-2.0"
+entry = "app.ps"
+
+[requires]
+contract = 1
+pscat = ">=0.8.0"
+extensions = []
+packages = { }
+services = ["storage"]
+
+[state]
+schema = 1

@@ -142,17 +142,32 @@ bounded inference call when available), `/joke`, `/promise`.
 `/draw` (the static room art, a procedure painted on the `/room` layer) plus optional
 `/ambient` (timeline setup).
 
-RoomInstance (plain data, storage ns `rooms`): `/schema /id /definition /definition-version
-/name /members [participant ids] /permissions << id [/play /chat /admin] >> /residents
-[character ids] /installed-games [ids] /theme /active-match (snapshot or null) /seating
-<< seat participant-id >> /spectators [ids] /history [<< /at /what ... >>] /visits n`.
+Library: `sdk/room.ps` (its header lists the procedures).
+
+RoomInstance (plain data, storage ns `rooms`, key = its id `(room-<definition>-1)`):
+`/schema /id /definition /definition-version /name /members [participant ids] /permissions
+<< id [/play /chat /admin] >> /residents [character ids] /installed-games [ids] /theme
+/active-match (what `Match /snapshot` returns, or null) /seating << seat participant-id >>
+/spectators [ids] /history [<< /at /what ... >>] /visits n /last-seq n`. `/last-seq` is a
+hint of where the room log ends; the log itself decides.
+
+Entering loads the instance, or creates it from the manifest when none is stored. A stored
+instance of the wrong shape or of a newer `/schema` is refused: the caller gets a working
+room for the session, and the stored one is not written over unless the caller asks for
+that. The same holds when storage cannot be read. Residents are CharacterInstances
+(section 2): the live one is reused, else the stored one is loaded, else one is made. When
+`/definition-version` changes, the package's new games and residents are added and nothing
+is taken away.
 
 Session: transient, `<< /participant (user-jerome) /room (room-den-1) /since now >>`.
 Activity: `/lobby`, `/match` (one active game) or `/conversation`.
 
-RoomEvent: `<< /seq n /room id /at ms /actor participant-id /type name /visibility /room|/private /correlation id-or-null ... >>`
-appended to storage log `room:<id>`. GameEvents are wrapped (`/type /game`). Social events
-(speech text, entries) are marked `/deterministic false`; game log entries are the
+RoomEvent: `<< /seq n /room id /at ms /actor participant-id-or-null /type name /visibility
+/room|/private /correlation id-or-null /deterministic bool ... >>` appended to storage log
+`room:<id>`, the instance's id (`room:room-den-1`). `/seq` is in the record, because storage `read` returns records only.
+It always increases, across restarts too; a failed append may leave a gap. One process at a
+time writes a room log. GameEvents are wrapped (`/type /game`, `/event`, `/match`). Social
+events (speech text, entries) are marked `/deterministic false`; game log entries are the
 deterministic record.
 
 Participant: `<< /id (user-jerome) /kind /human|/character|/bot /name (...) >>`. Seats and
