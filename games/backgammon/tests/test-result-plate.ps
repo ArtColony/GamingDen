@@ -1,0 +1,197 @@
+%!PS
+% The result plate of a finished game hides nothing: no checker on a point, on the bar or
+% in a tray, no die and not the cube; and its lettering fits inside it.
+%
+% The geometry is measured from what the board really paints. The helpers that draw a
+% checker, a die, the cube, a rounded rectangle and a centred string are replaced in
+% bgp-env by recorders that note the box each one covers, in the board's design units.
+% So the test knows nothing of how the plate chooses its place.
+(lib/oop.ps) run (lib/canvas.ps) run (lib/events.ps) run (lib/timeline.ps) run
+(sdk/base.ps) run
+(sdk/pkboardgame.ps) run
+/Pkg (games/backgammon/) (board.ps) gd-load-package def
+/Env Pkg /bgp-env get def
+
+% ---- the recorders ------------------------------------------------------------------
+/Pieces 900 array def  /pieces-n 0 def      % [ x0 y0 x1 y1 ] of what must stay visible
+/Plates 8 array def    /plates-n 0 def      % the banner's rounded rectangles, in painting order
+/Texts 8 array def     /texts-n 0 def       % the ink of the banner's strings
+/in-banner false def
+/banner-t null def                          % null, or the point reached in the winning flourish
+/base-inv null def
+
+/design-box { % x0 y0 x1 y1 -- [ x0 y0 x1 y1 ]     current user space to design units
+  12 dict begin /v1 exch def /u1 exch def /v0 exch def /u0 exch def
+  /m matrix currentmatrix base-inv matrix concatmatrix def
+  u0 v0 m transform /b0 exch def /a0 exch def
+  u1 v1 m transform /b1 exch def /a1 exch def
+  [ a0 a1 2 copy gt { exch } if pop  b0 b1 2 copy gt { exch } if pop
+    a0 a1 2 copy lt { exch } if pop  b0 b1 2 copy lt { exch } if pop ]
+  end
+} def
+/note-piece { % x y half-width half-height --
+  6 dict begin /hh exch def /hw exch def /cy exch def /cx exch def
+  cx hw sub cy hh sub cx hw add cy hh add design-box end
+  in-banner { pop } { Pieces pieces-n 3 -1 roll put /pieces-n pieces-n 1 add store } ifelse
+} def
+
+/orig-rrect Env /rrect get def
+/orig-draw-banner Env /draw-banner get def
+/orig-draw-strips Env /draw-strips get def
+/in-strips false def
+Env begin
+  /checker-l { pop pop in-strips { pop pop } { R R note-piece } ifelse } def
+  /tray-piece { pop 19.5 5.6 note-piece } def
+  /die { pop pop pop pop 19 19 note-piece } def
+  /cube { pop pop pop 18 18 note-piece } def
+  /rrect { % x y w h r --
+    in-banner {
+      5 copy pop 3 index add exch 3 index add exch design-box
+      Plates plates-n 3 -1 roll put /plates-n plates-n 1 add store
+    } if
+    orig-rrect
+  } def
+  /ctext { % str x y --
+    in-banner {
+      gsave newpath moveto dup stringwidth pop 2 div neg 0 rmoveto false charpath flattenpath pathbbox grestore
+      design-box Texts texts-n 3 -1 roll put /texts-n texts-n 1 add store
+    } { pop pop pop } ifelse
+  } def
+  /draw-strips { /in-strips true store orig-draw-strips /in-strips false store } def
+  /draw-banner {
+    /in-banner true store
+    ST /WinAnim banner-t null eq { null } { << /t banner-t >> } ifelse put
+    orig-draw-banner
+    ST /WinAnim null put
+    /in-banner false store
+  } def
+end
+
+% ---- finished positions ---------------------------------------------------------------
+% Not one legal position but the union of many: n checkers on every point (the owner
+% alternates from point to point, `flip` swaps them), on both bars and in both trays.
+/crowd { % n flip -- board
+  3 dict begin /flip exch def /n exch def
+  [ 0 1 23 { 2 mod 0 eq flip ne { n } { n neg } ifelse } for ] end
+} def
+/finished { % board bar off turn dice -- observation
+  6 dict begin /dice exch def /turn exch def /off exch def /bar exch def /board exch def
+  << /schema 1 /game /backgammon /variant /standard
+     /board board /bar bar /off off /phase /game-over /turn turn /dice dice /left [ ] /steps [ ]
+     /cube << /value 1 /owner null >> /score [ 2 1 ] /match-length 5 /crawford false
+     /crawford-done false /game-number 4 /winner turn /result << /kind /single /points 1 >> >>
+  end
+} def
+
+/new-board { % theme seat names -- board     no parent canvas, so its space is the design space
+  4 dict begin /nm exch def /st exch def /th exch def
+  /b Pkg /presentation get exec def
+  << /theme th /seat st nm null ne { /names nm } if >> /attach b send
+  b end
+} def
+/measure { % board observation --       paint it and fill Pieces, Plates and Texts
+  /pieces-n 0 store /plates-n 0 store /texts-n 0 store
+  1 index exch [ ] 3 -1 roll /sync exch send
+  gsave
+  /base-inv matrix currentmatrix matrix invertmatrix store
+  /paint-dynamic exch send
+  grestore
+} def
+/overlap? { % boxa boxb -- bool
+  2 dict begin /bb exch def /ba exch def
+  ba 0 get bb 2 get lt  bb 0 get ba 2 get lt and
+  ba 1 get bb 3 get lt and  bb 1 get ba 3 get lt and end
+} def
+/hidden { % -- n       pieces that some part of the plate, its shadow included, touches
+  3 dict begin /hid-n 0 def
+  0 1 pieces-n 1 sub { /pc Pieces 3 -1 roll get def
+    0 1 plates-n 1 sub { Plates exch get pc overlap? { /hid-n hid-n 1 add def exit } if } for
+  } for hid-n end
+} def
+/texts-fit? { % -- bool    all ink inside the plate's inner rule, the last rectangle drawn
+  3 dict begin /rule Plates plates-n 1 sub get def /ok true def
+  0 1 texts-n 1 sub { Texts exch get /tx exch def
+    tx 0 get rule 0 get 3 add ge  tx 2 get rule 2 get 3 sub le and
+    tx 1 get rule 1 get 2 add ge and  tx 3 get rule 3 get 2 sub le and
+    not { /ok false def } if
+  } for
+  ok texts-n 2 eq and
+  % and the two lines do not touch
+  texts-n 2 eq { Texts 0 get Texts 1 get overlap? not and } if end
+} def
+
+/scaled-theme { 1 dict dup /checker-scale 4 -1 roll put } def     % checker-scale -- theme
+
+/sweep { % theme seat --       every count of checkers, both turns
+  8 dict begin /sw-seat exch def /sw-theme exch def
+  /sw-b sw-theme sw-seat null new-board def
+  /sw-hid 0 def /sw-plates true def /sw-few false def
+  1 1 15 { /sw-n exch def
+    [ false true ] { /sw-flip exch def
+      [ 0 1 ] { /sw-turn exch def
+        [ [ ] [ 5 5 ] ] { /sw-dice exch def
+          sw-b sw-n sw-flip crowd [ sw-n sw-n ] [ sw-n sw-n ] sw-turn sw-dice finished measure
+          /sw-hid sw-hid hidden add def
+          plates-n 2 lt { /sw-plates false def } if
+          pieces-n sw-n 28 mul 1 add sw-dice length 2 mul add ne { /sw-few true def } if
+        } forall
+      } forall
+    } forall
+  } for
+  sw-plates (a plate is drawn) bg-assert
+  sw-few not (every checker, die and cube was measured) bg-assert
+  sw-hid 0 (pieces under the plate) bg-assert-equal
+  end
+} def
+
+(the recorders see an ordinary finished position) {
+  /b /walnut 0 null new-board def
+  b [ 0 0 0 0 0 6  0 2 0 0 0 -6  5 0 0 0 -2 0  -5 0 0 0 0 0 ] [ 2 2 ] [ 0 0 ] 1 [ ] finished measure
+  pieces-n 31 (30 checkers and the cube) bg-assert-equal
+  plates-n 2 ge (the plate) bg-assert
+  texts-n 2 (two lines) bg-assert-equal
+  hidden 0 (pieces under the plate) bg-assert-equal
+} bg-test
+
+[ /walnut /midnight /seaside ] { /th exch def
+  (nothing is hidden, theme ) th 20 string cvs gd-concat {
+    [ 0 1 null ] { th exch sweep } forall
+  } bg-test
+} forall
+
+(nothing is hidden at the smallest and largest checker size a theme may ask for) {
+  [ 0.36 0.41 ] { scaled-theme 0 sweep } forall
+} bg-test
+
+(nothing is hidden while the plate grows into place) {
+  /b /walnut 0 null new-board def
+  /hid-sum 0 def
+  0 0.1 1 { /banner-t exch store
+    [ 0 1 ] { /tn exch def
+      b 15 false crowd [ 15 15 ] [ 15 15 ] tn [ 5 5 ] finished measure
+      /hid-sum hid-sum hidden add def } forall
+  } for
+  /banner-t null store
+  hid-sum 0 (pieces under the plate) bg-assert-equal
+} bg-test
+
+(the lettering fits for every result, theme and name) {
+  [ /walnut /midnight /seaside ] { /th exch def
+    [ null [ (Bartholomew the Unhurried) (Countess Wilhelmina of Ostergotland) ] ] { /nms exch def
+      [ 0 1 null ] { /st exch def
+        /b th st nms new-board def
+        [ 0 1 ] { /tn exch def
+          [ [ /single 1 ] [ /gammon 2 ] [ /backgammon 192 ] null ] { /rs exch def
+            /o [ 24 { 0 } repeat ] [ 0 0 ] [ 15 15 ] tn [ 6 1 ] finished def
+            rs null eq { o /phase /match-over put o /score [ 21 19 ] put }
+                       { o /result << /kind rs 0 get /points rs 1 get >> put } ifelse
+            b o measure
+            texts-fit? (the two lines are inside the rule and apart) bg-assert
+          } forall
+        } forall
+      } forall
+    } forall
+  } forall
+} bg-test
+
+bg-test-summary

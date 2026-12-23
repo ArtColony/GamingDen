@@ -649,25 +649,37 @@ bgp-env begin
   } ifelse
   end
 } bind def
+% The plate lies in the one place no checker can reach: a stack on a point ends at most
+% PH + 17 from its rail (see SP in apply-theme), which leaves a band 48 high over each half
+% of the board, and checkers on the bar stay on the bar. Of the two halves it takes the one
+% without the dice, so the last roll and the cube are seen as well.
+/PlateW 292 def  /PlateH 42 def                          % its shadow reaches 2 lower
+/plate-cx { Obs /turn get Persp eq { DiceTx } { DiceBx } ifelse } bind def   % -- x
+/fit-font { % str size width --     select the lettering at size, or smaller if str is wider than width
+  3 dict begin /wd exch def /sz exch def
+  sz font stringwidth pop dup wd gt { wd exch div sz mul font } { pop } ifelse end
+} bind def
 /draw-banner {
   //phase exec dup /game-over eq exch /match-over eq or {
     4 dict begin
     /t WinAnim null eq { 1 } { WinAnim /t get } ifelse def
     /u 1 t sub def
-    gsave BarCx Cy translate
-    t 1 lt {
+    t 1 lt {                                             % a burst round the middle of the board
+      gsave BarCx Cy translate
       /accent tc 2.4 setlinewidth 1 setlinecap u setalpha
       0 30 330 { gsave rotate newpath t 120 mul 70 add 0 moveto t 190 mul 86 add 0 lineto stroke
                  newpath t 230 mul 60 add 12 2.6 u mul 1 add 0 360 arc fill grestore } for
-      1 setalpha
+      1 setalpha grestore
     } if
+    gsave plate-cx Cy translate
     1 u u mul u mul 0.45 mul sub dup scale
-    0 0 0 setrgbcolor 0.35 setalpha -158 -50 320 96 14 rrect fill 1 setalpha
-    /banner tc -160 -46 320 96 14 rrect fill
-    /accent tc 1.6 setlinewidth -155 -41 310 86 10 rrect stroke
-    banner-lines
-    /banner-text tc 15 font 0 -24 ctext
-    /accent tc 25 font 0 8 ctext
+    PlateW -2 div PlateH -2 div translate
+    0 0 0 setrgbcolor 0.35 setalpha 1 -2 PlateW PlateH 10 rrect fill 1 setalpha
+    /banner tc 0 0 PlateW PlateH 10 rrect fill
+    /accent tc 1.4 setlinewidth 3 3 PlateW 6 sub PlateH 6 sub 7.5 rrect stroke
+    banner-lines                                         % headline detail
+    /banner-text tc dup 12 PlateW 24 sub fit-font PlateW 2 div 8.6 ctext
+    /accent tc dup 18 PlateW 24 sub fit-font PlateW 2 div 23.4 ctext
     grestore end
   } if
 } bind def
