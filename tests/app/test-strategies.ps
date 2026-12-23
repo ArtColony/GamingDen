@@ -1,0 +1,20 @@
+% tests/app/test-strategies.ps: two strategies for tests/integration.sh, which appends this
+% file to the game.ps of a copy of games/checkers in a test's own data directory.
+%   factory   keeps only the /seed it was made with and chooses by it on every call, so it
+%             plays on alike after a restore only if /make gets the match's seed again
+%   raiser    always raises: with nothing of its own on the stacks, or at level 2
+%             with an array and two dictionaries still open
+/FactoryStrategy Object << /seed 1 >> classbegin
+  [ Strategy ] oop-implements
+  /choose { pop exch pop dup length seed exch mod get } def
+classend def
+/RaiserStrategy Object << /level 1 >> classbegin
+  [ Strategy ] oop-implements
+  /choose { pop pop pop level 2 eq { [ 1 2 3 dict begin 3 dict begin } if a-strategy-that-raises } def
+classend def
+/Strategies [ Strategies aload pop
+  << /id /factory /name (Factory) /games [ /checkers ] /levels [ 1 ]
+     /make { /seed get 1 dict dup /seed 4 -1 roll put /new //FactoryStrategy send } bind >>
+  << /id /raiser /name (Raiser) /games [ /checkers ] /levels [ 1 2 ]
+     /make { /level get 1 dict dup /level 4 -1 roll put /new //RaiserStrategy send } bind >>
+] def
