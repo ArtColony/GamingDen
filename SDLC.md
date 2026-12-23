@@ -96,7 +96,8 @@ An agent may merge a pull request into `main` without asking, once it is reviewe
 (`merge_policy.mode: agent-full`, as in PSCat and psanim). The owner gave this standing
 permission on 2026-12-23. It holds only when all of these are true:
 
-- the independent review of step 8 is clean, and recorded on the pull request;
+- the independent review of step 8 is clean, recorded on the pull request, and covers the
+  head commit: anything pushed after it is reviewed too;
 - `ci-ok` is green on the head commit;
 - the before-merge items of the checklist are done.
 

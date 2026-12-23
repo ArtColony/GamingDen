@@ -149,7 +149,8 @@ Skills for PSCat PostScript, if your environment has them: `pscat:pscat`,
 protected: a pull request and a green `ci-ok` are required.
 
 **Agents may merge pull requests into `main` once they are reviewed**: independent review
-clean and recorded on the pull request, `ci-ok` green, checklist done. No need to ask the
+clean, recorded on the pull request and covering the head commit; `ci-ok` green; checklist
+done. No need to ask the
 owner each time; never use the admin bypass. The conditions are in SDLC.md, "Who merges".
 
 The ledger is the GitHub issue list; `docs/roadmap/issues.md` is the text it was filed from.
