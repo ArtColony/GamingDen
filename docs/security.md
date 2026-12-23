@@ -40,8 +40,8 @@ is hostile.
 | T5 | Read another package's or the application's in-memory data (a persona's prompt, another seat's hidden tiles, the match state) | **Not prevented** | S13 |
 | T6 | Redefine shared procedures (`gd-call`, a rule function, `Match` methods) to cheat or spy | **Not prevented** | S13 |
 | T7 | Call any granted service: read or delete memories, overwrite saves, spend inference | **Not prevented**: grants are per application (#75 for memory) | S14 |
-| T8 | Flood services | **Bounded by the host**: at most 32 requests in flight; requests time out | S9, S10 |
-| T9 | Put instructions into text that reaches a model (a persona bio, a game `/describe` string, a remembered note) | **Partly mitigated, in PostScript only**: the text of a recalled note is framed as data, and a reply cannot move a piece. Four other strings are not framed (#50, section 4) | S15 |
+| T8 | Flood services | **Partly bounded by the host**: at most 32 requests wait for a worker, and those time out. Requests the host answers at once are not counted (section 4) | S9, S10 |
+| T9 | Put instructions into text that reaches a model (a persona bio, a game `/describe` string, a remembered note) | **Partly mitigated, in PostScript only**: the text of a recalled note is framed as data, and a reply cannot move a piece. Other text from packages, and the user's name, is not framed (#50, section 4). A hostile package is itself code, so T6 outweighs this | S15 |
 | T10 | Persist code that runs on the next start | **Prevented by the host**: only plain data is stored; nothing persisted is executed | S11 |
 | T11 | Draw a deceptive UI (a fake permission prompt) | **Not prevented**: any package can paint anywhere | no test |
 | T12 | Tampered or substituted package files | **Not prevented**: manifests carry no digest or signature (#34) | no test |
@@ -54,14 +54,14 @@ T5, T6, T7, T11 and T12 are why 0.1 is restricted to trusted local packages.
 |---|---|---|
 | Budget per dispatch | 200 M steps, 2 s | S1 |
 | Budget per paint | 400 M steps, 2 s | S3 |
-| Budget for loading `app.ps` and running `gd-init` | 4 000 M steps, 60 s (set in the host, not in the contract) | no test |
+| Budget for loading `app.ps`, and again for running `gd-init` | 4 000 M steps, 60 s each (set in the host, not in the contract) | no test |
 | Interpreter memory | 512 MiB | S2 |
 | File reads | The application root and the user package directory only | S4 |
 | File write, delete, rename; network; processes | Refused, or no such operator | S5 |
 | Native operators | Exactly five: `gd.request gd.cancel gd.damage gd.log gd.quit` | `python3 tests/contracts.py` |
 | Service grants | `gd.request` raises `invalidaccess` for a service not granted to the application. `--deny SERVICE` withholds one; the test-only `debug` service needs `--grant debug` | S8 |
-| Backpressure | `limitcheck` above 32 requests in flight | S9 |
-| Request timeout | Default 30 s; `/error /timeout` | S10 |
+| Backpressure | `limitcheck` above 32 requests waiting for a worker | S9 |
+| Request timeout | `/error /timeout` after 30 s, or the `/timeout` of the request (at most 600 s); silent speech has none | S10 |
 | Data crossing the boundary or stored | Plain data only, at most 16 levels deep and 4 MiB encoded; procedures refused; never executed | S11 |
 | Manifest validation | Id `[a-z0-9_-]{1,40}`, kind, version, required fields, at most 256 KiB; `entry` relative with no `..`; entry, manifest and directory may not be symlinks out | S6, S7 |
 | Discovery without execution | Only `manifest.toml` is read until the application loads an entry file | S6 |
@@ -93,9 +93,11 @@ counts or the exact 512 MiB, which are constants in `host/src/runtime.rs`.
 
 - **`quit` (#54).** PostScript `quit` in a package ends the session. The host treats it as
   `gd.quit`, which any package may call as well.
-- **Failed paints (#49).** The application is not told that a paint failed. A presentation
-  that loops in paint is cut each time, but the match is not abandoned, and the host error
-  screen stays up until the user chooses another game.
+- **Failed paints (#49).** The application is not told that a paint failed. A game that
+  loops in paint is cut each time, but the match is not abandoned. After three failures the
+  host error screen covers everything, including the Games button; events still work, so a
+  click on the hidden button does too. From the code, each retry can also block the window
+  for up to 2 s (not tested).
 - **A late cut (#61).** While the dictionary stack grows without end, the 2 s limit is
   noticed late: QA measured about 3 s.
 - **Start-up.** Room, persona and policy packages can load inside `gd-init`, under the 60 s
@@ -105,12 +107,17 @@ counts or the exact 512 MiB, which are constants in `host/src/runtime.rs`.
 - **Recovery is in the application.** A cut during an event delivery leaves the vendored
   `lib/events.ps` busy for good (#53). The application carries on only because `app.ps`
   notices, rebuilds its event queue and abandons the match (S1).
-- **Output volume.** `gd.log` and `print` are limited only by the step and time budgets. No
-  test covers this.
+- **No limit of their own: stack depth, output, instant requests.** Only the step, time and
+  memory budgets bound them. Requests the host answers at once (`speech stop`, `audio play`,
+  an unknown op) skip the limit of 32, and their answers queue in host memory, outside the
+  512 MiB: a loop got more than a million accepted in one dispatch (tried by hand on
+  2026-12-23, no test in the suite). Procedure recursion does have a limit of its own (S1).
 
-**Prompt framing (#50).** Four strings reach the system prompt as they are (S15). A line
-break in the user's name, a persona's bio or a game's `/describe` text can forge a line that
-reads as a rule. One in a note's `/source` starts an unframed line inside the notes block.
+**Prompt framing (#50).** Apart from the text of a recalled note, strings reach the system
+prompt as they are. A line break in one can forge a line that reads as a rule. The tests show
+it for the user's name, a persona's bio and a game's `/describe` text, and show a note's
+`/source` starting an unframed line inside the notes block (S15). The same holds for a
+persona's speech style and a game's name, evaluation and recommendation (tried by hand).
 
 The operators `setsystemparams`, `setdevparams` and `startjob` exist in the interpreter.
 QA found no use for them in an attack; the test only records that they are there.
@@ -150,11 +157,11 @@ are tests of `cd host && cargo test`: `e2e` is `host/tests/e2e.rs`, `adapters` i
 `host/tests/unit/adapters.rs`, the rest are modules in `host/src/`.
 
 In the suite's output, `[EXPECTED-GAP]` means **the attack succeeds**, and most of those
-lines count as passed because they confirm this document.
+lines count as passed because they confirm this document. `KNOWN` lines are open defects.
 
 | # | Attack | What the tests show | Tests |
 |---|---|---|---|
-| S1 | A call that never returns, or recurses without end | Cut, and `stopped` cannot catch the cut; a looping game is abandoned and the next match plays. Gap: #61 | group `budgets`; `e2e`: `a_runaway_dispatch_is_cut_and_the_app_keeps_running` |
+| S1 | A call that never returns, or recurses without end | A loop is cut, and `stopped` cannot catch the cut; a looping game is abandoned and the next match plays. Endless procedure recursion raises an ordinary error and the package is rejected. Gap: #61 | group `budgets`; `e2e`: `a_runaway_dispatch_is_cut_and_the_app_keeps_running` |
 | S2 | Allocation without end | Cut by the memory budget; the application carries on | group `budgets` (`evil-membomb`, `evil-membomb2`) |
 | S3 | A paint that loops or fails | Cut; events are still handled; the error screen shows after three failures. Gap: #49 | group `budgets` (`evil-paintloop`); `e2e`: `only_damaged_layers_repaint_and_paint_failures_show_the_error_screen` |
 | S4 | Reading outside the roots | Absolute paths, `..` and symlinks fail, also for `run` and for listing files | group `files`; `e2e`: `file_reads_are_confined_to_the_roots` |
@@ -162,13 +169,13 @@ lines count as passed because they confirm this document.
 | S6 | A malicious manifest | Skipped with a reason; none of its code runs | group `manifests`; `manifest`: `bad_manifests_are_skipped_with_reasons`; `e2e`: `catalog_lists_searches_and_reports_invalid_packages` |
 | S7 | An entry, manifest or package directory that is a symlink out | Refused, without quoting the target file | group `manifests`; `manifest`: `symlinks_cannot_leave_the_package` |
 | S8 | A service that is not granted | `invalidaccess` | group `services`; `services`: `capability_denial_and_malformed_requests`; `e2e`: `capabilities_backpressure_timeout_and_cancel` |
-| S9 | A flood of requests | Refused above 32 in flight; the application's own requests work afterwards | group `services`; `services`: `backpressure_at_32_in_flight` |
+| S9 | A flood of requests | Refused above 32 waiting for a worker; the application's own requests work afterwards. Gap: requests answered at once | group `services`; `services`: `backpressure_at_32_in_flight` |
 | S10 | A request that hangs | `/timeout`, or `/cancelled` when cancelled; a late answer is dropped | `services`: `timeout_cancel_and_late_answers` |
 | S11 | Code or damage in stored data | Procedures, excess depth and excess size are refused; nothing decodes as executable; a damaged snapshot does not stop the start | groups `services`, `snapshot`; `plain`: `procedures_are_refused_and_nothing_decodes_executable`, `depth_is_enforced_both_ways`, `size_is_enforced`; `adapters`: `sqlite_keeps_the_adapter_contract` |
 | S12 | Another owner's memories | `recall` returns only the named owner's records. Outside the granted owners the answer is `/denied`, but only the test sets such grants. Gap: #75 | `store`: `recall_is_confined_to_the_owner`; `adapters`: `sqlite_keeps_the_adapter_contract` |
-| S13 | A package reads or replaces what is not its own | **The attack succeeds**: persona prompt, application state, `Match`, `gd-call` | group `gaps` |
-| S14 | A package abuses the application's services | **The attack succeeds**: it deletes a character's memories, overwrites the save and spends inference | group `gaps` |
-| S15 | Instructions in text that reaches a model | Note text stays inside its frame; a reply that claims a move causes no request except speech, memory and inference. **Four strings are not framed.** Gap: #50 | group `prompt` |
+| S13 | A package reads or replaces what is not its own | **The attack succeeds**: it reads a persona's prompt and the application's state, reaches `Match` and replaces `gd-call` | group `gaps` |
+| S14 | A package abuses the application's services | **The attack succeeds**: it deletes a character's memories, and its requests to overwrite the save and to spend inference are accepted | group `gaps` |
+| S15 | Instructions in text that reaches a model | Note text stays inside its frame; a reply that claims a move causes no request except speech, memory and inference. **Four other strings are not framed.** Gap: #50 | group `prompt` |
 
 S13 and S14 must fail as attacks once packages are isolated; the suite's expectation is
 then reversed.

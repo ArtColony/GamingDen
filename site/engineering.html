@@ -218,8 +218,8 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
         <h3>What the host does enforce</h3>
         <ul>
           <li><strong>No way out of the interpreter.</strong> PostScript has no operator for writing files, opening sockets or starting processes. File reads are confined to the application root and the user package directory.</li>
-          <li><strong>Budgets.</strong> 200 million steps and 2 seconds per event; 400 million steps and 2 seconds per paint; 512 MiB of memory. A runaway event handler is cut off and the application carries on; a game that loops while painting leaves an error screen up until you choose another. <code>quit</code> in a package still ends the session.</li>
-          <li><strong>Five operators, capability-checked services.</strong> A service that is not granted raises an error; more than 32 requests in flight are refused; every request has a timeout.</li>
+          <li><strong>Budgets.</strong> 200 million steps and 2 seconds per event; 400 million steps and 2 seconds per paint; 512 MiB of memory. A runaway event handler is cut off and the application carries on; a game that loops while painting is not closed, and the host's error screen covers everything, the Games button included. <code>quit</code> in a package still ends the session.</li>
+          <li><strong>Five operators, capability-checked services.</strong> A service that is not granted raises an error; more than 32 requests waiting for a worker are refused, and those time out.</li>
           <li><strong>Inert data.</strong> Only plain data crosses the boundary or is stored (at most 16 levels deep and 4 MiB). Procedures are refused. Nothing persisted is ever executed.</li>
           <li><strong>Manifest validation</strong> before any package code runs: ids, versions, entry paths, symlinks out of the package.</li>
           <li><strong>Credentials stay in the host.</strong> Provider keys never enter the interpreter, a command line or a log.</li>
@@ -237,7 +237,7 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
       </div>
     </div>
     <h3>Models and outbound data</h3>
-    <p class="prose">The interpreter cannot reach the network; the host's inference adapter can, when you choose one. By default none is chosen and nothing leaves the machine. A request carries what you typed, the public description of the game and any recalled notes. The text of a recalled note is quoted as data (other strings, such as a persona's bio, are not yet), the model has no tool that applies a move, and replies are treated as plain text; those are mitigations in PostScript, not host-enforced boundaries. Speech in and out uses local programs only.</p>
+    <p class="prose">The interpreter cannot reach the network; the host's inference adapter can, when you choose one. By default none is chosen and nothing leaves the machine. A request carries what you typed, the public description of the game and any recalled notes. The text of a recalled note is quoted as data (other text from packages, such as a persona's bio, is not yet), the model has no tool that applies a move, and replies are treated as plain text; those are mitigations in PostScript, not host-enforced boundaries. Speech in and out uses local programs only.</p>
     <h3>The path to lifting the restriction</h3>
     <ol class="prose">
       <li><strong>Now:</strong> trusted local packages; the restriction is documented in the README, the security document and here.</li>
