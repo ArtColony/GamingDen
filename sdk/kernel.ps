@@ -5,9 +5,13 @@
 %   gd-call          ( service op payload timeout-ms proc -- id )
 %                    proc: ( event -- ) gets every /Service event of the request
 %                    (parts with /final false, then the final one). Never raises:
-%                    a refused request is answered with /ok false on the next tick.
-%   gd-cancel-call   ( id -- )
-%   gd-kernel-dispatch ( event -- )     route /Service events; answer stand-in requests on /Tick
+%                    a refused request has a negative id and gets one answer, /error
+%                    /denied, on the next tick; one made by a callback during
+%                    a tick's answers waits for the tick after.
+%   gd-cancel-call   ( id -- )          proc still gets a final event: /cancelled from the
+%                    host; /denied for a refused request, which there is nothing to cancel
+%   gd-kernel-dispatch ( event -- )     route /Service events; on /Tick answer the requests
+%                    the host refused and those made to the stand-ins
 %   gd-on            ( topic key proc -- )   subscribe; proc: ( data -- )
 %   gd-off           ( topic key -- )
 %   gd-emit          ( topic data -- )
@@ -45,8 +49,10 @@
 gd-k begin
   /frames [ ] def             % package loads in progress (gd-package), innermost last
   /calls 64 dict def          % id -> proc
-  /failed 16 array def        % ids refused at request time, answered on the next tick
-  /nfailed 0 def
+  % Refused requests have the ids -1, -2, ... in order and are answered in that order, so
+  % two counts are the whole queue: -(answered + 1) to -refused still wait for an answer.
+  /refused 0 def
+  /answered 0 def
   /topics 32 dict def         % topic -> dict key -> proc
   /catalog [ ] def
   /packages 32 dict def       % (kind:id) -> package dict
@@ -58,12 +64,9 @@ end
     << /service service /op op /payload payload /timeout timeout >>
     { gd.request } stopped {
       pop
-      % refused (not granted, backpressure): invent a negative id and answer later
-      gd-k /nfailed get 16 lt {
-        gd-k /nfailed get 1 add neg
-        gd-k /failed get gd-k /nfailed get 2 index put
-        gd-k /nfailed gd-k /nfailed get 1 add put
-      } { -99 } ifelse
+      % refused (not granted, backpressure): take the next negative id and answer later
+      gd-k /refused 2 copy get 1 add put
+      gd-k /refused get neg
     } if
     dup gd-k /calls get exch /proc load put
   end
@@ -82,30 +85,36 @@ end
   } { pop pop pop } ifelse
 } bind def
 
+% Answer the waiting requests up to a limit read before the first answer, so a callback that
+% asks again waits for the next tick. Each is counted as answered before its callback runs:
+% if a callback breaks out of the dispatch, the rest are answered on the next tick.
+/gd-k-answer-refused { % limit --
+  {
+    gd-k /answered get 1 index ge { exit } if
+    gd-k /answered 2 copy get 1 add put
+    << /Name /Service /id gd-k /answered get neg /ok false /error /denied /message (request refused) /final true >>
+    gd-k-deliver
+  } loop pop
+} bind def
+
+/gd-k-answer-standin { % limit --       the same for requests made without a host (sdk/base.ps)
+  {
+    userdict /gd-standin-answered get 1 index ge { exit } if
+    userdict /gd-standin-answered 2 copy get 1 add put
+    << /Name /Service /id userdict /gd-standin-answered get /ok false /error /unavailable /message (no host) /final true >>
+    gd-k-deliver
+  } loop pop
+} bind def
+
 /gd-kernel-dispatch { % event --
   dup /Name get /Service eq {
     gd-k-deliver
   } {
     /Name get /Tick eq {
-      % requests refused by the host
-      0 1 gd-k /nfailed get 1 sub {
-        gd-k /failed get exch get
-        << /Name /Service /id 5 -1 roll /ok false /error /denied /message (request refused) /final true >>
-        gd-k-deliver
-      } for
-      gd-k /nfailed 0 put
-      % requests made without a host
-      /gd-standin where {
-        pop
-        gd-standin-n 0 gt {
-          [ 0 1 gd-standin-n 1 sub { gd-standin-queue exch get } for ]
-          userdict /gd-standin-n 0 put
-          {
-            << /Name /Service /id 5 -1 roll /ok false /error /unavailable /message (no host) /final true >>
-            gd-k-deliver
-          } forall
-        } if
-      } if
+      % both limits are read before either kind is answered
+      userdict /gd-standin-id 0 gd-get
+      gd-k /refused get gd-k-answer-refused
+      dup 0 gt { gd-k-answer-standin } { pop } ifelse
     } if
   } ifelse
 } bind def

@@ -79,6 +79,15 @@ for films) `sdk/base.ps` supplies PostScript stand-ins: a request is queued and
 `sdk/kernel.ps` answers it with `/error /unavailable` on the next tick; cancel, damage, log
 and quit do nothing.
 
+**Refused requests.** `gd.request` raises when it refuses a request and no event follows.
+`gd-call` (`sdk/kernel.ps`) never raises: for whatever reason the request was refused, it
+returns a negative id, which no other request gets, and the callback gets exactly one
+event, `/ok false /error /denied /final true`, on the next `/Tick`. A request made while a
+tick's answers are being delivered waits for the tick after it, so a callback that always
+asks again is called once per tick. The same holds for requests to the stand-ins, with
+positive ids and `/unavailable`. There is no limit on how many wait. `gd-cancel-call` on a
+refused request does nothing: its `/denied` answer still comes.
+
 ### Services
 
 | Service | Op | Payload | Result payload |
