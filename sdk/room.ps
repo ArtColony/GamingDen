@@ -73,6 +73,7 @@
 /rm-history-max 100 def
 /rm-logs 16 dict def              % log name -> log state, for the session
 /rm-characters 16 dict def        % the default /characters
+/rm-by-id 16 dict def             % every resident of the session, by character id
 
 /rm-say { (room: ) exch gd-concat gd.log } bind def
 
@@ -301,6 +302,7 @@
   2 dict begin
     /.id exch def /.x null def
     /characters get { exch pop dup /id get .id eq { /.x exch def } { pop } ifelse } forall
+    .x null eq { rm-by-id .id known { /.x rm-by-id .id get def } if } if
     .x null eq { false } { .x true } ifelse
   end
 } bind def
@@ -309,6 +311,7 @@
   2 dict begin
     /.x exch def /.c exch def
     .c /room get dup /residents get .x rm-append /residents exch put
+    rm-by-id .x /id get .x put             % /characters has one place for a persona
     .c /characters get .x /persona get gd-str cvn 2 copy known { pop pop } { .x put } ifelse
   end
 } bind def
@@ -545,7 +548,7 @@
   4 dict begin
     /.w exch def /.l exch def
     .l /next get null eq {
-      .l /probing get .l /queue get length 0 eq or not {
+      .l /probing get .l /queue get length .l /old get length add 0 eq or not {
         .l /probing true put .l /low 0 put .l /high null put .l /step 1 put .l /last null put
         .l .l /hint get 1 max rm-probe
       } if

@@ -35,6 +35,7 @@ h-responders /storage { t-storage } put
 /t-restart { % --     what a new process forgets
   rm-logs { pop rm-logs exch undef } forall
   rm-characters { pop rm-characters exch undef } forall
+  /rm-by-id where { pop rm-by-id { pop rm-by-id exch undef } forall } if
 } def
 /t-seqs { t-log [ exch { /seq get } forall ] } def              % log -- [seq]
 /t-rising? { true exch 0 exch { 2 copy ge { 3 -1 roll pop false 3 1 roll } if exch pop } forall pop } def
@@ -227,7 +228,29 @@ t-kv (rooms/room-den-1) r /instance get t-copy put
 t-restart /r (den) t-enter def 40 { h-pump } repeat
 (room:room-den-1) t-seqs dup length n0 257 add eq exch t-rising? and (a full queue of the largest events survives a quit) check
 
+% a save with the queue completely full: the next session must look for the end of the log
+% although it has no room for an event of its own yet
+r rm-save h-pump t-restart t-down /read true put /r (den) t-enter def
+300 { r << /type /full >> rm-log } repeat h-pump t-down /read undef
+r /instance get rm-log-state dup /next 1000000 put dup rm-pending r /instance get exch /pending exch put /next null put
+t-kv (rooms/room-den-1) r /instance get t-copy put
+r /instance get /pending get length 256 eq (a full queue is saved whole) check
+/n0 (room:room-den-1) t-log length def
+t-restart /r (den) t-enter def 40 { h-pump } repeat
+r << /type /new >> rm-log h-pump
+(room:room-den-1) t-log dup length n0 257 add eq exch dup length 1 sub get /type get /new eq and (and does not stop the log for ever) check
+
+% ---- another instance of a resident's persona is live already
+t-restart /mine 8 dict def
+/other << /id (sophia) /name (Sophia) >> null 2 ch-new-n def mine /sophia other put
+/t-enter-mine { << /user jerome /characters mine /room 7 -1 roll >> { /room exch def } rm-enter h-pump room } def
+/r (den) t-enter-mine def /s1 r /residents get 1 get def r rm-leave h-pump
+/r2 (terrace) t-enter-mine def
+s1 /id get (char-sophia-1) eq r2 /residents get 0 get s1 eq and mine /sophia get other eq and (the resident is still made once and reused) check
+r2 rm-leave h-pump
+
 % ---- the limits of one event
+t-restart /r (den) t-enter def
 /t-deep { << /type /deep /data 1 6 -1 roll { << /d 3 -1 roll >> } repeat >> } def      % n -- event
 /n0 (room:room-den-1) t-log length def
 r 14 t-deep rm-log r << /type /big /text 5000 string >> rm-log r << /type /ok >> rm-log h-pump
