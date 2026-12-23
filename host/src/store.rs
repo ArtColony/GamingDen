@@ -397,8 +397,11 @@ impl Adapter for Store {
              VALUES (?1, ?2, '', '', '', 0, 1000 * COALESCE(strftime('%s', ?3, 'utc'), 0), '')",
             params![record["id"].as_i64(), plain::field(record, "owner"), plain::field(record, "created")],
         )?;
-        let id = self.remember(record, 0)?;
-        if record["id"] == id { Ok(()) } else { Err(StoreError::Failed("the id belongs to another owner".into())) }
+        let owner = self.conn.query_row("SELECT owner FROM memories WHERE id = ?1", params![record["id"].as_i64()], |r| r.get::<_, String>(0))?;
+        if Some(owner.as_str()) != plain::field(record, "owner") {
+            return Err(StoreError::Failed("the id belongs to another owner".into()));
+        }
+        self.remember(record, 0).map(|_| ())
     }
 }
 

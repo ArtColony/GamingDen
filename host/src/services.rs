@@ -128,7 +128,6 @@ pub struct Config {
     pub live: bool,
     pub clock: Arc<Clock>,
     pub granted: Vec<String>,
-    pub memory_owners: Vec<String>,
 }
 
 impl Services {
@@ -142,7 +141,8 @@ impl Services {
             live: cfg.live,
             clock: cfg.clock,
             chat: inference::select(cfg.live),
-            memory_owners: cfg.memory_owners,
+            // One application, one principal: every owner.
+            memory_owners: vec![String::new()],
             notes: note_tx,
         });
         let (db_tx, db_rx) = channel::<Job>();
@@ -698,7 +698,6 @@ mod tests {
             live: false,
             clock: Arc::new(Clock::manual()),
             granted,
-            memory_owners: vec![String::new()],
         })
     }
 
@@ -741,7 +740,6 @@ mod tests {
             live: false,
             clock: Arc::new(Clock::manual()),
             granted,
-            memory_owners: vec![String::new()],
         });
         assert_eq!(s.request(&req("inference", "chat", json!({}))), Err(Refusal::Denied));
         assert_eq!(s.request(&req("debug", "sleep", json!({}))), Err(Refusal::Denied));
@@ -833,7 +831,6 @@ mod tests {
             live: false,
             clock: clock.clone(),
             granted: SERVICES.iter().map(|s| s.to_string()).collect(),
-            memory_owners: vec![String::new()],
         });
         clock.set(1000);
         let a = s.request(&req("speech", "speak", json!({"text": "0123456789", "actor": "quill"}))).unwrap();

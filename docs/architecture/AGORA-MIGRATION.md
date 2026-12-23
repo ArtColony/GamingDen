@@ -264,7 +264,10 @@ Items 9 and 10 are the migration test of section 2 in miniature.
 
 What the test does not show:
 
-- **Item 6:** the host checks `/owner` against the prefixes in `services::Config`, but
+- **Item 5:** this is the adapter's answer. `gd.request` counts the whole request first, so
+  from PostScript a value that is too deep or too big raises `limitcheck` and never gets
+  there; the request and payload dicts use two of the 16 levels.
+- **Item 6:** the host checks `/owner` against `memory_owners` in `services::Ctx`, but
   `gdhost` grants every owner, because the application is one principal in v1 (social §5).
 - **Item 7:** SQLite also stems, so "double" finds a record that holds only "doubling"; the
   JSON file does not. The test uses words whose other forms are not in the records.

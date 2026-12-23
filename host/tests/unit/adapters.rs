@@ -124,7 +124,10 @@ impl Adapter for JsonFile {
         Ok(self.forget(|m| owned_by(m, owner)))
     }
     fn import(&self, record: &Json) -> Stored<()> {
-        self.forget_id(record["id"].as_i64().unwrap(), None)?;
+        self.forget_id(record["id"].as_i64().unwrap(), plain::field(record, "owner"))?;
+        if self.state.borrow()["memories"].as_array().unwrap().iter().any(|m| m["id"] == record["id"]) {
+            return Err(StoreError::Failed("the id belongs to another owner".into()));
+        }
         self.change(|s| {
             s["last-id"] = s["last-id"].as_i64().max(record["id"].as_i64()).into();
             s["memories"].as_array_mut().unwrap().push(record.clone());
@@ -159,16 +162,16 @@ impl Session {
 }
 
 fn ctx(memory_owners: &[&str]) -> Arc<Ctx> {
-    let cfg = Config {
+    Arc::new(Ctx {
         root: std::env::temp_dir(),
         user_dir: None,
         db_path: None,
         live: false,
         clock: Arc::new(Clock::manual()),
-        granted: vec![],
+        chat: None,
         memory_owners: memory_owners.iter().map(|s| s.to_string()).collect(),
-    };
-    Services::new(cfg).ctx.clone()
+        notes: channel().0,
+    })
 }
 
 fn memory(owner: &str, text: &str) -> Json {
@@ -324,6 +327,10 @@ fn adapter_contract(name: &str, open: Open, other: Open) {
         }
         assert_eq!(b.export(owner), rows);
     }
+    let mut stolen = memory("char-thief", "Another owner's id.");
+    stolen["id"] = both.into();
+    assert!(b.store.import(&stolen).is_err());
+    assert_eq!(b.export("char-thief"), json!([]));
     assert_eq!(b.recalled("char-quill", "double"), vec![double, both]);
     assert!(b.ok("memory", "remember", memory("char-quill", "new here")).as_i64().unwrap() > pair);
 
