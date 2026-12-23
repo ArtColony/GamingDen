@@ -234,7 +234,7 @@ prove that the service ops do not depend on SQLite; nothing selects it at run ti
 
 ### What a second storage or memory adapter test must assert
 
-The shared test is `host/src/services/adapter_tests.rs` (`cd host && cargo test adapter`):
+The shared test is `host/tests/unit/adapters.rs` (`cd host && cargo test adapter`):
 one body, run once per adapter through the service ops. A new adapter is added to it by
 one more `#[test]` that names how to open it. It asserts:
 

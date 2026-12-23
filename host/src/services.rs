@@ -681,6 +681,7 @@ pub fn handle_db(ctx: &Ctx, store: Option<&mut dyn Adapter>, service: &str, op: 
 }
 
 #[cfg(test)]
+#[path = "../tests/unit/adapters.rs"]
 mod adapter_tests;
 
 #[cfg(test)]

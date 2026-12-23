@@ -99,7 +99,7 @@ pub struct Recall<'a> {
 }
 
 /// A storage and memory implementation, as the service ops see it. What every
-/// adapter must do is asserted by `services/adapter_tests.rs`
+/// adapter must do is asserted by `host/tests/unit/adapters.rs`
 /// (docs/architecture/AGORA-MIGRATION.md section 5).
 pub trait Adapter {
     fn put(&self, ns: &str, key: &str, value: &Json) -> Result<()>;
