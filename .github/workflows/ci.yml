@@ -50,19 +50,14 @@ jobs:
         with:
           name: bin
           path: bin.tgz
-          retention-days: 1
+          retention-days: 7 # so "re-run failed jobs" still finds it
 
-  suites:
+  # Three separate jobs and not a matrix: a matrix reports one combined result, which can
+  # read as success when one of its jobs never got a runner.
+  rules:
     needs: build
     runs-on: macos-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        suites:
-          - rules oracle kernel ui actor social personas rooms
-          - integration
-          - security
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -72,7 +67,43 @@ jobs:
       - name: Run
         env:
           GD_TEST_TMP: ${{ runner.temp }}/gd
-        run: bash tests/run-all.sh ${{ matrix.suites }}
+        run: bash tests/run-all.sh rules oracle kernel ui actor social personas rooms
+      - name: Print the logs of a failed run
+        if: failure()
+        run: tail -n 60 "$RUNNER_TEMP"/gd/run-all/*.log
+
+  integration:
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: bin
+      - run: tar xzf bin.tgz
+      - name: Run
+        env:
+          GD_TEST_TMP: ${{ runner.temp }}/gd
+        run: bash tests/run-all.sh integration
+      - name: Print the logs of a failed run
+        if: failure()
+        run: tail -n 60 "$RUNNER_TEMP"/gd/run-all/*.log
+
+  security:
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: bin
+      - run: tar xzf bin.tgz
+      - name: Run
+        env:
+          GD_TEST_TMP: ${{ runner.temp }}/gd
+        run: bash tests/run-all.sh security
       - name: Print the logs of a failed run
         if: failure()
         run: tail -n 60 "$RUNNER_TEMP"/gd/run-all/*.log
@@ -89,7 +120,7 @@ jobs:
   # failed: a skipped `ci-ok` would read as passing. Add every new job to `needs`.
   ci-ok:
     if: always()
-    needs: [build, suites, site]
+    needs: [build, rules, integration, security, site]
     runs-on: ubuntu-latest
     steps:
       - name: Every needed job passed

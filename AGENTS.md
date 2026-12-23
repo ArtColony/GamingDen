@@ -19,8 +19,9 @@ bash scripts/setup.sh      # installs pscat 0.8.0 into .tools/, builds host/ (gd
 bash scripts/run.sh        # builds if needed, opens the window (gdhost run --root .)
 ```
 
-**The gate is `bash tests/run-all.sh`** (every suite, a summary table, non-zero exit on
-a failure; `--quick` skips the host's cargo tests and the oracle). The work ledger is the
+**The gate is `bash tests/run-all.sh && python3 site/tools/build.py`**: every suite with a
+summary table (`--quick` skips the host's cargo tests and the oracle), then the site and its
+links. Both exit non-zero on a failure. The work ledger is the
 issue list at github.com/ArtColony/GamingDen; take an open issue, and say in it what you
 ran. Suites and their commands are in [docs/testing.md](docs/testing.md); what is
 verified is in [docs/STATUS.md](docs/STATUS.md).

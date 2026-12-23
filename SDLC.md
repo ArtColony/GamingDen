@@ -74,8 +74,8 @@ frontmatter in a pull request, then apply any GitHub setting it changes.
    regression), and the rest become follow-up issues.
 9. **Merge**: green CI, clean review, the items of
    [docs/merge-checklist.md](docs/merge-checklist.md), then the owner merges (squash).
-10. **Clean up**: the branch is deleted, the issue closed, and CI on `main` is green for
-    the merge commit.
+10. **Clean up**: the branch is deleted, the issue is closed if the pull request said `Closes`
+    (it stays open after `Refs`), and CI on `main` is green for the merge commit.
 
 ## Protection of `main`
 
