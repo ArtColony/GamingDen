@@ -12,9 +12,9 @@
 %                                       dictionary kept by this library for the session.
 %                     /now { -- ms }    optional: stamps /at of events and history. Default 0
 %                     >>
-%                 proc: ( room-or-null -- ), called once, LATER, from a service event: after
-%                 one storage answer for the room and one for each resident that is not live
-%                 yet, one after another. null only when no manifest has that id.
+%                 proc: ( room-or-null -- ), called once and LATER, from a service event:
+%                 after one storage answer for the room and one for each resident that is not
+%                 live yet, one after another. null only when no manifest has that id.
 %   rm-id         ( definition-id -- string )     (den) -> (room-den-1), the storage key
 %   rm-save       ( room -- )           storage ns (rooms). See "Not saved" below.
 %   rm-replace    ( room -- )           allow saving over a record that was refused, and save
@@ -47,10 +47,14 @@
 %
 % For app.ps: use one handle per room, and rm-leave before entering another. What must
 % survive a quit has to be requested in gd-save (rm-set-match, rm-save), not in gd-unload,
-% where the host cancels requests that have not run. gd-save is also the autosave, so do
-% not rm-leave in it. Do not call rm-enter again from a callback that reports a refused
-% request: sdk/kernel.ps loses a request refused there, so wait for the next event.
-% The room's art and layout come from its package, not from here.
+% where the host cancels requests that have not run (measured: most were lost). gd-save is
+% also the autosave, so do not rm-leave in it. The room's art and layout come from its
+% package, not from here.
+%
+% A limit of sdk/kernel.ps: a request refused while it is delivering a refusal is never
+% answered, nor are all of them when over 16 are refused in one tick. For rm-enter, proc is
+% then not called. So do not call rm-enter from a callback that reports /denied.
+%
 % Under plain pscat every answer is /unavailable: the room works and nothing is stored.
 
 /rm-ns (rooms) def
@@ -364,12 +368,13 @@
       2 dict begin
         /.i exch /instance get def
         /.l .i rm-log-state def
-        .l rm-window-save rm-pump
         .l /next get null ne { .i /last-seq .l /next get 1 sub put } if
+        .l                                   % the instance first: it matters more than an event
         /storage /put << /ns rm-ns /key .i /id get /value .i >>
       end
       { dup /ok get { pop } { (not saved: ) exch /error /failed gd-get gd-str gd-concat rm-say } ifelse } rm-request
       not { (not saved: request refused) rm-say } if
+      rm-window-save rm-pump
     } { /instance get rm-log-state rm-window-save rm-pump } ifelse
   } { pop } ifelse
 } bind def

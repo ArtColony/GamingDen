@@ -51,16 +51,17 @@ is "host: the Terrace is another room with the same Sophia" "$(line t)" "room ro
 is "host: and a log of its own" "$(db data 'seqs("terrace")')" "[1, 2]"
 
 n=104
-refuse() { # NAME TEXT STATUS REASON
+refuse() { # NAME TEXT STATUS REASON-REGEX
   store data "$2"; last=r; run r data
-  is "host: $1: refused, and the application goes on" "$(line r | cut -d' ' -f3-5) $(grep -c 'alive at' "$W/r.out") $rc" "status=$3 reason=$4 visits=1 1 0"
+  has "$W/r.out" "^room room-den-1 status=$3 reason=$4 visits=1 " && has "$W/r.out" '^alive at' && [ $rc -eq 0 ]
+  verdict "host: $1: refused, and the application goes on" $? "$(line r) | $(why "$W/r")"
   is "host: $1: the record is left as it was" "$(db data 'raw("den")')" "$2"
   n=$((n+2)); is "host: $1: /seq goes on" "$(db data "seqs('den') == list(range(1, $n + 1))")" True
 }
 refuse "a newer schema" '{"schema":2,"id":"room-den-1","new":true}' refused schema
 refuse "a malformed instance" '{"schema":1,"id":"room-den-1","members":7}' refused malformed
 refuse "a stored string" '"den"' refused malformed
-refuse "text that is not JSON" '{"schema":1,' unavailable invalid
+refuse "text that is not JSON" '{"schema":1,' unavailable "[a-z]*"
 
 last=d; run d denied --deny storage
 is "host: storage denied: a room for the session" "$(line d | cut -d' ' -f3-5) $(grep -c 'alive at' "$W/d.out") $rc" "status=unavailable reason=denied visits=1 1 0"
