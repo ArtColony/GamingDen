@@ -16,7 +16,7 @@ PSCAT="${PSCAT:-$ROOT/.tools/bin/pscat}"; G="${GDHOST:-$ROOT/host/target/release
 LOGS="${GD_TEST_TMP:-$(mktemp -d "${TMPDIR:-/tmp}/gd-run-all.XXXXXX")}/run-all"; mkdir -p "$LOGS"
 quick=0; only=()
 for a in "$@"; do case "$a" in --quick) quick=1;; *) only+=("$a");; esac; done
-known=" rules oracle kernel ui actor social personas rooms host integration security "
+known=" rules oracle kernel ui actor social personas rooms host integration security contracts "
 for s in ${only[@]+"${only[@]}"}; do case "$s" in *[!a-z]*|"") ok=0;; *) case "$known" in *" $s "*) ok=1;; *) ok=0;; esac;; esac
   [ $ok -eq 1 ] || { echo "run-all: unknown suite '$s' (known:$known)" >&2; exit 2; }; done
 selected() { [ ${#only[@]} -eq 0 ] && return 0; local s; for s in "${only[@]}"; do [ "$s" = "$1" ] && return 0; done; return 1; }
@@ -75,6 +75,7 @@ suite rooms       rooms                           fast room_suite
 suite host        host/Cargo.toml                 slow cargo test --release --manifest-path host/Cargo.toml
 suite integration tests/integration.sh            fast env GD_TEST_TMP="$LOGS/integration" bash tests/integration.sh match save chat lobby games packages
 suite security    tests/security/run.sh           fast env GD_TEST_TMP="$LOGS/security" bash tests/security/run.sh
+suite contracts   tests/contracts.py              fast python3 tests/contracts.py
 
 echo
 echo "| Suite | Result | Seconds | Detail |"

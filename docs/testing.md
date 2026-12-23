@@ -28,6 +28,7 @@ not, so `bash scripts/run.sh` is **expected, verify**.
 | Actor benchmark | `bash tests/actor/run.sh --bench` | present | Prints timing; not pass/fail |
 | Personas | `.tools/bin/pscat --read-root . --headless tests/personas/check.ps` | present | Every `personas/<id>/` against social contract section 1 |
 | Kernel | `.tools/bin/pscat --read-root . --headless tests/sdk/kernel_test.ps` | present | `gd-call`, stand-in services, topics, catalog and package loading under plain `pscat` |
+| Contracts | `python3 tests/contracts.py` (`-v` prints the names) | present | `docs/contracts/` and the code name the same operators, services and ops, `gdhost` commands and options, and manifest fields; needs no build |
 | UI demo | `.tools/bin/pscat --read-root . --png /tmp/gd-ui.png tests/ui/ui_demo.ps` | present | Drives the widget set with events, prints `PASS` lines and renders a PNG to look at |
 
 A PostScript suite passes when its output ends with a `PASS` / `RESULT: PASS` line and
@@ -96,6 +97,7 @@ the rules text.
 | `personas/` | The personas check and `bash tests/actor/run.sh` |
 | `sdk/base.ps`, `sdk/kernel.ps` | The kernel test, then everything (all suites load them) |
 | `host/` | `cd host && cargo test` |
+| An operator, a service op, a `gdhost` command or option, a manifest field | `python3 tests/contracts.py`; the contract changes in the same commit |
 | A contract in `docs/contracts/` | Everything; and the host and `sdk/` change in the same commit |
 
 ## 5. Tests that do not exist yet

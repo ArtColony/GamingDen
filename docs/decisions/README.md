@@ -50,21 +50,21 @@ them, so no application code depends on their being native.
 | `storage` | `put get append read` | Durable writes. The interpreter has no file-write operator, by design. |
 | `memory` | `remember recall forget list export` | Durable storage, full-text search (SQLite FTS) and the permission check on `/owner`, which must be enforced outside the code it constrains. |
 | `inference` | `chat` | Network or subprocess access to a model; seconds of latency; credentials that must not enter the interpreter. |
-| `speech` | `speak stop listen` | Audio devices, external synthesis and recognition programs, phoneme timing from the synthesiser. |
+| `speech` | `speak stop listen stop-listen` | Audio devices, external synthesis and recognition programs, phoneme timing from the synthesiser. |
 | `audio` | `play` | Audio device. |
 | `catalog` | `rescan` | Directory walking and TOML parsing outside the entry files; validation before any package code runs (discovery must not execute packages). |
 | `clock` | `wall` | The application is given only monotonic time for determinism; wall time is an explicit request so tests can fake it. |
 
 **Drift found in the host on 2026-12-22** (read in `host/src/services.rs` and
-`host/src/cli.rs`; the contract does not list these, so each needs either a contract
-line or removal; work item GD-2):
+`host/src/cli.rs`). All of it is in the contract since GD-2 (issue #2), and
+`tests/contracts.py` fails on new drift:
 
 | Item | What it is | Assessment |
 |---|---|---|
-| Service `debug` (ops `sleep`, `echo`) | A test-only service, refused unless the host is started with `--grant debug` | A justified test fixture (it is how timeout, cancel and backpressure are exercised), but it is an eighth service name and must be in runtime §5 as test-only |
-| `speech` op `stop-listen` | Ends a push-to-talk capture | Needed by push-to-talk; missing from the runtime §5 table |
-| `gdhost bench`, options `--deny SERVICE`, `--grant debug`, `--fresh`, `--seed`, `--scale`, `--probe`, `--paint` | Host commands and options | Missing from runtime §10 |
-| `gdhost memory edit` | In social §5 and in the host | Missing from runtime §10 |
+| Service `debug` (ops `sleep`, `echo`) | A test-only service, refused unless the host is started with `--grant debug` | A justified test fixture (it is how timeout, cancel and backpressure are exercised), an eighth service name, listed in runtime §5 as test only |
+| `speech` op `stop-listen` | Ends a push-to-talk capture | Needed by push-to-talk; in the runtime §5 table |
+| `gdhost bench`, options `--deny SERVICE`, `--grant debug`, `--fresh`, `--seed`, `--scale`, `--probe`, `--paint` | Host commands and options | In runtime §10, with every other option |
+| `gdhost memory edit` | In social §5 and in the host | In runtime §10 |
 
 The native operator list was checked the same day: `register_operators` in
 `host/src/runtime.rs` registers exactly the five above.
