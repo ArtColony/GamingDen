@@ -69,8 +69,8 @@ host/target/release/gdhost catalog            # the packages of this repository
   whose entry fails (`broken`) and a manifest that tries to leave its directory
   (`escape`).
 
-Check the exact flags with `host/target/release/gdhost --help`; the contract lists the
-commands, the binary is authoritative for option spelling.
+The contract lists every command and option, and `python3 tests/contracts.py` holds it to
+the binary's source.
 
 ## 3. Regenerating fixtures
 

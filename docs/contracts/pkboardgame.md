@@ -40,8 +40,9 @@ rectangular board.
 A definition is the value the entry file leaves in `/GameDefinition` of its package dict;
 the application gets that dict from `gd-package`. There is no registration call.
 
-`manifest.toml` of a game adds a table for the catalog, so that a game can be described
-without running it. The host does not check it, and a match uses `/meta`:
+`manifest.toml` of a game adds the table below. It reaches the application with the rest
+of the manifest, but the host does not check it and nothing reads it today: the
+application and `Match` use `/meta`.
 
 ```toml
 [game]
