@@ -24,4 +24,77 @@ count 0 eq (stack clean) check
 (p) /persona gd-package { pop false } { true } ifelse (missing entry is false) check
 (zz) /game gd-package { pop false } { true } ifelse (unknown id) check
 count 0 eq (stack clean end) check
+
+% ---- every request gets exactly one answer (#78) -------------------------
+/tick { << /Name /Tick /now 0 /ticks 1 >> gd-kernel-dispatch } def
+/answers 1000 dict def      % id -> number of answers
+/wrong 0 def                % answers that are not one final event with the expected error
+/expect null def
+/note { % event --
+  dup /ok get not 1 index /final get and 1 index /error get expect eq and not { /wrong wrong 1 add def } if
+  /id get dup answers exch 0 gd-get 1 add answers 3 1 roll put
+} def
+/ask { % proc -- id
+  /storage /get << /ns (a) /key (b) >> 1000 5 -1 roll gd-call
+} def
+/answered { answers exch 0 gd-get } def                    % id -- n
+/once? { true exch { answered 1 eq and } forall } def      % ids -- bool
+/label { kind exch gd-concat } def
+/one-answer-each { % --    the same checks for refused requests and for the stand-ins
+  /answers 1000 dict def /wrong 0 def /dicts countdictstack def
+  % many in one tick
+  /ids [ 300 { { note } ask } repeat ] def
+  answers length 0 eq (: no answer before the tick) label check
+  tick ids once? answers length 300 eq and (: 300 requests in one tick, one answer each, ids distinct) label check
+  tick ids once? (: no second answer) label check
+  /later { note } ask def
+  answers later known not (: an id is not used again on a later tick) label check
+  tick later answered 1 eq (: the later request is answered) label check
+  % asked during delivery
+  /inner null def
+  /outer { note /inner { note } ask def } ask def
+  tick outer answered 1 eq inner null ne and { inner answered 0 eq } { false } ifelse
+  (: a request made during delivery is not answered in the same tick) label check
+  tick inner null ne { inner answered 1 eq outer answered 1 eq and } { false } ifelse
+  (: it is answered once, on the next tick) label check
+  % a callback that always asks again: one call a tick, nothing kept
+  /calls-before gd-k /calls get length def
+  /rounds 0 def /again { note /rounds rounds 1 add def rounds 500 lt { /again load ask pop } if } def
+  /again load ask pop
+  tick rounds 1 eq (: asking again for ever is one call a tick) label check
+  499 { tick } repeat rounds 500 eq (: and every one is answered) label check
+  tick rounds 500 eq gd-k /calls get length calls-before eq and (: nothing is kept afterwards) label check
+  % callbacks that go wrong do not cost the others their answer
+  /ids [ { note } ask { note foo-undefined-name } ask { note } ask { note exit } ask { note } ask ] def
+  tick ids once? (: a callback that raises does not stop the others) label check
+  /ids [ { note } ask { note clear } ask { note } ask { note } ask ] def
+  { tick } stopped { clear } if tick
+  ids once? (: a callback that clears the stack does not stop the others) label check
+  % ... nor does what they leave on the operand stack, at once or later
+  /all true def
+  [ { note [ 1 foo-undefined-name ] } { note 5000 [ 1 foo-undefined-name ] } { note 7 << /a foo-undefined-name >> }
+    { note mark } { note -5 mark } { note (x) mark } ] {
+    /bad exch def
+    /ids [ { note } ask /bad load ask { note } ask { note } ask ] def
+    { tick } stopped /all exch not all and def clear
+    /all ids once? all and def
+    /ids [ { note } ask { note } ask ] def tick clear
+    /all ids once? all and def
+  } forall
+  all (: a callback that leaves marks and operands does not cost any request its answer) label check
+  % cancel
+  /sent 0 def /c { note } ask def /d { note } ask def
+  c gd-cancel-call sent to-host eq (: only a request the host took is cancelled there) label check
+  tick c answered 1 eq d answered 1 eq and (: a cancelled request still gets its one answer) label check
+  c gd-cancel-call tick
+  c answered 1 eq sent to-host eq and (: cancelling an answered request does nothing) label check
+  wrong 0 eq (: every answer is final and has the right error) label check
+  count 0 eq countdictstack dicts eq and (: stacks clean) label check
+} def
+
+/gd.cancel { pop /sent sent 1 add def } def
+/kind (stand-in) def /expect /unavailable def /to-host 1 def one-answer-each
+/gd.request { stop } def      % as the host does: raises, the request dict still on the stack
+/kind (refused) def /expect /denied def /to-host 0 def one-answer-each
+true answers { pop 0 lt and } forall (refused: every id is negative) check
 ok { (RESULT: PASS) } { (RESULT: FAIL) } ifelse =
