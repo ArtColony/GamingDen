@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Status · GamingDen</title>
+<meta name="description" content="What is implemented, verified and planned in GamingDen, generated from the project&#x27;s status ledger; the compatibility matrix with exact pins; roadmap; known limitations.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<script>
+(function(){var d=document.documentElement;d.classList.remove('no-js');
+try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttribute('data-theme',t);}catch(e){}})();
+</script>
+</head>
+<body class="page-status">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="site-header">
+  <div class="bar wrap">
+    <a class="brand" href="index.html" aria-label="GamingDen, overview">
+      <svg class="mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+        <rect x="2" y="2" width="36" height="36" rx="8" fill="#1f5a43" stroke="#d9a441" stroke-width="2"/>
+        <path d="M8 36 L13 14 L18 36 Z" fill="#8f3a33"/><path d="M22 36 L27 14 L32 36 Z" fill="#e6c99a"/>
+        <circle cx="13" cy="11" r="5" fill="#f3e6cf" stroke="#b9a37f" stroke-width="1"/>
+        <circle cx="27" cy="11" r="5" fill="#4a1714" stroke="#2b0d0b" stroke-width="1"/>
+      </svg>
+      <span class="wordmark">GamingDen</span>
+    </a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav id="site-nav" class="site-nav" aria-label="Site">
+      <ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="play.html">Play</a></li>
+<li><a href="characters.html">Characters</a></li>
+<li><a href="architecture.html">Architecture</a></li>
+<li><a href="packages.html">Packages</a></li>
+<li><a href="engineering.html">Engineering</a></li>
+<li><a href="multiplayer-and-agora.html">Multiplayer &amp; Agora</a></li>
+<li><a href="status.html" aria-current="page">Status</a></li>
+<li><a href="gallery.html">Gallery</a></li>
+      </ul>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="Colour theme: automatic. Change theme">
+      <span aria-hidden="true" class="theme-icon"></span><span class="theme-text">Auto</span>
+    </button>
+  </div>
+  <p class="preview-strip"><span class="wrap">Development preview 0.1.0 · trusted local packages only · no Agora integration · see <a href="status.html">Status</a> for what is verified</span></p>
+</header>
+<main id="main">
+<div class="page-head">
+  <div class="wrap">
+    <p class="kicker">Status</p>
+    <h1>What works, what is planned, and how we know</h1>
+    <p class="lede">The tables on this page are generated at build time from the repository's own ledgers, so this site cannot claim more than they do.</p>
+    <ul class="toc">
+      <li><a href="#release">Release state</a></li><li><a href="#acceptance">Acceptance criteria</a></li><li><a href="#journey">Flagship journey</a></li>
+      <li><a href="#suites">Tests and adapters</a></li><li><a href="#compat">Compatibility and pins</a></li><li><a href="#roadmap">Roadmap</a></li><li><a href="#limits">Known limitations</a></li>
+    </ul>
+  </div>
+</div>
+
+<section id="release">
+  <div class="wrap">
+    <h2>Release state</h2>
+    <ul class="legend" aria-label="Status legend">
+      <li><span class="badge verified">verified</span> evidence recorded: a command that was run, or a file</li>
+      <li><span class="badge partial">partly</span> part of it, stated</li>
+      <li><span class="badge unverified">not yet verified</span> nothing recorded yet (not the same as broken)</li>
+      <li><span class="badge planned">not implemented</span> future work</li>
+      <li><span class="badge blocked">blocked</span> waiting on something named</li>
+    </ul>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Release state">
+<table class=""><caption>Release state <span class="src">Generated from <code>docs/STATUS.md</code></span></caption>
+<thead><tr>
+<th scope="col">Item</th>
+<th scope="col">Value</th>
+</tr></thead><tbody>
+<tr>
+<td>Version</td>
+<td>0.1.0, <strong>development preview</strong> (not a stable release; ADR 0003 <span class="docref">(0003-temporary-development-pins.md)</span>)</td>
+</tr>
+<tr>
+<td>Contract version</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Engine</td>
+<td><code>pscat</code> 0.8.0 (released crate)</td>
+</tr>
+<tr>
+<td>Temporary pins</td>
+<td>pscat libraries at <code>cea3fdc0</code>, psavatar packages at <code>47eead1</code> (<code>lib/VENDORED.md</code>)</td>
+</tr>
+<tr>
+<td>Packages</td>
+<td>Trusted local packages only (security.md)</td>
+</tr>
+<tr>
+<td>Agora</td>
+<td>No integration. Plan only.</td>
+</tr>
+<tr>
+<td>GitHub repository, upstream issues, releases</td>
+<td>Repository: github.com/ArtColony/GamingDen (public). Upstream issues filed 2026-12-22 (docs/audit/upstream-issues.md). Releases: none</td>
+</tr>
+</tbody></table></div>
+    <div class="note" id="lead-note">
+  <h3>Why so many rows say "not yet verified"</h3>
+  <p>The tables on this page are generated from <code>docs/STATUS.md</code>, the one document in the repository allowed to say that something works. A row there changes only when someone records the command that was run. When this site was built, 42 rows still read <em>not yet verified</em>: the ledger had not caught up with the work.</p>
+  <p><strong>Integration lead's note, 2026-12-22</strong> (relayed to the documentation build; not yet entered in <code>docs/STATUS.md</code>). Verified by the integration lead in headless and windowed runs of the real application:</p>
+  <ul>
+    <li>the Den room, and the backgammon board with animated dice and checker moves;</li>
+    <li>a human (keyboard and mouse) against Professor Quill, match in progress; Sophia present as spectator;</li>
+    <li>authored lines, and replies from the <em>fake</em> inference adapter, in the transcript; typed conversation;</li>
+    <li>local flite speech with mouth animation, in the windowed run;</li>
+    <li>a user-fact memory written to SQLite;</li>
+    <li>save, process restart, and restore of the match, the transcript and the returning-player greeting;</li>
+    <li>the backgammon rules checked against an independent oracle on 3436 positions;</li>
+    <li>released pins PSCat 0.8.0 (engine) and psanim 0.3.0 (films), with PSCat's oop, canvas, events and timeline libraries and the psavatar character packages vendored at recorded commits as temporary development pins.</li>
+  </ul>
+  <p><strong>Not done or not verified</strong>, by the same note: remote multiplayer; Agora integration (design documents only); voice input (push-to-talk code exists and has never been run); isolation between packages (trusted local packages only); checkers and dominoes in windowed play; a WASM or second live host; no release. Since the first note the repository has been made public and the upstream issues filed, as the Release state table above records.</p>
+  <p class="fine">This box disappears from the site when no row of <code>docs/STATUS.md</code> reads "not yet verified".</p>
+</div>
+
+  </div>
+</section>
+
+<section id="acceptance" class="walnut">
+  <div class="wrap">
+    <h2>Acceptance criteria</h2>
+    <p class="prose">The ten criteria the project set itself at the start (INIT section 14).</p>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Acceptance criteria">
+<table class=""><caption>Acceptance criteria <span class="src">Generated from <code>docs/STATUS.md</code></span></caption>
+<thead><tr>
+<th scope="col">Id</th>
+<th scope="col">Criterion</th>
+<th scope="col">Status</th>
+<th scope="col">Evidence (command, date, commit)</th>
+</tr></thead><tbody>
+<tr>
+<td>AC1</td>
+<td>Headless rules tests cover edge cases, invariants, invalid actions, chance replay and match completion</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td><code>bash tests/run-rules.sh</code>; <code>bash tests/oracle/run-diff.sh</code></td>
+</tr>
+<tr>
+<td>AC2</td>
+<td>A human can play a complete backgammon match against a character with legal moves, animated dice and checkers, speech and meaningful reactions</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td>manual run of <code>bash scripts/run.sh</code>; <code>gdhost script</code> end-to-end script</td>
+</tr>
+<tr>
+<td>AC3</td>
+<td>A second game can be installed without changing Rust; new personas, rooms and social policies likewise</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td></td>
+</tr>
+<tr>
+<td>AC4</td>
+<td>Save half way through a match, terminate the host, restart and restore exact game state, character identity and relevant memories</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td></td>
+</tr>
+<tr>
+<td>AC5</td>
+<td>Multiple avatars animate and react independently; speech and inference failures do not block gameplay; bounded conversation prevents runaway inference</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td><code>bash tests/actor/run.sh</code>; <code>bash tests/social/run.sh</code></td>
+</tr>
+<tr>
+<td>AC6</td>
+<td>A four-seat game demonstrates multiplayer abstractions and hidden-information isolation</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td></td>
+</tr>
+<tr>
+<td>AC7</td>
+<td>Local and remote adapters obey the same contracts; remote tests cover reconnect, duplicate commands, authorisation and visibility when implemented</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td></td>
+</tr>
+<tr>
+<td>AC8</td>
+<td>Security tests enforce capabilities and quotas, or distribution is explicitly restricted to trusted packages until those tests pass</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td>Restriction is documented (security.md, runtime §9); tests: <code>cd host &amp;&amp; cargo test</code></td>
+</tr>
+<tr>
+<td>AC9</td>
+<td>Released builds use pinned released PSCat/psanim/psavatar versions, reproducible instructions and documented upstream changes</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td>Known not met while ADR 0003 pins exist</td>
+</tr>
+<tr>
+<td>AC10</td>
+<td>Human HTML and agent docs accurately reflect the working system; the gallery includes actual rendered results</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td></td>
+</tr>
+</tbody></table></div>
+  </div>
+</section>
+
+<section id="journey">
+  <div class="wrap">
+    <h2>Flagship journey</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Flagship journey">
+<table class=""><caption>Flagship journey <span class="src">Generated from <code>docs/STATUS.md</code></span></caption>
+<thead><tr>
+<th scope="col">Id</th>
+<th scope="col">Step</th>
+<th scope="col">Status</th>
+<th scope="col">Evidence</th>
+</tr></thead><tbody>
+<tr>
+<td>J1</td>
+<td>Jerome enters a favourite room</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td></td>
+</tr>
+<tr>
+<td>J2</td>
+<td>The Professor greets him</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td></td>
+</tr>
+<tr>
+<td>J3</td>
+<td>The Professor remembers a previous match</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td></td>
+</tr>
+<tr>
+<td>J4</td>
+<td>Jerome selects backgammon</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td></td>
+</tr>
+<tr>
+<td>J5</td>
+<td>Sophia joins as spectator</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td></td>
+</tr>
+<tr>
+<td>J6</td>
+<td>Dice and pieces animate</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td></td>
+</tr>
+<tr>
+<td>J7</td>
+<td>Characters converse naturally</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td></td>
+</tr>
+<tr>
+<td>J8</td>
+<td>Jerome saves and exits</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td></td>
+</tr>
+<tr>
+<td>J9</td>
+<td>Next day the room, board and relationships restore</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td></td>
+</tr>
+<tr>
+<td>J10</td>
+<td>Later a remote human joins and the group continues</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td></td>
+</tr>
+</tbody></table></div>
+    <p class="fine">The same steps with pictures of what was captured for this site are on the <a href="index.html#journey">overview</a>.</p>
+  </div>
+</section>
+
+<section id="suites" class="felt">
+  <div class="wrap">
+    <h2>Test suites and service adapters</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Test suites">
+<table class=""><caption>Test suites <span class="src">Generated from <code>docs/STATUS.md</code></span></caption>
+<thead><tr>
+<th scope="col">Suite</th>
+<th scope="col">Status</th>
+<th scope="col">Last run (date, commit, result)</th>
+</tr></thead><tbody>
+<tr>
+<td>Rules (<code>tests/run-rules.sh</code>)</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td>2026-12-22, working tree (uncommitted), PASS; run by the docs agent, not an integration verification (8 of 8 files, while other workstreams were still editing; one earlier run the same hour failed in a file that was being written)</td>
+</tr>
+<tr>
+<td>Rules oracle differential (<code>tests/oracle/run-diff.sh</code>)</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td>2026-12-22, working tree (uncommitted), PASS; run by the docs agent, not an integration verification (0 mismatches)</td>
+</tr>
+<tr>
+<td>Host (<code>cd host &amp;&amp; cargo test</code>)</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td>Not run by the docs agent</td>
+</tr>
+<tr>
+<td>Social (<code>tests/social/run.sh</code>)</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td>2026-12-22, working tree (uncommitted), PASS; run by the docs agent, not an integration verification (7 files)</td>
+</tr>
+<tr>
+<td>Actor (<code>tests/actor/run.sh</code>)</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td>2026-12-22, working tree (uncommitted), PASS; run by the docs agent, not an integration verification (6 files)</td>
+</tr>
+<tr>
+<td>Personas (<code>tests/personas/check.ps</code>)</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td>2026-12-22, working tree (uncommitted), PASS; run by the docs agent, not an integration verification (6 personas)</td>
+</tr>
+<tr>
+<td>Kernel and UI (<code>tests/sdk/kernel_test.ps</code>)</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td>2026-12-22, working tree (uncommitted), PASS; run by the docs agent, not an integration verification</td>
+</tr>
+<tr>
+<td>Security (malicious package, exhaustion, out-of-root read)</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td></td>
+</tr>
+<tr>
+<td>Second storage/memory adapter</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td></td>
+</tr>
+</tbody></table></div>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Service adapters">
+<table class=""><caption>Service adapters <span class="src">Generated from <code>docs/STATUS.md</code></span></caption>
+<thead><tr>
+<th scope="col">Service</th>
+<th scope="col">Adapter</th>
+<th scope="col">Status</th>
+<th scope="col">Evidence</th>
+</tr></thead><tbody>
+<tr>
+<td>storage</td>
+<td>SQLite</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td></td>
+</tr>
+<tr>
+<td>memory</td>
+<td>SQLite + FTS</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td></td>
+</tr>
+<tr>
+<td>inference</td>
+<td>fake</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td></td>
+</tr>
+<tr>
+<td>inference</td>
+<td>local endpoint</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td></td>
+</tr>
+<tr>
+<td>speech</td>
+<td>fake</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td></td>
+</tr>
+<tr>
+<td>speech</td>
+<td>flite / say</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td></td>
+</tr>
+<tr>
+<td>speech</td>
+<td>listen (push-to-talk)</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td></td>
+</tr>
+<tr>
+<td>audio</td>
+<td>play</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td></td>
+</tr>
+<tr>
+<td>catalog</td>
+<td>manifest scanner</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td></td>
+</tr>
+<tr>
+<td>clock</td>
+<td>wall</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td></td>
+</tr>
+<tr>
+<td>all</td>
+<td>PostScript stand-ins under plain <code>pscat</code> (<code>sdk/base.ps</code>)</td>
+<td><span class="badge unverified">not yet verified</span></td>
+<td><code>tests/sdk/kernel_test.ps</code></td>
+</tr>
+</tbody></table></div>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Measurements owed">
+<table class=""><caption>Measurements owed <span class="src">Generated from <code>docs/STATUS.md</code></span></caption>
+<thead><tr>
+<th scope="col">Measurement</th>
+<th scope="col">Status</th>
+</tr></thead><tbody>
+<tr>
+<td>Language breakdown (PostScript / Rust / other), INIT section 2</td>
+<td><span class="badge unverified">not yet verified</span></td>
+</tr>
+<tr>
+<td>Frame time, latency, CPU, memory for 1 to 4 avatars on named hardware, INIT section 7</td>
+<td><span class="badge unverified">not yet verified</span></td>
+</tr>
+</tbody></table></div>
+    <p class="fine">What the suites printed when run for this site is on the <a href="engineering.html#tests">Engineering page</a>; the measured language breakdown is on the <a href="architecture.html#language">Architecture page</a>.</p>
+  </div>
+</section>
+
+<section id="compat">
+  <div class="wrap">
+    <h2>Compatibility and pins</h2>
+    <p class="prose">GamingDen uses released upstream versions by default. Two dependencies are <strong>temporary development pins</strong>, vendored at recorded commits because the code is not in any release yet: PSCat's object, canvas, events and timeline libraries, and psavatar's character packages. They must be gone before a stable release.</p>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Releases and pins">
+<table class=""><caption>Releases and pins <span class="src">Generated from <code>docs/audit/compatibility.md</code></span></caption>
+<thead><tr>
+<th scope="col">Project</th>
+<th scope="col">Latest release</th>
+<th scope="col">Release commit</th>
+<th scope="col"><code>main</code> at audit</th>
+<th scope="col">GamingDen pin</th>
+</tr></thead><tbody>
+<tr>
+<td>PSCatLabs/pscat</td>
+<td>v0.8.0 (2026-12-04), crates.io <code>pscat 0.8.0</code></td>
+<td><code>a684c21a</code></td>
+<td><code>cea3fdc0</code> (59 commits not in v0.8.0; v0.8.0 has 2 not on main)</td>
+<td><strong>engine: <code>=0.8.0</code> released.</strong> Libraries <code>oop canvas events timeline functional aspect</code>: vendored from <code>cea3fdc0</code> (temporary development pin, <code>lib/VENDORED.md</code>)</td>
+</tr>
+<tr>
+<td>PSCatLabs/psanim</td>
+<td>v0.3.0 (2026-12-17), crates.io <code>psanim 0.3.0</code>, <code>psanim-cli 0.3.0</code></td>
+<td>tag <code>v0.3.0</code></td>
+<td><code>ca1bb5a</code> (2 commits each way; forward PR #716 open)</td>
+<td><code>0.3.0</code> released, as the film and replay host only (not linked into <code>gdhost</code>)</td>
+</tr>
+<tr>
+<td>PSCatLabs/psavatar</td>
+<td><strong>none</strong> (no tag, <code>publish = false</code>)</td>
+<td>n/a</td>
+<td><code>47eead1</code></td>
+<td>Character packages exported with its <code>scripts/package.py</code> at <code>47eead1</code> (temporary development pin). No Rust dependency.</td>
+</tr>
+<tr>
+<td>PSCatLabs/Agora</td>
+<td>none (design repository)</td>
+<td>n/a</td>
+<td><code>6f199f9</code></td>
+<td>Read for docs/architecture/AGORA-*.md. Nothing to link.</td>
+</tr>
+</tbody></table></div>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Capability matrix">
+<table class=""><caption>Capability matrix <span class="src">Generated from <code>docs/audit/compatibility.md</code></span></caption>
+<thead><tr>
+<th scope="col">Capability</th>
+<th scope="col">Where</th>
+<th scope="col">Status</th>
+<th scope="col">Evidence</th>
+</tr></thead><tbody>
+<tr>
+<td>Embedding API: <code>Interp</code>, <code>register_operator</code>, <code>redraw_named</code>, <code>define_value</code>, <code>Value</code>, limits, read roots, interrupt, hit regions</td>
+<td>pscat <code>src/host.rs</code></td>
+<td>released 0.8.0</td>
+<td>Signatures read in the published crate source; exercised by <code>host/</code> tests</td>
+</tr>
+<tr>
+<td><code>/redraw</code> convention (pure paint under save/restore)</td>
+<td>pscat</td>
+<td>released 0.8.0</td>
+<td>docs/guides/interactive-programs.md at v0.8.0</td>
+</tr>
+<tr>
+<td>Classes and messages <code>lib/oop.ps</code></td>
+<td>pscat</td>
+<td><strong>main-only</strong></td>
+<td><code>git show v0.8.0:lib/oop.ps</code> fails; present at <code>cea3fdc0</code></td>
+</tr>
+<tr>
+<td>Nested canvases, pick, Surface tick <code>lib/canvas.ps</code></td>
+<td>pscat</td>
+<td><strong>main-only</strong> (#1825)</td>
+<td>Probe A</td>
+</tr>
+<tr>
+<td>Events, interests, focus, replay log <code>lib/events.ps</code></td>
+<td>pscat</td>
+<td><strong>main-only</strong> (#1826)</td>
+<td>Probe A</td>
+</tr>
+<tr>
+<td>Timers and tweens <code>lib/timeline.ps</code></td>
+<td>pscat</td>
+<td><strong>main-only</strong> (#1827)</td>
+<td>Probe A</td>
+</tr>
+<tr>
+<td>The four libraries on the released engine</td>
+<td>pscat</td>
+<td>works</td>
+<td><strong>Probe A</strong>: <code>examples/canvas_frame.ps</code>, <code>events_radio.ps</code>, <code>timeline_board.ps</code> from <code>cea3fdc0</code> run to completion under the 0.8.0 binary with the libraries read from disk</td>
+</tr>
+<tr>
+<td>Persistent application lifecycle (load, dispatch, paint, save)</td>
+<td>pscat</td>
+<td>absent as a product; achievable with the released API</td>
+<td><code>run_source</code> keeps state, <code>redraw_named</code> paints purely; <code>gdhost</code> implements it</td>
+</tr>
+<tr>
+<td>Async service bridge</td>
+<td>pscat</td>
+<td>absent</td>
+<td><code>gdhost</code> adds <code>gd.request</code>/<code>gd.cancel</code> (docs/contracts/runtime.md)</td>
+</tr>
+<tr>
+<td>Retained or cached canvases</td>
+<td>pscat</td>
+<td>absent by design (live-canvas.md section 9)</td>
+<td><code>gdhost</code> composites per-layer pixel buffers instead</td>
+</tr>
+<tr>
+<td>Widget toolkit, text input</td>
+<td>pscat</td>
+<td>absent</td>
+<td><code>sdk/ui.ps</code></td>
+</tr>
+<tr>
+<td>Sandbox and quotas</td>
+<td>pscat</td>
+<td>released: step, time and memory limits, read roots; no write or network operators</td>
+<td><code>host/</code> tests cover budget cut-off and out-of-root reads</td>
+</tr>
+<tr>
+<td>Stateful movies (<code>step</code>), signals, text signals, events, <code>hits_at</code>, layer cache</td>
+<td>psanim</td>
+<td>released 0.3.0</td>
+<td>docs/rust.md and <code>engine.rs</code> at v0.3.0</td>
+</tr>
+<tr>
+<td>Host-registered operators on a psanim <code>Movie</code></td>
+<td>psanim</td>
+<td>absent</td>
+<td>No <code>register_operator</code> on <code>Movie</code>; this is why the live host embeds pscat directly (ADR 0002)</td>
+</tr>
+<tr>
+<td>Playing a canvas/timeline program as a film</td>
+<td>psanim</td>
+<td>works per pscat's timeline guide</td>
+<td>to be re-probed by the film task</td>
+</tr>
+<tr>
+<td>Audio-driven clock, <code>analyze</code></td>
+<td>psanim</td>
+<td>in-flight (#718, #717)</td>
+<td>not used</td>
+</tr>
+<tr>
+<td>Several avatars in one interpreter</td>
+<td>psavatar packages</td>
+<td>works</td>
+<td><strong>Probe C</strong>: three <code>cast/*/load.ps</code> loaded into one 0.8.0 interpreter, two drawn side by side with different directions, 47 ms for the page</td>
+</tr>
+<tr>
+<td>Avatar as a self-contained PostScript package</td>
+<td>psavatar</td>
+<td>main-only (#5, #8), unreleased</td>
+<td><code>scripts/package.py</code> export used</td>
+</tr>
+<tr>
+<td>Multiple live actors, embeddable runtime</td>
+<td>psavatar</td>
+<td><strong>absent</strong>: one thread-local surface (<code>src/host.rs</code>), actor catalog compiled in, 4-pair chat history</td>
+<td>read in source; GamingDen ports the pose evaluator to PostScript (<code>sdk/actor.ps</code>, ADR 0004)</td>
+</tr>
+<tr>
+<td>Local speech and model tools: Flite with phoneme durations, Whisper, a llama.cpp server script</td>
+<td>psavatar</td>
+<td>main-only, built under its <code>target/</code></td>
+<td>reused as optional tools by the <code>speech</code> and <code>inference</code> services</td>
+</tr>
+<tr>
+<td>Shared audio mixer, hands-free barge-in</td>
+<td>psavatar</td>
+<td>absent (its M5)</td>
+<td>push-to-talk and one voice at a time in 0.1</td>
+</tr>
+<tr>
+<td>Stage/WASM compatibility</td>
+<td>psavatar</td>
+<td>absent (its M6/M7)</td>
+<td>not claimed</td>
+</tr>
+<tr>
+<td>Agora services (Stage, Commons, Oracle, Vault, Kiln, Registry, Atelier)</td>
+<td>Agora</td>
+<td>design only</td>
+<td>docs/architecture/AGORA-REQUIREMENTS.md</td>
+</tr>
+</tbody></table></div>
+    <div class="note">
+      <h4>Added by the documentation build</h4>
+      <p>The matrix row "Playing a canvas/timeline program as a film … to be re-probed by the film task" has been probed: four films load the vendored libraries and GamingDen's packages under the released <code>psanim</code> 0.3.0 CLI with no source change and <code>psanim check</code> reports no problems. <a href="engineering.html#second-host">Details</a></p>
+    </div>
+    <p class="fine">The repository is public at <a href="https://github.com/ArtColony/GamingDen">github.com/ArtColony/GamingDen</a>; there is no release. Upstream requests were filed on 2026-12-22: PSCat issue 1845 and a comment on issue 1813, psavatar issues 13, 14 and 15, psanim issue 720, and Agora issues 2 to 10. The text and evidence of each are in <code>docs/audit/upstream-issues.md</code> and <code>docs/architecture/AGORA-REQUIREMENTS.md</code> section 7. GamingDen's own forty work items are issues 1 to 40 in its repository. These facts are as reported by the integration lead and the ledger; this site build did not contact GitHub.</p>
+  </div>
+</section>
+
+<section id="roadmap" class="walnut">
+  <div class="wrap">
+    <h2>Roadmap</h2>
+    <p class="prose">Milestones are sequencing, not dates. This table says what each contains and how it is tested; it does not claim that any is complete.</p>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Milestones">
+<table class=""><caption>Milestones <span class="src">Generated from <code>docs/roadmap/ROADMAP.md</code></span></caption>
+<thead><tr>
+<th scope="col">M</th>
+<th scope="col">Name</th>
+<th scope="col">Contains</th>
+<th scope="col">Exit test</th>
+<th scope="col">Items</th>
+</tr></thead><tbody>
+<tr>
+<td>M0</td>
+<td>Audit and contracts</td>
+<td>Upstream audit and compatibility matrix; contracts v1 (runtime, pkboardgame, social); PRD; architecture; ADRs; this ledger; Agora requirements and migration; first human site; a minimal runnable vertical slice</td>
+<td>Contracts agreed; the kernel test runs under plain <code>pscat</code>; the documents in ../README.md exist</td>
+<td>GD-1, 2, 12, 14</td>
+</tr>
+<tr>
+<td>M1</td>
+<td>Headless game</td>
+<td><code>sdk/pkboardgame.ps</code>; backgammon rules, at least two strategies, deterministic replay; rules tests and the independent oracle. No avatar or host dependency</td>
+<td><code>bash tests/run-rules.sh</code> and <code>bash tests/oracle/run-diff.sh</code> pass; a seeded match plays to completion and replays to the same state</td>
+<td>GD-3, 4, 5</td>
+</tr>
+<tr>
+<td>M2</td>
+<td>Playable 0.1 (development preview)</td>
+<td><code>gdhost</code> (lifecycle, layers, budgets, storage, services with fakes); <code>app.ps</code> shell; interactive board with animated dice and checkers; one embedded character opponent with authored lines; basic catalog; save and restore of a match</td>
+<td>A person completes a game against a character; save, kill, restart restores the position; game playable with inference and speech off</td>
+<td>GD-6, 7, 8 (one room), 9 (one persona), 10, 13, 15 (fakes), 21</td>
+</tr>
+<tr>
+<td>M3</td>
+<td>Persistent characters</td>
+<td>Three personas; character instances; memory service in use; room restore with relationships; live voice (synthesis, push-to-talk); conversation with tools; memory inspection</td>
+<td>Flagship steps J1 to J4 and J6 to J9 with one character; memory export and forget work</td>
+<td>GD-9, 11, 15, 30</td>
+</tr>
+<tr>
+<td>M4</td>
+<td>Social gaming</td>
+<td>Several simultaneous actors; spectator and commentator roles; checkers; four-seat dominoes with hidden information; director budgets under load; performance baseline</td>
+<td>AC5 and AC6; J5; measurements recorded for 1 to 4 avatars</td>
+<td>GD-17, 19, 20</td>
+</tr>
+<tr>
+<td>M5</td>
+<td>Portable packages</td>
+<td>Install a game, persona or room into the user package directory with no rebuild; manifest digests; security tests; a decision and prototype for per-package isolation; second-host check</td>
+<td>AC3 and AC8; security tests in ../security.md pass or the restriction stays</td>
+<td>GD-16, 22, 29, 40, 41</td>
+</tr>
+<tr>
+<td>M6</td>
+<td>Shared spaces</td>
+<td>Authority out of process; remote intents; authenticated identity; reconnect; invitations; permissions; asynchronous turns</td>
+<td>AC7; J10</td>
+<td>GD-25, 26, 27, 43</td>
+</tr>
+<tr>
+<td>M7</td>
+<td>Agora integration</td>
+<td>Service adapters to Agora components as they come to exist; migration tests; Agora-hosted run</td>
+<td>The stages of ../architecture/AGORA-MIGRATION.md</td>
+<td>GD-46</td>
+</tr>
+</tbody></table></div>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Release boundaries">
+<table class=""><caption>Release boundaries <span class="src">Generated from <code>docs/roadmap/ROADMAP.md</code></span></caption>
+<thead><tr>
+<th scope="col">Release</th>
+<th scope="col">After</th>
+<th scope="col">Conditions</th>
+</tr></thead><tbody>
+<tr>
+<td>0.1.0 development preview</td>
+<td>M2</td>
+<td>Trusted local packages only; temporary pins documented; STATUS.md filled with evidence</td>
+</tr>
+<tr>
+<td>0.2 preview</td>
+<td>M3</td>
+<td>Memory privacy tools present</td>
+</tr>
+<tr>
+<td>0.3 preview</td>
+<td>M4</td>
+<td>Performance baseline published</td>
+</tr>
+<tr>
+<td>First stable</td>
+<td>M5 plus GD-23</td>
+<td>No temporary pins; security tests pass or the trusted-only restriction is kept and stated</td>
+</tr>
+</tbody></table></div>
+    <p class="fine">Work items (GD-n), their dependency graph and effort estimates are in <code>docs/roadmap/ROADMAP.md</code> and <code>docs/roadmap/issues.md</code>.</p>
+  </div>
+</section>
+
+<section id="limits">
+  <div class="wrap">
+    <h2>Known limitations</h2>
+    <div class="cols">
+      <div class="card wine-top"><h3>Trust</h3><ul>
+        <li>Trusted local packages only: no isolation between packages, no per-package grants, no digests or signatures.</li>
+        <li>The local Match trusts the participant id on a command.</li>
+      </ul></div>
+      <div class="card wine-top"><h3>Not built</h3><ul>
+        <li>Remote multiplayer, invitations, reconnect.</li>
+        <li>Any Agora integration.</li>
+        <li>A second live host or a WebAssembly build.</li>
+        <li>A second storage or memory adapter.</li>
+        <li>In-room screens for memory inspection (command line only).</li>
+      </ul></div>
+      <div class="card"><h3>Built, not verified</h3><ul>
+        <li>Checkers and dominoes: rules tests pass and both run in headless captures of the application, but <strong>neither has been verified in windowed play</strong>.</li>
+        <li>Voice input (push-to-talk and local transcription): code exists, never run.</li>
+        <li>The cloud and command-line inference adapters: not exercised by the documentation build.</li>
+        <li>Frame time, latency and memory for one to four avatars on named hardware: not measured.</li>
+      </ul></div>
+      <div class="card wine-top"><h3>Known defects</h3><ul>
+        <li>During checkers the characters still speak backgammon-worded lines ("a cube decision", "a blot"): the personas have no vocabulary for other games yet.</li>
+        <li>The agent-facing <code>docs/security.md</code> section 5 describes an older inference default; the code selects no provider unless asked.</li>
+      </ul></div>
+      <div class="card dusk-top"><h3>Release hygiene</h3><ul>
+        <li>macOS only. Runs from a checkout; no packaged download.</li>
+        <li>Temporary upstream pins (see above).</li>
+        <li>No top-level licence file yet; manifests declare <code>MIT OR Apache-2.0</code>.</li>
+        <li>No continuous integration. A Pages workflow file for this site exists and has never been run.</li>
+      </ul></div>
+    </div>
+  </div>
+</section>
+
+</main>
+<footer class="site-footer">
+  <div class="points" aria-hidden="true"></div>
+  <div class="wrap foot">
+    <div>
+      <p class="wordmark">GamingDen</p>
+      <p>A PostScript game room in the PSCatLabs ecosystem. Development preview; not a stable release.</p>
+      <p class="fine">Built 2026-12-22 from the working tree. Engine <code>pscat</code> 0.8.0 (released crate); films <code>psanim</code> 0.3.0 (released).</p>
+    </div>
+    <div>
+      <h2>For people</h2>
+      <ul>
+        <li><a href="play.html">Play</a></li>
+        <li><a href="characters.html">Characters</a></li>
+        <li><a href="gallery.html">Gallery and films</a></li>
+        <li><a href="status.html">Status and roadmap</a></li>
+        <li><a href="https://github.com/ArtColony/GamingDen">Source on GitHub</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>For builders</h2>
+      <ul>
+        <li><a href="architecture.html">Architecture</a></li>
+        <li><a href="packages.html">Writing packages</a></li>
+        <li><a href="engineering.html">Engineering</a></li>
+        <li><a href="multiplayer-and-agora.html">Multiplayer and Agora</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>In the repository</h2>
+      <p class="fine">Agent-facing documents live in <code>docs/</code> (index: <code>docs/README.md</code>). The one place that says what works is <code>docs/STATUS.md</code>; this site's status tables are generated from it.</p>
+    </div>
+  </div>
+</footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+%!PS
+% films/actors.ps: four real Actors (sdk/actor.ps) from four real persona packages.
+%
+%   .tools/bin/psanim check --read-root . films/actors.ps
+%
+% Professor Quill, Sophia, Pekoe and Orbit are made from personas/<id>/persona.ps exactly
+% as the room makes them; each is an independent object with its own seed, blink, breath
+% and cue queue, ticked once per psanim `step`. The script below only sends the contract
+% messages of docs/contracts/social.md section 3: /perform, /cue, /look-at, /speak.
+% The spoken line is Pekoe's first authored /greet-new line. Its viseme list is written by
+% hand for this film in the shape the speech service returns ([ms /viseme] pairs); in the
+% application the list comes from the flite adapter's phoneme timings.
+% The flat backdrop and the caption are the film's own; everything else is the packages'.
+
+(films/common.ps) run
+
+/FmStage << /w 1280 /h 520 /rate 30
+  /draw { 0.13 0.10 0.14 setrgbcolor 0 0 w h rectfill
+          0.20 0.13 0.11 setrgbcolor 0 40 w 96 rectfill
+          0.72 0.55 0.25 setrgbcolor 0 134 w 2 rectfill } >> /new Surface send def
+/FmHolder << /actors FmStage /clock << /rate 30 >> /new Timeline send >> def
+FmStage /attach FmHolder /clock get send
+
+/FmIdsA [ (professor) (sophia) (pekoe) (orbit) ] def
+/FmDefs [ FmIdsA { FmPersona } forall ] def
+/FmCast [ 0 1 3 { /fm-i exch def
+  FmHolder FmDefs fm-i get [ 40 fm-i 310 mul add 96 290 290 ] 4100 fm-i 37 mul add FmActor
+} for ] def
+
+/FmGreeting FmDefs 2 get /greet-new 0 FmLine def
+/FmVisemes [ [0 /mid] [70 /EE] [200 /O] [330 /mid] [420 /EE] [560 /O] [700 /rest]
+  [860 /AA] [960 /MBP] [1040 /mid] [1130 /EE] [1260 /O] [1400 /rest]
+  [1560 /AA] [1650 /MBP] [1720 /AA] [1840 /mid] [1930 /EE] [2040 /O] [2160 /rest]
+  [2300 /AA] [2400 /mid] [2500 /AA] [2590 /FV] [2700 /mid] [2800 /EE] [2930 /AA] [3040 /mid] [3160 /rest] ] def
+
+/FmCue << /text (Four actors idle: each has its own seed, blink and breath) >> def
+/FmScript <<
+  45  { /ponder /perform FmCast 0 get send
+        FmCue /text (Professor Quill   /ponder /perform   \(an authored performance from his persona\)) put }
+  125 { /chuckle /perform FmCast 1 get send
+        200 300 /look-at FmCast 0 get send  500 300 /look-at FmCast 2 get send
+        FmCue /text (Sophia   /chuckle /perform   \(the others turn to look: /look-at\)) put }
+  185 { FmCast { /look-idle exch send } forall
+        800 300 /look-at FmCast 3 get send  800 300 /look-at FmCast 1 get send
+        /state /speaking 1 6 /cue FmCast 2 get send
+        << /text FmGreeting /duration 3200 /visemes FmVisemes /envelope [ ] >> /speak FmCast 2 get send
+        FmCue /text (Pekoe   /speak with a viseme list:   ) FmGreeting gd-concat put }
+  290 { /state /idle 1 10 /cue FmCast 2 get send
+        FmCast { /look-idle exch send } forall
+        /expression /surprised 1 36 /cue FmCast 3 get send  /gesture /tilt 0.8 30 /cue FmCast 3 get send
+        FmCue /text (Orbit   /expression /surprised 1 36 /cue   and   /gesture /tilt) put }
+  345 { /triumph /perform FmCast 0 get send  /greet /perform FmCast 2 get send
+        FmCue /text (Independent again: Quill /triumph, Pekoe /greet, the others idle) put }
+>> def
+/FmTick << /n 0 >> def
+
+<< /Size [1280 520] /Duration 13 /FPS 30 /StepRate 30 /Background [0.13 0.10 0.14] >> animation
+
+/step {
+  FmTick /n FmTick /n get 1 add put
+  /advance FmStage send
+  FmCast { 1 exch /tick exch send } forall
+  FmScript FmTick /n get known { FmScript FmTick /n get get exec } if
+} def
+
+/scene {
+  /paint FmStage send
+  gsave /Helvetica-Bold findfont 19 scalefont setfont 1 0.93 0.8 setrgbcolor
+  40 60 moveto FmCue /text get show grestore
+} def

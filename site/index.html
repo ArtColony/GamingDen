@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A game room, written in PostScript · GamingDen</title>
+<meta name="description" content="GamingDen is a social board-game room where people play backgammon against embodied AI characters and talk with them. A PostScript application on a small native host; development preview.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<script>
+(function(){var d=document.documentElement;d.classList.remove('no-js');
+try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttribute('data-theme',t);}catch(e){}})();
+</script>
+</head>
+<body class="page-index">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="site-header">
+  <div class="bar wrap">
+    <a class="brand" href="index.html" aria-label="GamingDen, overview">
+      <svg class="mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+        <rect x="2" y="2" width="36" height="36" rx="8" fill="#1f5a43" stroke="#d9a441" stroke-width="2"/>
+        <path d="M8 36 L13 14 L18 36 Z" fill="#8f3a33"/><path d="M22 36 L27 14 L32 36 Z" fill="#e6c99a"/>
+        <circle cx="13" cy="11" r="5" fill="#f3e6cf" stroke="#b9a37f" stroke-width="1"/>
+        <circle cx="27" cy="11" r="5" fill="#4a1714" stroke="#2b0d0b" stroke-width="1"/>
+      </svg>
+      <span class="wordmark">GamingDen</span>
+    </a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav id="site-nav" class="site-nav" aria-label="Site">
+      <ul>
+<li><a href="index.html" aria-current="page">Overview</a></li>
+<li><a href="play.html">Play</a></li>
+<li><a href="characters.html">Characters</a></li>
+<li><a href="architecture.html">Architecture</a></li>
+<li><a href="packages.html">Packages</a></li>
+<li><a href="engineering.html">Engineering</a></li>
+<li><a href="multiplayer-and-agora.html">Multiplayer &amp; Agora</a></li>
+<li><a href="status.html">Status</a></li>
+<li><a href="gallery.html">Gallery</a></li>
+      </ul>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="Colour theme: automatic. Change theme">
+      <span aria-hidden="true" class="theme-icon"></span><span class="theme-text">Auto</span>
+    </button>
+  </div>
+  <p class="preview-strip"><span class="wrap">Development preview 0.1.0 · trusted local packages only · no Agora integration · see <a href="status.html">Status</a> for what is verified</span></p>
+</header>
+<main id="main">
+<div class="page-head hero">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="kicker">GamingDen · development preview 0.1.0</p>
+      <h1>Do sit down. <em>The board has been waiting.</em></h1>
+      <p class="lede">A game room where people and embodied characters play board games, talk while they play, and come back to the same room later. Backgammon is the first game. Everything you see, and every rule behind it, is PostScript.</p>
+      <div class="cta-row">
+        <a class="button primary" href="play.html">Run it on your Mac</a>
+        <a class="button ghost" href="gallery.html">Screenshots and films</a>
+      </div>
+    </div>
+    <figure class="frame-fig">
+      <a href="assets/shots/den-opening.png"><img class="frame" src="assets/shots/den-opening.png" width="1280" height="800" alt="The GamingDen window: a walnut-panelled study at dusk with a backgammon board, Professor Quill the owl in a brass frame greeting the player, and Sophia in a smaller frame as spectator."></a>
+      <figcaption><span class="kind actual">actual screenshot</span> The Den as the application opens. The headline is Professor Quill's own first line, from <code>personas/professor/persona.ps</code>. <a href="gallery.html#shot-opening">How it was captured</a></figcaption>
+    </figure>
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+    <div class="cols">
+      <div class="card">
+        <h3>A room, not a chat window</h3>
+        <p>You visit a place: the Den at dusk, or the Terrace by the sea. Characters sit in their frames, watch the board, react to the dice and say things in their own voice. The game keeps going whether or not a language model or a voice is available.</p>
+      </div>
+      <div class="card felt-top">
+        <h3>PostScript first</h3>
+        <p>Rules, boards, rooms, characters, the social director and the user interface are PostScript packages. A small Rust host supplies the window, storage and services through five native operators. A new game or character is a directory, not a rebuild.</p>
+        <p><a href="architecture.html">How it is built</a></p>
+      </div>
+      <div class="card dusk-top">
+        <h3>A first application for Agora</h3>
+        <p>GamingDen is also how the PSCatLabs ecosystem is working out what a persistent, agent-friendly PostScript application needs from an operating environment. It runs standalone today; the path to Agora is a plan, not an integration.</p>
+        <p><a href="multiplayer-and-agora.html">Multiplayer and Agora</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="felt">
+  <div class="wrap cols-2">
+    <div>
+      <p class="kicker" style="color:#ffe1a0">A film of the product</p>
+      <h2>The same packages, played by a second host</h2>
+      <p>This is not a screen recording. The film loads the Den, the backgammon package, the personas and the transcript widget from the repository and plays them with the released <code>psanim</code> 0.3.0: a real seeded match, real authored lines, the characters' own animation. It is the working evidence that GamingDen's PostScript does not depend on its native host.</p>
+      <p class="fine">Who says which line when is scripted for the film; in the application the director decides. The film is silent. <a href="gallery.html#film-room">Details and the other films</a></p>
+    </div>
+    <figure class="shot actual">
+      <video controls muted playsinline preload="metadata" data-autoplay poster="assets/films/room-poster.png" aria-label="Film: the Den with the backgammon board playing itself while Professor Quill and Sophia speak in turn and their lines appear in the conversation panel.">
+        <source src="assets/films/room.mp4" type="video/mp4">
+      </video>
+      <figcaption><span class="kind actual">actual render (psanim film)</span> <code>films/room.ps</code>, 19 seconds. Plays muted when in view unless your system asks for reduced motion.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="journey">
+  <div class="wrap">
+    <p class="kicker">The flagship journey</p>
+    <h2>An evening, step by step, with its honest status</h2>
+    <p class="prose">The project is measured against one story: Jerome enters a favourite room; the Professor greets him and remembers a previous match; he picks backgammon; Sophia joins as spectator; dice and pieces animate; the characters talk; he saves and leaves; next day everything is still there; later a remote friend joins. Each step carries two lines. The first is the official status, copied at build time from <code>docs/STATUS.md</code>. The second is what was captured while making this site, with the picture.</p>
+    <ul class="legend" aria-label="Status legend">
+      <li><span class="badge verified">verified</span> evidence recorded in the ledger</li>
+      <li><span class="badge partial">partly</span> some of it</li>
+      <li><span class="badge unverified">not yet verified</span> no evidence recorded yet</li>
+      <li><span class="badge planned">not implemented</span> future work</li>
+    </ul>
+    <ol class="journey">
+<li class="step"><div class="step-id">J1</div><div class="step-body">
+<h3>Jerome enters a favourite room</h3>
+<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge unverified">not yet verified</span></p>
+<p class="step-seen"><span class="label">captured for this site</span> The application opens in the Den, headless. <a href="gallery.html#shot-opening">screenshot</a></p>
+</div></li>
+<li class="step"><div class="step-id">J2</div><div class="step-body">
+<h3>The Professor greets him</h3>
+<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge unverified">not yet verified</span></p>
+<p class="step-seen"><span class="label">captured for this site</span> An authored greeting appears in the transcript at start. <a href="gallery.html#shot-opening">screenshot</a></p>
+</div></li>
+<li class="step"><div class="step-id">J3</div><div class="step-body">
+<h3>The Professor remembers a previous match</h3>
+<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge unverified">not yet verified</span></p>
+<p class="step-seen"><span class="label">captured for this site</span> After a restart the Professor used a returning-player greeting with the player's name, and a user-fact memory was in the database. A reference to a previous <em>match result</em> was not captured here. <a href="gallery.html#shot-restored">screenshot</a></p>
+</div></li>
+<li class="step"><div class="step-id">J4</div><div class="step-body">
+<h3>Jerome selects backgammon</h3>
+<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge unverified">not yet verified</span></p>
+<p class="step-seen"><span class="label">captured for this site</span> The lobby lists games from package manifests; backgammon starts. <a href="gallery.html#shot-lobby">screenshot</a></p>
+</div></li>
+<li class="step"><div class="step-id">J5</div><div class="step-body">
+<h3>Sophia joins as spectator</h3>
+<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge unverified">not yet verified</span></p>
+<p class="step-seen"><span class="label">captured for this site</span> Sophia is present in a spectator frame from the start; there is no separate joining moment yet. <a href="gallery.html#shot-opening">screenshot</a></p>
+</div></li>
+<li class="step"><div class="step-id">J6</div><div class="step-body">
+<h3>Dice and pieces animate</h3>
+<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge unverified">not yet verified</span></p>
+<p class="step-seen"><span class="label">captured for this site</span> Dice and checker animation by the real presentation, here under psanim. <a href="gallery.html#film-dice">film</a></p>
+</div></li>
+<li class="step"><div class="step-id">J7</div><div class="step-body">
+<h3>Characters converse naturally</h3>
+<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge unverified">not yet verified</span></p>
+<p class="step-seen"><span class="label">captured for this site</span> Typed input and a reply path work headless, with the <em>fake</em> inference adapter only. No conversation with a real model was run for this site. <a href="gallery.html#shot-talk">screenshot</a></p>
+</div></li>
+<li class="step"><div class="step-id">J8</div><div class="step-body">
+<h3>Jerome saves and exits</h3>
+<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge unverified">not yet verified</span></p>
+<p class="step-seen"><span class="label">captured for this site</span> A scripted session stored its snapshot and the process ended. <a href="gallery.html#shot-restored">how</a></p>
+</div></li>
+<li class="step"><div class="step-id">J9</div><div class="step-body">
+<h3>Next day the room, board and relationships restore</h3>
+<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge unverified">not yet verified</span></p>
+<p class="step-seen"><span class="label">captured for this site</span> A second process restored position, transcript and greeting from the same data directory (minutes later, not a day). <a href="gallery.html#shot-restored">screenshot</a></p>
+</div></li>
+<li class="step"><div class="step-id">J10</div><div class="step-body">
+<h3>Later a remote human joins and the group continues</h3>
+<p class="step-status"><span class="label">docs/STATUS.md</span> <span class="badge unverified">not yet verified</span></p>
+<p class="step-seen"><span class="label">design only</span> No remote play exists. The design is on the multiplayer page. <a href="multiplayer-and-agora.html#multiplayer">design</a></p>
+</div></li>
+</ol>
+    <p class="fine" style="margin-top:1.2rem">The ledger was still being filled in when this site was built. The integration lead's own list of what has been verified, and what has not, is on the <a href="status.html#lead-note">Status page</a>.</p>
+  </div>
+</section>
+
+<section class="walnut">
+  <div class="wrap cols-2">
+    <figure class="shot actual">
+      <a href="assets/shots/terrace-midgame.png"><img loading="lazy" src="assets/shots/terrace-midgame.png" width="1280" height="800" alt="A bright seaside terrace with a cream, teal and coral backgammon board a few turns into a game."></a>
+      <figcaption><span class="kind actual">actual screenshot</span> The Terrace: another room package and board theme, the same game and characters.</figcaption>
+    </figure>
+    <div>
+      <h2>What is here today</h2>
+      <ul>
+        <li><strong>Backgammon</strong> with the full rules: opening roll, maximum dice use, bar, bearing off, the doubling cube, match scoring with Crawford. Checked against an independent oracle. <a href="engineering.html#rules">How</a></li>
+        <li><strong>Two rooms</strong>, the Den and the Terrace, and three board themes.</li>
+        <li><strong>Six characters</strong> with their own faces, voices, authored lines and playing styles. <a href="characters.html">Meet them</a></li>
+        <li><strong>Conversation</strong> typed at the table, answered by authored lines always and by a model when you choose a provider. Nothing leaves the machine by default.</li>
+        <li><strong>Save and resume</strong>: the match, the transcript and what a character was told survive a restart.</li>
+      </ul>
+      <h3>What is not</h3>
+      <ul>
+        <li>No remote multiplayer. No Agora integration. Voice input has code and has never been run.</li>
+        <li>Packages are <strong>trusted local code only</strong>: do not install one you have not read. <a href="engineering.html#security">Why</a></li>
+        <li>It is a macOS development preview with temporary upstream pins, not a release. <a href="status.html">Status</a></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Where to go next</h2>
+    <div class="cols">
+      <div class="card"><h3><a href="play.html">Play</a></h3><p>Set up, controls, talking to characters, rooms and opponents, model and speech providers, saving.</p></div>
+      <div class="card felt-top"><h3><a href="characters.html">Characters</a></h3><p>The cast, how an actor moves and speaks, how the director keeps talk bounded, what is remembered and how to delete it.</p></div>
+      <div class="card wine-top"><h3><a href="packages.html">Packages</a></h3><p>Write a game, a persona, a room or a policy. Manifests and code from the real packages.</p></div>
+      <div class="card"><h3><a href="architecture.html">Architecture</a></h3><p>What is PostScript and what is Rust, the five operators, how one move travels, the measured language breakdown.</p></div>
+      <div class="card dusk-top"><h3><a href="engineering.html">Engineering</a></h3><p>Rules verification, tests, and the security model stated plainly.</p></div>
+      <div class="card felt-top"><h3><a href="status.html">Status</a></h3><p>What is verified and what is planned, generated from the project's ledger; exact versions and pins; roadmap.</p></div>
+    </div>
+  </div>
+</section>
+
+</main>
+<footer class="site-footer">
+  <div class="points" aria-hidden="true"></div>
+  <div class="wrap foot">
+    <div>
+      <p class="wordmark">GamingDen</p>
+      <p>A PostScript game room in the PSCatLabs ecosystem. Development preview; not a stable release.</p>
+      <p class="fine">Built 2026-12-22 from the working tree. Engine <code>pscat</code> 0.8.0 (released crate); films <code>psanim</code> 0.3.0 (released).</p>
+    </div>
+    <div>
+      <h2>For people</h2>
+      <ul>
+        <li><a href="play.html">Play</a></li>
+        <li><a href="characters.html">Characters</a></li>
+        <li><a href="gallery.html">Gallery and films</a></li>
+        <li><a href="status.html">Status and roadmap</a></li>
+        <li><a href="https://github.com/ArtColony/GamingDen">Source on GitHub</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>For builders</h2>
+      <ul>
+        <li><a href="architecture.html">Architecture</a></li>
+        <li><a href="packages.html">Writing packages</a></li>
+        <li><a href="engineering.html">Engineering</a></li>
+        <li><a href="multiplayer-and-agora.html">Multiplayer and Agora</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>In the repository</h2>
+      <p class="fine">Agent-facing documents live in <code>docs/</code> (index: <code>docs/README.md</code>). The one place that says what works is <code>docs/STATUS.md</code>; this site's status tables are generated from it.</p>
+    </div>
+  </div>
+</footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

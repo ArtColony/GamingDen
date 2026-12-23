@@ -1,0 +1,9 @@
+# In the lobby (opened by the Games button): choose the room card "The Terrace", then Play.
+# Stage units, y up. Card and button positions are those of app.ps `open-lobby`.
+{"Name": "Down", "X": 337, "Y": 513, "Button": 0}
+{"Name": "Up", "X": 337, "Y": 513, "Button": 0}
+{"Name": "Tick", "ticks": 1}
+{"Name": "Tick", "ticks": 1}
+{"Name": "Tick", "ticks": 1}
+{"Name": "Down", "X": 184, "Y": 128, "Button": 0}
+{"Name": "Up", "X": 184, "Y": 128, "Button": 0}

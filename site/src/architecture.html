@@ -1,0 +1,186 @@
+<!-- title: Architecture -->
+<!-- description: Why GamingDen is a PostScript application on a small native host, its components, data flow, layers, persistence and the measured language breakdown. -->
+<div class="page-head">
+  <div class="wrap">
+    <p class="kicker">Architecture</p>
+    <h1>A PostScript application on a small native host</h1>
+    <p class="lede">One process, one persistent interpreter, one thread running PostScript. The host supplies mechanisms; everything that makes it GamingDen is a PostScript package.</p>
+    <ul class="toc">
+      <li><a href="#why">Why PostScript first</a></li><li><a href="#components">Components</a></li><li><a href="#boundary">The boundary</a></li>
+      <li><a href="#flow">Data flow</a></li><li><a href="#layers">Layers</a></li><li><a href="#persistence">Persistence</a></li>
+      <li><a href="#hosts">Hosts</a></li><li><a href="#language">Language breakdown</a></li>
+    </ul>
+  </div>
+</div>
+
+<section id="why">
+  <div class="wrap cols-2">
+    <div class="prose">
+      <h2>Why PostScript first</h2>
+      <p>GamingDen is meant to be a <em>downloadable application on a reusable runtime</em>, not a native program with scripted graphics. The test is simple: installing a new game, character, room, board theme or social policy must not require recompiling anything.</p>
+      <p>So the rules, legal-move generation, scoring, strategies, rendering, hit-testing, widgets, animation choreography, the pose of every face, the room director and the prompt it assembles are all PostScript. Rust is used where a program cannot be trusted to police itself or cannot reach: running and budgeting the interpreter, the window, pixel buffers, durable storage, child processes for speech and model calls.</p>
+      <p>The cost is accepted knowingly: a weaker random generator than a native one (so replays never depend on the interpreter's own), verbose string handling in the director, a PostScript port of psavatar's pose evaluator to maintain. Each such choice is in the decision log (<code>docs/decisions/README.md</code>).</p>
+    </div>
+    <div>
+      <div class="card felt-top">
+        <h3>What it buys</h3>
+        <ul>
+          <li>A package is a directory with a manifest. No build step, no plugin ABI.</li>
+          <li>The same code runs under three hosts: the native window, plain <code>pscat</code> for tests, and <code>psanim</code> for films.</li>
+          <li>The application is written against a contract, not against SQLite, a model endpoint or a window system. That is what a later move onto Agora needs.</li>
+        </ul>
+      </div>
+      <div class="card wine-top" style="margin-top:1.2rem">
+        <h3>What it does not buy (yet)</h3>
+        <ul>
+          <li>Isolation between packages. One interpreter means one trust domain. <a href="engineering.html#security">Security</a></li>
+          <li>Independence from unreleased upstream code: four PSCat libraries and the character packages are vendored at recorded commits. <a href="status.html#compat">Pins</a></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="components" class="walnut">
+  <div class="wrap">
+    <h2>Components</h2>
+    <figure class="diagram">
+      <img src="assets/diagrams/components.svg" width="1000" height="640" alt="Diagram. The outer box is gdhost, the native Rust host, with window and input, layer compositor and budgets. Inside it is one persistent PSCat 0.8.0 interpreter holding app.ps, the sdk libraries (kernel, ui, pkboardgame, actor, director, memory, characters), the packages (games, personas, rooms, policies, cast) and vendored libraries. Below the interpreter is the runtime contract with five native operators: gd.request, gd.cancel, gd.damage, gd.log, gd.quit. Below that, services on host worker threads: storage, memory, inference, speech, audio, catalog, clock.">
+      <figcaption><span class="kind concept">conceptual illustration</span> Drawn in PostScript (<code>site/diagrams/components.ps</code>) and rendered by PSCat. A picture of the design, not a capture of the program.</figcaption>
+    </figure>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Components">
+      <table>
+        <caption>Who does what</caption>
+        <thead><tr><th scope="col">Component</th><th scope="col">Language</th><th scope="col">Role</th></tr></thead>
+        <tbody>
+          <tr><td><code>gdhost</code> (<code>host/</code>)</td><td>Rust</td><td>Runs the interpreter under step, time and memory budgets; window and input; composites layers; SQLite; service workers; validates manifests</td></tr>
+          <tr><td><code>app.ps</code></td><td>PostScript</td><td>The shell: stage, layers, lobby, room, cast, the match pump, save and restore</td></tr>
+          <tr><td><code>sdk/kernel.ps</code>, <code>sdk/base.ps</code></td><td>PostScript</td><td>Service calls (<code>gd-call</code>), topics, the catalog and package loading; stand-ins for the native operators when there is no host</td></tr>
+          <tr><td><code>sdk/pkboardgame.ps</code></td><td>PostScript</td><td><code>Match</code>, the authority: validates commands, applies actions, draws and records chance, logs, snapshots, replays</td></tr>
+          <tr><td><code>sdk/ui.ps</code></td><td>PostScript</td><td>Buttons, transcript, text input, on PSCat's canvas and events libraries</td></tr>
+          <tr><td><code>sdk/actor.ps</code>, <code>sdk/director.ps</code>, <code>sdk/memory.ps</code>, <code>sdk/characters.ps</code></td><td>PostScript</td><td>Live actors; who speaks and how, within budgets; memory records and recall; durable character instances</td></tr>
+          <tr><td><code>games/</code> <code>personas/</code> <code>rooms/</code> <code>policies/</code></td><td>PostScript + a manifest</td><td>Packages: a game definition with strategies and a presentation; a persona; a room; a director policy</td></tr>
+          <tr><td><code>lib/</code>, three of <code>cast/</code></td><td>PostScript (vendored)</td><td>PSCat's <code>oop canvas events timeline</code> libraries; psavatar's drawing library and character packages</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="boundary">
+  <div class="wrap cols-2">
+    <div class="prose">
+      <h2>The host and service boundary</h2>
+      <p>The whole native surface is <strong>five operators</strong>. Adding a sixth needs a written decision.</p>
+      <dl class="keys">
+        <dt><code>gd.request</code></dt><dd>Start an asynchronous service call on a host thread; returns an id. The answer arrives later as a <code>/Service</code> event.</dd>
+        <dt><code>gd.cancel</code></dt><dd>Cancel a request (and kill its child process, if any).</dd>
+        <dt><code>gd.damage</code></dt><dd>Mark a layer stale so the host repaints it.</dd>
+        <dt><code>gd.log</code></dt><dd>A diagnostic line.</dd>
+        <dt><code>gd.quit</code></dt><dd>Ask the host to save and close.</dd>
+      </dl>
+      <p>In the other direction the host calls a handful of PostScript procedures the application defines: <code>gd-init</code> once with a config dict (catalog, snapshot, arguments), <code>gd-dispatch</code> once per event, <code>gd-paint</code> once per damaged layer, <code>gd-save</code> for a plain-data snapshot.</p>
+      <p>Seven services sit behind <code>gd.request</code>: <code>storage</code>, <code>memory</code>, <code>inference</code>, <code>speech</code>, <code>audio</code>, <code>catalog</code>, <code>clock</code> (plus a test-only <code>debug</code> service that is refused unless asked for). Only <em>plain data</em> crosses: numbers, booleans, strings, names, arrays, dictionaries; never a procedure or an object. More than 32 requests in flight are refused; each has a timeout.</p>
+      <p>Because application code calls <code>gd-call</code> and receives events, <em>which</em> implementation answers is the host's business. That seam is used three ways already: real adapters in the window, deterministic fakes in headless runs, and PostScript stand-ins that answer "unavailable" under plain <code>pscat</code> and <code>psanim</code>.</p>
+    </div>
+    <div>
+      <p class="fine">A service call in the shell: ask the host for the wall clock; the callback runs when the <code>/Service</code> event arrives.</p>
+      <!--code:app.ps@^/refresh-clock+5-->
+      <div class="note">
+        <h4>Process model in five lines</h4>
+        <ul>
+          <li>Main thread: OS input becomes event dicts; a <code>/Tick</code> at 30 Hz; one <code>gd-dispatch</code> per event under a budget (200 M steps, 2 s).</li>
+          <li>Workers: one request, one unit of work (a SQLite call, an HTTP call, a speech process). A worker never touches the interpreter.</li>
+          <li>No PostScript concurrency: handlers run to completion; long work is a service request or spread over ticks by a timeline.</li>
+          <li>After the queue drains, damaged layers are repainted and composited.</li>
+          <li>An error escaping a handler is logged, the stacks are cleared and the loop continues.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="flow" class="walnut">
+  <div class="wrap">
+    <h2>Data flow: one human move</h2>
+    <figure class="diagram">
+      <img loading="lazy" src="assets/diagrams/move-flow.svg" width="1000" height="520" alt="Diagram in two rows. Top row: 1, the host sends pointer events through gd-dispatch; 2, the presentation hit-tests, highlights legal targets and builds an action dict; 3, the room shell wraps it as a command with by, action, expect and key; 4, Match submit, the authority, checks the key, the seat, the expected version, that the game is not over, whose turn it is and that the action is legal, then applies it, logs it and increments the version. Bottom row: the log entry goes to four listeners: the presentation's on-event starts a tween; a room log, which is designed but not written by the 0.1 shell; the director may react; and the next actor is driven, chance or a character's strategy.">
+      <figcaption><span class="kind concept">conceptual illustration</span> <code>site/diagrams/move-flow.ps</code>. Steps 4 and 5 are the only place game state changes. The separate room log is in the contract and not yet in the shell: today the match log inside the snapshot is the durable record.</figcaption>
+    </figure>
+    <div class="cols">
+      <div class="card"><h3>Authority</h3><p><code>Match /submit</code> is the single writer. A presentation only proposes an action that is an element of the legal list it was given; it does not change its own picture until the event comes back.</p></div>
+      <div class="card felt-top"><h3>Observations</h3><p>Strategies, presentations and the text handed to a language model are built from <code>/observe</code> for a seat or the spectator, never from the state. Hidden information cannot leak through a view that never had it.</p></div>
+      <div class="card dusk-top"><h3>A character's reply</h3><p>Typing reaches the director, which selects a speaker, checks budgets, recalls notes, assembles a prompt and requests inference and then speech, all asynchronously. The match keeps accepting commands throughout.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="layers">
+  <div class="wrap cols-2">
+    <figure class="diagram">
+      <img loading="lazy" src="assets/diagrams/layers.svg" width="1000" height="470" alt="Diagram: five stacked sheets from front to back: ui (buttons, transcript, text input, lobby), actors (every avatar), board (checkers, dice, cube, highlights), board-bg (the board's static art) and room (the room's art), each with what causes it to repaint.">
+      <figcaption><span class="kind concept">conceptual illustration</span> <code>site/diagrams/layers.ps</code>. Layer names are <code>/gd-layers</code> in <code>app.ps</code>.</figcaption>
+    </figure>
+    <div class="prose">
+      <h2>Layers</h2>
+      <p>PSCat has no retained canvases by design, and repainting a whole illustrated room for every blink would be wasteful. So the application declares named layers and the host keeps a pixel buffer for each. PostScript marks a layer stale with <code>gd.damage</code>; the host calls <code>gd-paint</code> for that layer only and composites.</p>
+      <p>The shell declares five: the room's art, the board's static art, the moving parts of the board, the actors, and the user interface. Painting is pure: it runs between <code>save</code> and <code>restore</code>, so nothing a paint changes survives. State changes happen only in dispatch.</p>
+      <p>Hit-testing does not depend on layers: PSCat's canvas tree routes pointer events to the canvas under the pointer, in PostScript.</p>
+      <p class="fine">The agent-facing overview still lists four layers; the code has five (<code>/board-bg</code> was split out so a move repaints only what moves). The code is right.</p>
+    </div>
+  </div>
+</section>
+
+<section id="persistence" class="felt">
+  <div class="wrap">
+    <h2>Persistence</h2>
+    <div class="cols-2">
+      <div class="prose">
+        <p>What is saved is <strong>explicit plain data with a schema number</strong>, never an interpreter heap, and nothing saved is ever executed. Code is reloaded from the packages; data is handed back to it.</p>
+        <p>On restore the host gives the last snapshot to <code>gd-init</code>. The shell re-enters the room, loads the packages by id, restores the <code>Match</code>, and the presentation sets the picture from the observation with no animation. A match can also be <em>replayed</em> from its configuration, seats and log alone, forcing each recorded chance outcome; the result must equal the stored state.</p>
+      </div>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="What is stored">
+        <table>
+          <caption>What is stored, and where</caption>
+          <thead><tr><th scope="col">Data</th><th scope="col">Form</th><th scope="col">Store</th></tr></thead>
+          <tbody>
+            <tr><td>Application snapshot</td><td>Dict from <code>gd-save</code>: user, room, opponent, character instances, the match snapshot, the transcript</td><td>SQLite, as JSON</td></tr>
+            <tr><td>Match</td><td>Config, seed, generator state, state, version, the log with every recorded die, seats, idempotency keys</td><td>Inside the snapshot</td></tr>
+            <tr><td>Character instances</td><td>Id, persona and version, memory namespace, relationship counters</td><td><code>storage</code>, namespace <code>characters</code></td></tr>
+            <tr><td>Memories</td><td>Records with owner, kind, subject, text, importance, visibility, provenance</td><td><code>memory</code> service (SQLite with full-text search)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="hosts">
+  <div class="wrap">
+    <h2>One application, several hosts</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Hosts">
+      <table>
+        <caption>Where the same PostScript runs</caption>
+        <thead><tr><th scope="col">Host</th><th scope="col">Operators</th><th scope="col">Services</th><th scope="col">Used for</th></tr></thead>
+        <tbody>
+          <tr><td><code>gdhost run</code></td><td>native</td><td>live adapters</td><td>The product: the window</td></tr>
+          <tr><td><code>gdhost shot</code>, <code>script</code>, <code>bench</code></td><td>native</td><td>deterministic fakes unless <code>--live-services</code></td><td>Headless tests and the screenshots on this site</td></tr>
+          <tr><td>plain <code>pscat --headless</code> (0.8.0)</td><td>PostScript stand-ins</td><td>every request answers "unavailable" on the next tick</td><td>Unit tests of rules, kernel, director, actor</td></tr>
+          <tr><td><code>psanim</code> 0.3.0</td><td>PostScript stand-ins</td><td>as plain <code>pscat</code></td><td>The films on this site</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="prose">The last row was exercised for this site: four films load <code>sdk/</code>, <code>lib/</code>, the backgammon package, both rooms and five personas under the released psanim CLI, one psanim <code>step</code> per tick, with no change to any of that code. psanim is not the live host because a psanim movie cannot register host operators, so it cannot carry the service bridge. A WebAssembly host or a second <em>live</em> host has not been tried.</p>
+  </div>
+</section>
+
+<section id="language" class="walnut">
+  <div class="wrap">
+    <h2>Language breakdown, measured</h2>
+    <p class="prose">INIT asks the project to aim for roughly three quarters PostScript and to report the actual numbers. These are counted from the working tree each time the site is built.</p>
+    <div class="note">
+      <!--gen:language-->
+    </div>
+    <p class="prose">Read honestly: <strong>the 75 / 20 / 5 direction is not met on the implementation alone</strong>. Without tests the split is about two thirds PostScript and just under a third Rust, because the host is not small: SQLite storage and memory with full-text search, four inference adapters (a local or OpenAI-compatible endpoint, Anthropic, the <code>claude</code> command line, a fake), speech through <code>flite</code> or <code>say</code> with a timed fallback, a windowed mode and headless modes, manifest validation and the plain-data codec. Counting tests, most of which are PostScript, the Rust share falls to about a fifth. The ordinary game packages do meet the 90 to 100% target: apart from a manifest and one shell script they are PostScript only. The figures above are measured at every build and will move as the tree does.</p>
+  </div>
+</section>

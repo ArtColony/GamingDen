@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Engineering · GamingDen</title>
+<meta name="description" content="How GamingDen&#x27;s backgammon rules are verified against an independent oracle, the test suites, performance measurements, and the security and trust model stated plainly.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<script>
+(function(){var d=document.documentElement;d.classList.remove('no-js');
+try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttribute('data-theme',t);}catch(e){}})();
+</script>
+</head>
+<body class="page-engineering">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="site-header">
+  <div class="bar wrap">
+    <a class="brand" href="index.html" aria-label="GamingDen, overview">
+      <svg class="mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+        <rect x="2" y="2" width="36" height="36" rx="8" fill="#1f5a43" stroke="#d9a441" stroke-width="2"/>
+        <path d="M8 36 L13 14 L18 36 Z" fill="#8f3a33"/><path d="M22 36 L27 14 L32 36 Z" fill="#e6c99a"/>
+        <circle cx="13" cy="11" r="5" fill="#f3e6cf" stroke="#b9a37f" stroke-width="1"/>
+        <circle cx="27" cy="11" r="5" fill="#4a1714" stroke="#2b0d0b" stroke-width="1"/>
+      </svg>
+      <span class="wordmark">GamingDen</span>
+    </a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav id="site-nav" class="site-nav" aria-label="Site">
+      <ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="play.html">Play</a></li>
+<li><a href="characters.html">Characters</a></li>
+<li><a href="architecture.html">Architecture</a></li>
+<li><a href="packages.html">Packages</a></li>
+<li><a href="engineering.html" aria-current="page">Engineering</a></li>
+<li><a href="multiplayer-and-agora.html">Multiplayer &amp; Agora</a></li>
+<li><a href="status.html">Status</a></li>
+<li><a href="gallery.html">Gallery</a></li>
+      </ul>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="Colour theme: automatic. Change theme">
+      <span aria-hidden="true" class="theme-icon"></span><span class="theme-text">Auto</span>
+    </button>
+  </div>
+  <p class="preview-strip"><span class="wrap">Development preview 0.1.0 · trusted local packages only · no Agora integration · see <a href="status.html">Status</a> for what is verified</span></p>
+</header>
+<main id="main">
+<div class="page-head">
+  <div class="wrap">
+    <p class="kicker">Engineering</p>
+    <h1>How we know, and what we do not</h1>
+    <p class="lede">Rules checked against an implementation written blind. Tests that run without a window. A security model that says where it stops.</p>
+    <ul class="toc">
+      <li><a href="#rules">Rules verification</a></li><li><a href="#tests">Test suites</a></li><li><a href="#second-host">A second host</a></li>
+      <li><a href="#performance">Performance</a></li><li><a href="#security">Security and trust</a></li>
+    </ul>
+  </div>
+</div>
+
+<section id="rules">
+  <div class="wrap cols-2">
+    <div class="prose">
+      <h2>Rules verification</h2>
+      <p>Backgammon's move rules are easy to get subtly wrong: you must use both dice when you can, the higher one when only one can be played, doubles up to four times, entry from the bar first, exact or highest-point bearing off. The PostScript rules engine (<code>games/backgammon/rules.ps</code>) answers one question for every position: the set of positions reachable by a maximal legal turn.</p>
+      <p>An <strong>independent oracle</strong> answers the same question. It is a Python program written <em>without reading the PostScript rules</em>, from the US Backgammon Federation rules and the state schema, by brute force: enumerate every way to play the dice step by step, keep the longest turns, apply the higher-die rule. Independence is the point; it is never shipped or loaded by the application.</p>
+      <p>The corpus is <strong>3436 positions</strong>: hand-written named edge cases for both seats (each with hand-computed expected turns), the start position with all 21 rolls, positions met in random self-play under mixed policies, and random positions including bear-off and heavy-bar cases that need not be reachable. The generator also checks the oracle against itself: mirror symmetry between seats and independence of dice order.</p>
+      <p>The differential test compares, position by position, the two sets of resulting positions. It passes with zero mismatches (run again while building this site; the integration lead reports the same). Scoring is checked separately on 26 finished games labelled by hand: single, gammon, backgammon.</p>
+<pre tabindex="0" class="sh"><code>bash tests/oracle/run-diff.sh     # the differential test
+bash tests/run-rules.sh           # every rules test of every game package</code></pre>
+    </div>
+    <div>
+      <div class="card felt-top">
+        <h3>What the headless rules tests cover</h3>
+        <ul>
+          <li>Opening roll and first position; maximum dice use and the higher-die rule; doubles; hits; bar entry; blocked points; bearing off; pip counts.</li>
+          <li>The doubling cube; single, gammon and backgammon; match play; the Crawford game; a money game.</li>
+          <li><strong>Closure:</strong> every legal step really begins a maximal turn, checked over seeded playouts.</li>
+          <li><strong>The Match:</strong> who may act, every refusal (<code>/not-seated</code>, <code>/not-your-turn</code>, <code>/illegal</code>, <code>/stale</code>, <code>/terminal</code>), idempotency keys, forced and drawn chance, the log, snapshot, restore and <strong>replay</strong> to an identical state.</li>
+          <li>Whole matches between strategies, to completion, deterministic for a seed.</li>
+        </ul>
+      </div>
+      <div class="card dusk-top" style="margin-top:1.2rem">
+        <h3>Variant implemented</h3>
+        <p>Standard backgammon, match play to a chosen length or a money game. Doubling cube with ownership; Crawford rule. Not implemented: Jacoby rule, beavers, automatic doubles.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="tests" class="walnut">
+  <div class="wrap">
+    <h2>Test suites</h2>
+    <p class="prose">Most of the system is tested without a window: the PostScript suites run under the plain <code>pscat</code> 0.8.0 CLI, and the host has deterministic headless modes in which time advances only with tick events and the services are fakes. Results below are from a run made while building this site; they are a snapshot of a working tree other people were editing, not a release sign-off. The official record is <a href="status.html#suites">the ledger</a>.</p>
+    <figure class="code"><figcaption><span class="kind actual">actual output</span> Run 2026-12-22 19:22 on the working tree, Darwin arm64, pscat 0.8.0 <span class="how"><span class="label">Produced by</span> <code>scripts/build-site.sh --tests</code></span></figcaption><pre tabindex="0" class="tests"><code>$ bash tests/run-rules.sh
+ok    sdk/tests/test-pkboardgame.ps                  PASS 8/8 (71 assertions)
+ok    games/backgammon/tests/test-cube.ps            PASS 10/10 (115 assertions)
+ok    games/backgammon/tests/test-legal-closure.ps   PASS 5/5 (129 assertions)
+ok    games/backgammon/tests/test-match.ps           PASS 9/9 (115 assertions)
+ok    games/backgammon/tests/test-moves.ps           PASS 19/19 (174 assertions)
+ok    games/backgammon/tests/test-opening.ps         PASS 7/7 (82 assertions)
+ok    games/backgammon/tests/test-playout.ps         PASS 7/7 (2871 assertions)
+ok    games/checkers/tests/test-board.ps             PASS 9/9 (268 assertions)
+ok    games/checkers/tests/test-match.ps             PASS 5/5 (91 assertions)
+ok    games/checkers/tests/test-perft.ps             PASS 3/3 (16 assertions)
+ok    games/checkers/tests/test-playout.ps           PASS 9/9 (894 assertions)
+ok    games/checkers/tests/test-rules.ps             PASS 18/18 (186 assertions)
+ok    games/dominoes/tests/test-deal.ps              PASS 7/7 (1696 assertions)
+ok    games/dominoes/tests/test-hidden.ps            PASS 4/4 (51 assertions)
+ok    games/dominoes/tests/test-match.ps             PASS 7/7 (111 assertions)
+ok    games/dominoes/tests/test-play.ps              PASS 9/9 (124 assertions)
+ok    games/dominoes/tests/test-playout.ps           PASS 6/6 (47 assertions)
+ok    games/backgammon/tests/data/positions-sample.ps dump matches the recorded output
+RESULT: PASS (18 of 18)
+$ bash tests/oracle/run-diff.sh
+positions compared: 3436 of 3436 expected
+mismatching: 0 (of which same set but order/duplicates differ: 0)
+RESULT: PASS
+$ bash tests/actor/run.sh
+ok    determinism (5 checks)
+ok    idle (13 checks)
+ok    cues (37 checks)
+ok    speech (30 checks)
+ok    quartet (20 checks)
+ok    personas (8 checks)
+RESULT: PASS
+$ bash tests/social/run.sh
+ok    characters_test.ps (37 checks)
+ok    memory_test.ps (65 checks)
+ok    prompt_test.ps (41 checks)
+ok    floor_test.ps (39 checks)
+ok    budget_test.ps (23 checks)
+ok    services_test.ps (54 checks)
+ok    policy_test.ps (33 checks)
+ok    integration_test.ps (17 checks)
+RESULT: PASS
+$ .tools/bin/pscat --read-root . --headless tests/personas/check.ps
+RESULT PASS
+$ .tools/bin/pscat --read-root . --headless tests/sdk/kernel_test.ps
+RESULT: PASS
+$ (cd host &amp;&amp; cargo test)
+test result: ok. 39 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.54s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s</code></pre></figure>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Test suites">
+      <table>
+        <caption>The suites and what they cover <span class="src">Commands from <code>docs/testing.md</code></span></caption>
+        <thead><tr><th scope="col">Suite</th><th scope="col">Command</th><th scope="col">Covers</th></tr></thead>
+        <tbody>
+          <tr><td>Rules</td><td><code>bash tests/run-rules.sh</code></td><td>The game SDK and every game package's rules tests</td></tr>
+          <tr><td>Rules oracle</td><td><code>bash tests/oracle/run-diff.sh</code></td><td>Backgammon legal turns against the independent Python oracle</td></tr>
+          <tr><td>Actor</td><td><code>bash tests/actor/run.sh</code></td><td>Determinism for a seed, idle motion, cues, speech and visemes, four actors at once, personas on actors</td></tr>
+          <tr><td>Social</td><td><code>bash tests/social/run.sh</code></td><td>Character instances, memory records, prompt assembly, the floor, budgets, behaviour when services fail, policy overrides; on a scripted host written in PostScript</td></tr>
+          <tr><td>Personas</td><td><code>.tools/bin/pscat --read-root . --headless tests/personas/check.ps</code></td><td>Every persona package against the contract</td></tr>
+          <tr><td>Kernel</td><td><code>.tools/bin/pscat --read-root . --headless tests/sdk/kernel_test.ps</code></td><td>Service calls, stand-ins, topics, catalog and package loading</td></tr>
+          <tr><td>Host</td><td><code>(cd host &amp;&amp; cargo test)</code></td><td>Lifecycle, snapshot across processes, budgets, read roots, services (capability, backpressure, timeout, cancel), storage, memory, manifests, plain-data codec, layers, headless modes</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="second-host">
+  <div class="wrap cols-2">
+    <div class="prose">
+      <h2>A second host, for real: the films</h2>
+      <p>The claim "the PostScript does not depend on the native host" is easy to write and easy to get wrong. The films on this site test it. Each is a short psanim movie source (<code>films/*.ps</code>) that loads the repository's own <code>sdk/</code>, vendored <code>lib/</code>, the backgammon package, the room packages and the personas, and plays them with the <strong>released</strong> psanim 0.3.0 command-line tool, which embeds PSCat 0.8.0. One psanim <code>step</code> is one 30 Hz tick; the scene is the packages' own paint.</p>
+      <p><strong>Result:</strong> no change to <code>sdk/</code>, <code>lib/</code>, <code>games/</code>, <code>rooms/</code>, <code>personas/</code> or <code>cast/</code> was needed, and <code>psanim check</code> reports no problems for all four films. The object, canvas, events and timeline libraries from PSCat's main branch, GamingDen's Match, the backgammon presentation with its tweens, the transcript widget and four simultaneous actors all ran as written.</p>
+      <p>Two things to know when doing this, neither a defect: psanim has words of its own (<code>now</code>, <code>frame</code>, <code>step</code>, <code>clock</code>, <code>width</code>, <code>wait</code>…), so film-level names are prefixed; and setup code before <code>animation</code> runs twice, so it must be safe to repeat. The package code met both without being written for psanim.</p>
+      <p class="fine">Limits of the evidence: services are stand-ins under psanim (no storage, no inference, no sound), the director is not loaded in the films, and input events are not fed. It shows the rules, presentation, actors and widgets are host-independent; it does not show a second <em>interactive</em> host.</p>
+    </div>
+    <figure class="shot actual">
+      <video controls muted playsinline preload="metadata" data-autoplay poster="assets/films/dice-and-moves-poster.png" aria-label="Film: dice tumble onto the board and checkers slide between points as two strategies play.">
+        <source src="assets/films/dice-and-moves.mp4" type="video/mp4">
+      </video>
+      <figcaption><span class="kind actual">actual render (psanim film)</span> <code>films/dice-and-moves.ps</code>: a seeded Match, two strategies, the real presentation. <a href="gallery.html#film-dice">Details</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="performance" class="felt">
+  <div class="wrap">
+    <h2>Performance</h2>
+    <div class="note plan">
+      <p><span class="badge unverified">not yet measured</span> The project owes a measurement of frame time, input latency, processor and memory use for one to four avatars on named hardware. No such measurement had been recorded in the repository when this site was built (there is no <code>docs/performance.md</code>), so this page gives no figures for the application.</p>
+    </div>
+    <div class="cols-2">
+      <div>
+        <h3>What bounds a frame today</h3>
+        <ul>
+          <li>The clock is 30 ticks per second; the stage is 1280 × 800 units, scaled by the host.</li>
+          <li>The application declares five layers (room, board backdrop, board, actors, interface). PostScript reports which layers are damaged, so static layers such as the room art need not be painted again for every frame.</li>
+          <li>Hard limits per event and per paint: 2 seconds of wall time and a step budget (see Security below). These are cut-offs, not targets.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>One observation, labelled as such</h3>
+        <p>Rendering the four films for this site (the same paint code, under psanim, at 960 pixels wide, on an Apple Silicon Mac) took about 3 minutes 20 seconds for 58 seconds of film at 30 frames per second, encoding included. That is an offline render of whole frames without layer caching; it says nothing reliable about the windowed application and is not a benchmark.</p>
+        <p class="fine">Each game package carries a <code>tests/bench.ps</code>; none was run for this page.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="security">
+  <div class="wrap">
+    <h2>Security and trust, stated plainly</h2>
+    <div class="note warn">
+      <p><strong>GamingDen 0.1 runs trusted local packages only.</strong> All packages share one interpreter. A package can read and change any other package's data and can use every service the application is granted. Installing a package is equivalent to running its author's code with the application's privileges. This version must not be described as safe for arbitrary downloaded packages.</p>
+    </div>
+    <div class="cols-2">
+      <div>
+        <h3>What the host does enforce</h3>
+        <ul>
+          <li><strong>No way out of the interpreter.</strong> PostScript has no operator for writing files, opening sockets or starting processes. File reads are confined to the application root and the user package directory.</li>
+          <li><strong>Budgets.</strong> 200 million steps and 2 seconds per event; 400 million steps and 2 seconds per paint; 512 MiB of memory. A runaway handler is cut off and the application carries on.</li>
+          <li><strong>Five operators, capability-checked services.</strong> A service that is not granted raises an error; more than 32 requests in flight are refused; every request has a timeout.</li>
+          <li><strong>Inert data.</strong> Only plain data crosses the boundary or is stored (at most 16 levels deep and 4 MiB). Procedures are refused. Nothing persisted is ever executed.</li>
+          <li><strong>Manifest validation</strong> before any package code runs: ids, versions, entry paths, symlinks out of the package.</li>
+          <li><strong>Credentials stay in the host.</strong> Provider keys never enter the interpreter, a command line or a log.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>What it does not</h3>
+        <ul>
+          <li><strong>Isolation between packages.</strong> A hostile game could read a persona's prompt or another seat's hidden tiles, or redefine a shared procedure to cheat. PSCat does not enforce read-only access on dictionaries, so there is nothing to build a wall from inside one interpreter.</li>
+          <li><strong>Per-package service grants and budgets.</strong> <code>requires.services</code> in a manifest is a declaration, not a limit. Any code can ask for any service the application has: read or delete memories, overwrite saves, spend inference.</li>
+          <li><strong>Integrity and provenance.</strong> No digest, no signature, no publisher identity on a package.</li>
+          <li><strong>Deceptive drawing.</strong> Any package can paint anywhere, including a fake prompt.</li>
+          <li><strong>Authenticated participants.</strong> The local Match trusts who a command says it is from. Fine for one person at one machine; a remote authority must not.</li>
+        </ul>
+      </div>
+    </div>
+    <h3>Models and outbound data</h3>
+    <p class="prose">The interpreter cannot reach the network; the host's inference adapter can, when you choose one. By default none is chosen and nothing leaves the machine. A request carries what you typed, the public description of the game and any recalled notes. Recalled notes are quoted as data, the model has no tool that applies a move, and replies are treated as plain text; those are mitigations in PostScript, not host-enforced boundaries. Speech in and out uses local programs only.</p>
+    <p class="fine">One correction to the agent-facing <code>docs/security.md</code> (section 5), which says a cloud adapter is selected when an API key is present in the environment. The code (<code>host/src/inference.rs</code>) does that only for <code>GAMINGDEN_LLM=auto</code>; with the variable unset it selects nothing unless a local URL is given. This site follows the code.</p>
+    <h3>The path to lifting the restriction</h3>
+    <ol class="prose">
+      <li><strong>Now:</strong> trusted local packages; the restriction is documented in the README, the security document and here.</li>
+      <li><strong>Integrity:</strong> a digest per package recorded at install and checked at load, with an optional signer.</li>
+      <li><strong>Isolation</strong>, one of two designs to be measured: an interpreter per package talking by plain-data messages (the Match contract already exchanges only plain data), or capability-scoped dictionaries if PSCat gains enforced access flags.</li>
+      <li><strong>Per-package grants</strong> at the host, once it can tell which package is asking.</li>
+      <li>Only after the two "malicious package" tests (cross-package read, service abuse) <em>fail as attacks</em> is the restriction lifted, and then for packages from a registry with approved signers.</li>
+    </ol>
+    <p class="fine">The full threat table (T1 to T12) and the security test list (S1 to S15), with which tests exist in the tree, are in <code>docs/security.md</code>. Some listed tests are not written yet (memory exhaustion, an explicit no-write-operator test, the two malicious-package tests, prompt injection through a recalled note).</p>
+  </div>
+</section>
+
+</main>
+<footer class="site-footer">
+  <div class="points" aria-hidden="true"></div>
+  <div class="wrap foot">
+    <div>
+      <p class="wordmark">GamingDen</p>
+      <p>A PostScript game room in the PSCatLabs ecosystem. Development preview; not a stable release.</p>
+      <p class="fine">Built 2026-12-22 from the working tree. Engine <code>pscat</code> 0.8.0 (released crate); films <code>psanim</code> 0.3.0 (released).</p>
+    </div>
+    <div>
+      <h2>For people</h2>
+      <ul>
+        <li><a href="play.html">Play</a></li>
+        <li><a href="characters.html">Characters</a></li>
+        <li><a href="gallery.html">Gallery and films</a></li>
+        <li><a href="status.html">Status and roadmap</a></li>
+        <li><a href="https://github.com/ArtColony/GamingDen">Source on GitHub</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>For builders</h2>
+      <ul>
+        <li><a href="architecture.html">Architecture</a></li>
+        <li><a href="packages.html">Writing packages</a></li>
+        <li><a href="engineering.html">Engineering</a></li>
+        <li><a href="multiplayer-and-agora.html">Multiplayer and Agora</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>In the repository</h2>
+      <p class="fine">Agent-facing documents live in <code>docs/</code> (index: <code>docs/README.md</code>). The one place that says what works is <code>docs/STATUS.md</code>; this site's status tables are generated from it.</p>
+    </div>
+  </div>
+</footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

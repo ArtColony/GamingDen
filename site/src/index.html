@@ -1,0 +1,112 @@
+<!-- title: A game room, written in PostScript -->
+<!-- description: GamingDen is a social board-game room where people play backgammon against embodied AI characters and talk with them. A PostScript application on a small native host; development preview. -->
+<div class="page-head hero">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="kicker">GamingDen · development preview 0.1.0</p>
+      <h1>Do sit down. <em>The board has been waiting.</em></h1>
+      <p class="lede">A game room where people and embodied characters play board games, talk while they play, and come back to the same room later. Backgammon is the first game. Everything you see, and every rule behind it, is PostScript.</p>
+      <div class="cta-row">
+        <a class="button primary" href="play.html">Run it on your Mac</a>
+        <a class="button ghost" href="gallery.html">Screenshots and films</a>
+      </div>
+    </div>
+    <figure class="frame-fig">
+      <a href="assets/shots/den-opening.png"><img class="frame" src="assets/shots/den-opening.png" width="1280" height="800" alt="The GamingDen window: a walnut-panelled study at dusk with a backgammon board, Professor Quill the owl in a brass frame greeting the player, and Sophia in a smaller frame as spectator."></a>
+      <figcaption><span class="kind actual">actual screenshot</span> The Den as the application opens. The headline is Professor Quill's own first line, from <code>personas/professor/persona.ps</code>. <a href="gallery.html#shot-opening">How it was captured</a></figcaption>
+    </figure>
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+    <div class="cols">
+      <div class="card">
+        <h3>A room, not a chat window</h3>
+        <p>You visit a place: the Den at dusk, or the Terrace by the sea. Characters sit in their frames, watch the board, react to the dice and say things in their own voice. The game keeps going whether or not a language model or a voice is available.</p>
+      </div>
+      <div class="card felt-top">
+        <h3>PostScript first</h3>
+        <p>Rules, boards, rooms, characters, the social director and the user interface are PostScript packages. A small Rust host supplies the window, storage and services through five native operators. A new game or character is a directory, not a rebuild.</p>
+        <p><a href="architecture.html">How it is built</a></p>
+      </div>
+      <div class="card dusk-top">
+        <h3>A first application for Agora</h3>
+        <p>GamingDen is also how the PSCatLabs ecosystem is working out what a persistent, agent-friendly PostScript application needs from an operating environment. It runs standalone today; the path to Agora is a plan, not an integration.</p>
+        <p><a href="multiplayer-and-agora.html">Multiplayer and Agora</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="felt">
+  <div class="wrap cols-2">
+    <div>
+      <p class="kicker" style="color:#ffe1a0">A film of the product</p>
+      <h2>The same packages, played by a second host</h2>
+      <p>This is not a screen recording. The film loads the Den, the backgammon package, the personas and the transcript widget from the repository and plays them with the released <code>psanim</code> 0.3.0: a real seeded match, real authored lines, the characters' own animation. It is the working evidence that GamingDen's PostScript does not depend on its native host.</p>
+      <p class="fine">Who says which line when is scripted for the film; in the application the director decides. The film is silent. <a href="gallery.html#film-room">Details and the other films</a></p>
+    </div>
+    <figure class="shot actual">
+      <video controls muted playsinline preload="metadata" data-autoplay poster="assets/films/room-poster.png" aria-label="Film: the Den with the backgammon board playing itself while Professor Quill and Sophia speak in turn and their lines appear in the conversation panel.">
+        <source src="assets/films/room.mp4" type="video/mp4">
+      </video>
+      <figcaption><span class="kind actual">actual render (psanim film)</span> <code>films/room.ps</code>, 19 seconds. Plays muted when in view unless your system asks for reduced motion.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="journey">
+  <div class="wrap">
+    <p class="kicker">The flagship journey</p>
+    <h2>An evening, step by step, with its honest status</h2>
+    <p class="prose">The project is measured against one story: Jerome enters a favourite room; the Professor greets him and remembers a previous match; he picks backgammon; Sophia joins as spectator; dice and pieces animate; the characters talk; he saves and leaves; next day everything is still there; later a remote friend joins. Each step carries two lines. The first is the official status, copied at build time from <code>docs/STATUS.md</code>. The second is what was captured while making this site, with the picture.</p>
+    <ul class="legend" aria-label="Status legend">
+      <li><span class="badge verified">verified</span> evidence recorded in the ledger</li>
+      <li><span class="badge partial">partly</span> some of it</li>
+      <li><span class="badge unverified">not yet verified</span> no evidence recorded yet</li>
+      <li><span class="badge planned">not implemented</span> future work</li>
+    </ul>
+    <!--gen:journey-->
+    <p class="fine" style="margin-top:1.2rem">The ledger was still being filled in when this site was built. The integration lead's own list of what has been verified, and what has not, is on the <a href="status.html#lead-note">Status page</a>.</p>
+  </div>
+</section>
+
+<section class="walnut">
+  <div class="wrap cols-2">
+    <figure class="shot actual">
+      <a href="assets/shots/terrace-midgame.png"><img loading="lazy" src="assets/shots/terrace-midgame.png" width="1280" height="800" alt="A bright seaside terrace with a cream, teal and coral backgammon board a few turns into a game."></a>
+      <figcaption><span class="kind actual">actual screenshot</span> The Terrace: another room package and board theme, the same game and characters.</figcaption>
+    </figure>
+    <div>
+      <h2>What is here today</h2>
+      <ul>
+        <li><strong>Backgammon</strong> with the full rules: opening roll, maximum dice use, bar, bearing off, the doubling cube, match scoring with Crawford. Checked against an independent oracle. <a href="engineering.html#rules">How</a></li>
+        <li><strong>Two rooms</strong>, the Den and the Terrace, and three board themes.</li>
+        <li><strong>Six characters</strong> with their own faces, voices, authored lines and playing styles. <a href="characters.html">Meet them</a></li>
+        <li><strong>Conversation</strong> typed at the table, answered by authored lines always and by a model when you choose a provider. Nothing leaves the machine by default.</li>
+        <li><strong>Save and resume</strong>: the match, the transcript and what a character was told survive a restart.</li>
+      </ul>
+      <h3>What is not</h3>
+      <ul>
+        <li>No remote multiplayer. No Agora integration. Voice input has code and has never been run.</li>
+        <li>Packages are <strong>trusted local code only</strong>: do not install one you have not read. <a href="engineering.html#security">Why</a></li>
+        <li>It is a macOS development preview with temporary upstream pins, not a release. <a href="status.html">Status</a></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Where to go next</h2>
+    <div class="cols">
+      <div class="card"><h3><a href="play.html">Play</a></h3><p>Set up, controls, talking to characters, rooms and opponents, model and speech providers, saving.</p></div>
+      <div class="card felt-top"><h3><a href="characters.html">Characters</a></h3><p>The cast, how an actor moves and speaks, how the director keeps talk bounded, what is remembered and how to delete it.</p></div>
+      <div class="card wine-top"><h3><a href="packages.html">Packages</a></h3><p>Write a game, a persona, a room or a policy. Manifests and code from the real packages.</p></div>
+      <div class="card"><h3><a href="architecture.html">Architecture</a></h3><p>What is PostScript and what is Rust, the five operators, how one move travels, the measured language breakdown.</p></div>
+      <div class="card dusk-top"><h3><a href="engineering.html">Engineering</a></h3><p>Rules verification, tests, and the security model stated plainly.</p></div>
+      <div class="card felt-top"><h3><a href="status.html">Status</a></h3><p>What is verified and what is planned, generated from the project's ledger; exact versions and pins; roadmap.</p></div>
+    </div>
+  </div>
+</section>

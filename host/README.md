@@ -127,10 +127,11 @@ confined to the application root and `DATA/packages`.
 
 ### Inference adapters
 
-`GAMINGDEN_LLM` chooses: `anthropic`, `openai`, `claude-cli`, `fake` or
-`none`. Unset, the host picks `anthropic` if `ANTHROPIC_API_KEY` is set,
-else `openai` if `GAMINGDEN_LLM_URL` is set, else `claude-cli` if a `claude`
-binary is on `PATH`, else `none` (requests answer `/error /unavailable`).
+`GAMINGDEN_LLM` chooses: `none` (the default), `auto`, `anthropic`, `openai`,
+`claude-cli` or `fake`. Unset, the host uses `openai` if `GAMINGDEN_LLM_URL` is set
+and otherwise `none` (requests answer `/error /unavailable`), so nothing leaves the
+machine unless a provider is chosen. `auto` picks `anthropic` if a key is set, else
+`openai` if a URL is set, else `claude-cli` if a `claude` binary is on `PATH`.
 
 | Adapter | How |
 |---|---|

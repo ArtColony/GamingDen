@@ -1,0 +1,39 @@
+%!PS
+% Multiplayer design: one authority, intents in, observations and events out.
+% Conceptual diagram of docs/architecture/OVERVIEW.md section 8. The left half of the
+% exchange exists in process today (Match /submit); nothing crosses a network yet.
+(site/diagrams/kit.ps) run
+1000 500 DkPage
+(One authority per room) 32 460 18 DkBold
+(design; today the authority and its only client share one interpreter) 256 460 13 DkDim
+
+/DkLife { % x label sub colour --
+  5 dict begin /c exch def /note exch def /lab exch def /x exch def
+  x 110 sub 386 220 50 c DkBox
+  lab x 414 13.5 /Helvetica-Bold DkCentre
+  DkMuted aload pop setrgbcolor note x 396 11 /Helvetica DkCentre
+  DkBrass aload pop setrgbcolor 0.45 setalpha 1 setlinewidth [ 4 4 ] 0 setdash
+  newpath x 386 moveto x 80 lineto stroke [ ] 0 setdash 1 setalpha
+  end
+} def
+160 (Client A) (seat 0: a human or an agent) DkDusk DkLife
+500 (Authority) (owns the Match and the room log) DkWine DkLife
+840 (Client B) (spectator) DkDusk DkLife
+
+/DkMsg { % x0 x1 y string --
+  4 dict begin /s exch def /y exch def /x1 exch def /x0 exch def
+  x0 y x1 y DkArrow
+  DkCream aload pop setrgbcolor s x0 x1 add 2 div y 7 add 11.5 /Helvetica DkCentre
+  end
+} def
+160 500 340 (command  by, action, expect=41, key=k1) DkMsg
+(validate, apply, seq 42) 512 322 11 DkMono
+500 160 296 (result  ok, version 42, events) DkMsg
+500 840 296 (spectator observation + events, seq 42) DkMsg
+160 500 236 (retry: the same command, key=k1) DkMsg
+500 160 196 (duplicate: the first result again, nothing applied) DkMsg
+160 500 136 (command  expect=41, key=k2) DkMsg
+500 160 96 (refused: /stale, current version 42) DkMsg
+(A client never receives the state: only its own observation and the legal actions for its seat.) 32 56 12 DkDim
+(Hidden information stays on the authority. Chance is drawn and recorded there.) 32 38 12 DkDim
+showpage

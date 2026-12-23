@@ -1,0 +1,22 @@
+dice-and-moves: 1280x800 units, 14s at 30 fps = 420 frames, stateful
+  loaded in 110.6 ms; 16 frames sampled at 320x200
+  frame    time    ms   luma  cover  motion   (motion: difference from the next frame)
+      0   0.00s  43.8  0.248  0.875  0.0000
+     28   0.93s  41.0  0.250  0.880  0.0013
+     56   1.87s  30.7  0.249  0.879  0.0012
+     84   2.80s  29.0  0.248  0.876  0.0004
+    112   3.73s  50.6  0.247  0.874  0.0000
+    140   4.67s  45.5  0.249  0.878  0.0004
+    168   5.60s  26.7  0.248  0.877  0.0000
+    196   6.53s  46.7  0.248  0.876  0.0000
+    223   7.43s  40.2  0.250  0.876  0.0017
+    251   8.37s  37.2  0.248  0.877  0.0001
+    279   9.30s  38.9  0.248  0.876  0.0013
+    307  10.23s  57.2  0.248  0.873  0.0000
+    335  11.17s  38.0  0.250  0.878  0.0011
+    363  12.10s  35.7  0.248  0.878  0.0004
+    391  13.03s  46.4  0.248  0.876  0.0000
+    419  13.97s  39.1  0.248  0.873  0.0000
+  mean 40.4 ms/frame; slowest frame 307 at 57.2 ms (at preview size)
+  scanned 14 of 415 frame pairs for pops, tile by tile (around the sampled frames only; `--all` scans every frame)
+  ok: no problems found

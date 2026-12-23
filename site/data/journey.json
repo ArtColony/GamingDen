@@ -1,0 +1,62 @@
+{
+ "J1": {
+  "kind": "captured for this site",
+  "text": "The application opens in the Den, headless.",
+  "href": "gallery.html#shot-opening",
+  "link": "screenshot"
+ },
+ "J2": {
+  "kind": "captured for this site",
+  "text": "An authored greeting appears in the transcript at start.",
+  "href": "gallery.html#shot-opening",
+  "link": "screenshot"
+ },
+ "J3": {
+  "kind": "captured for this site",
+  "text": "After a restart the Professor used a returning-player greeting with the player's name, and a user-fact memory was in the database. A reference to a previous <em>match result</em> was not captured here.",
+  "href": "gallery.html#shot-restored",
+  "link": "screenshot"
+ },
+ "J4": {
+  "kind": "captured for this site",
+  "text": "The lobby lists games from package manifests; backgammon starts.",
+  "href": "gallery.html#shot-lobby",
+  "link": "screenshot"
+ },
+ "J5": {
+  "kind": "captured for this site",
+  "text": "Sophia is present in a spectator frame from the start; there is no separate joining moment yet.",
+  "href": "gallery.html#shot-opening",
+  "link": "screenshot"
+ },
+ "J6": {
+  "kind": "captured for this site",
+  "text": "Dice and checker animation by the real presentation, here under psanim.",
+  "href": "gallery.html#film-dice",
+  "link": "film"
+ },
+ "J7": {
+  "kind": "captured for this site",
+  "text": "Typed input and a reply path work headless, with the <em>fake</em> inference adapter only. No conversation with a real model was run for this site.",
+  "href": "gallery.html#shot-talk",
+  "link": "screenshot"
+ },
+ "J8": {
+  "kind": "captured for this site",
+  "text": "A scripted session stored its snapshot and the process ended.",
+  "href": "gallery.html#shot-restored",
+  "link": "how"
+ },
+ "J9": {
+  "kind": "captured for this site",
+  "text": "A second process restored position, transcript and greeting from the same data directory (minutes later, not a day).",
+  "href": "gallery.html#shot-restored",
+  "link": "screenshot"
+ },
+ "J10": {
+  "kind": "design only",
+  "text": "No remote play exists. The design is on the multiplayer page.",
+  "href": "multiplayer-and-agora.html#multiplayer",
+  "link": "design"
+ }
+}

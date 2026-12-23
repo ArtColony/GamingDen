@@ -1,0 +1,166 @@
+<!-- title: Multiplayer and Agora -->
+<!-- description: GamingDen's multiplayer design and its staged migration plan to Agora. Design and future work, clearly marked; nothing here is implemented beyond local play. -->
+<div class="page-head">
+  <div class="wrap">
+    <p class="kicker">Multiplayer and Agora · design and future work</p>
+    <h1>Later, a friend joins from somewhere else</h1>
+    <p class="lede">Nothing on this page runs across a network today. It describes what was designed into the local game so that it can, and the plan for moving onto Agora when Agora exists.</p>
+    <ul class="toc">
+      <li><a href="#multiplayer">Multiplayer design</a></li><li><a href="#exists">What exists today</a></li><li><a href="#agora">Agora: the plan</a></li>
+      <li><a href="#mapping">The mapping, reconciled</a></li><li><a href="#stages">Stages</a></li><li><a href="#wider">The wider vision</a></li>
+    </ul>
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+    <div class="note plan">
+      <p><span class="badge planned">not implemented</span> <strong>Remote multiplayer</strong>: no transport, no remote client, no authenticated identity, no reconnect protocol, no invitations.</p>
+      <p><span class="badge planned">not implemented</span> <strong>Agora integration</strong>: no adapter to any Agora service exists. Agora is a design repository with no running service. The documents behind this page are <code>docs/architecture/AGORA-REQUIREMENTS.md</code> and <code>AGORA-MIGRATION.md</code>.</p>
+      <p><span class="badge verified">implemented</span> <strong>Local play through the same authority contract</strong> the design relies on: ordered commands, expected versions, idempotency keys, per-participant observations, chance drawn and recorded by the authority. Covered by the Match tests (<a href="engineering.html#tests">Engineering</a>).</p>
+    </div>
+  </div>
+</section>
+
+<section id="multiplayer" class="walnut">
+  <div class="wrap">
+    <h2>Multiplayer design</h2>
+    <figure class="diagram">
+      <img src="assets/diagrams/authority.svg" width="1000" height="500" alt="Sequence diagram with three lifelines: client A in seat 0, the authority which owns the Match and the room log, and client B, a spectator. Client A sends a command with by, action, expected version 41 and key k1. The authority validates and applies it as sequence 42, returns ok with version 42 and events to A and sends the spectator observation and events to B. A retry with the same key gets the first result again and nothing is applied. A command expecting version 41 with a new key is refused as stale.">
+      <figcaption><span class="kind concept">conceptual illustration</span> <code>site/diagrams/authority.ps</code>. The exchange between client A and the authority is what <code>Match /submit</code> does in process today. Client B, and any wire between the lifelines, is design.</figcaption>
+    </figure>
+    <div class="cols">
+      <div class="card"><h3>One authority per room</h3><p>It owns each Match and the room's event log. Everyone else, a local shell, a remote human, an agent, a character's strategy, submits <em>intents</em>. Only the authority validates and applies actions and draws chance.</p></div>
+      <div class="card felt-top"><h3>Ordered, idempotent commands</h3><p>A command carries who, the action, the version it expects and a key. A repeated key returns the first result and applies nothing. A stale version is refused, which resolves conflicting moves: the first wins, the second resubmits.</p></div>
+      <div class="card wine-top"><h3>Observations, not state</h3><p>A client never receives the game state. It receives the observation for its seat (or the spectator's) and its legal actions. Hidden tiles stay on the authority.</p></div>
+      <div class="card dusk-top"><h3>Three streams</h3><p>The game log is deterministic. Chat and social events are separate and marked non-deterministic. Presence is transient and never enters the game log.</p></div>
+    </div>
+    <p class="prose" style="margin-top:1.2rem">Deliberately not attempted: distributed consensus or peer-to-peer replication. If the authority is unreachable, the match is read-only for everyone else. A returning client presents the last sequence number it saw and receives what it missed, or a fresh observation.</p>
+  </div>
+</section>
+
+<section id="exists">
+  <div class="wrap">
+    <h2>What exists today, and what is design only</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Multiplayer: implemented versus design">
+      <table>
+        <caption>Element by element <span class="src">After <code>docs/architecture/OVERVIEW.md</code> section 8, checked against the code</span></caption>
+        <thead><tr><th scope="col">Element</th><th scope="col">Today</th><th scope="col">Design only</th></tr></thead>
+        <tbody>
+          <tr><td>Authority object</td><td><span class="badge verified">implemented</span> <code>Match</code>, in the same interpreter as its one client</td><td>A separate authority process; a wire protocol</td></tr>
+          <tr><td>Command with who, action, expected version, key</td><td><span class="badge verified">implemented</span> <code>/submit</code></td><td></td></tr>
+          <tr><td>Refusals: not seated, not your turn, illegal, stale, terminal</td><td><span class="badge verified">implemented</span></td><td>What a reused key with a <em>different</em> action should mean remotely (first result again, or a conflict)</td></tr>
+          <tr><td>Versions and sequence numbers</td><td><span class="badge verified">implemented</span> in the match log</td><td>Range requests over a transport</td></tr>
+          <tr><td>Per-participant observation</td><td><span class="badge verified">implemented</span> <code>/observe</code>, <code>/legal-for</code></td><td>Delivering observations instead of state to a remote client</td></tr>
+          <tr><td>Chance drawn and recorded by the authority</td><td><span class="badge verified">implemented</span>, with the generator state in the snapshot</td><td></td></tr>
+          <tr><td>Participant identity</td><td>Ids are strings; the local Match <strong>trusts</strong> who a command says it is from</td><td>Authenticated identity derived from the session</td></tr>
+          <tr><td>Room instance, membership, permissions, room event log, sessions</td><td><span class="badge design">contract only</span> Schemas are written (social contract section 6). The shell keeps the room in its snapshot; no separate room log is written</td><td>The room library, enforcement of permissions, invitations, presence</td></tr>
+          <tr><td>Reconnect, asynchronous turns, remote spectators, broadcast</td><td>The snapshot, log and spectator view make them possible</td><td>All of it</td></tr>
+          <tr><td>Four seats and hidden information</td><td><span class="badge partial">local only</span> The dominoes package seats four in one process, and its hidden-information test passes: a seat's observation holds its own tiles and only counts for the others (<a href="gallery.html#dominoes-spectator">spectator view</a>)</td><td>Four people at four machines</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="fine">"Implemented" in this table means the code exists and its headless tests passed in the run recorded on the <a href="engineering.html#tests">Engineering page</a>; the acceptance ledger is on the <a href="status.html">Status page</a>.</p>
+  </div>
+</section>
+
+<section id="agora" class="felt">
+  <div class="wrap cols-2">
+    <div class="prose">
+      <h2>Agora: the plan, not an integration</h2>
+      <p>Agora is the planned distributed, agent-oriented successor to NeWS and HyperCard in the PSCatLabs ecosystem. At the revision read for this plan it is a <em>design proposal</em>: component folders with design documents and build briefs, no source code for any service, and an open architecture review.</p>
+      <p>GamingDen must run standalone while Agora is designed, and must not depend on its own standalone details. Three rules make that possible:</p>
+      <ol>
+        <li>Application code is written against the contracts only. It never names SQLite, a path outside a package, a model endpoint or a network address.</li>
+        <li>Every outbound effect goes through <code>gd.request</code>. Replacing a service means replacing a host adapter, not editing PostScript.</li>
+        <li>A boundary moves to Agora only when the Agora component exists and the same compatibility test passes against both adapters. Each move is reversible by configuration.</li>
+      </ol>
+      <p>GamingDen does not build Agora services in order to migrate to them.</p>
+    </div>
+    <div>
+      <div class="card">
+        <h3>What must survive every stage</h3>
+        <ul>
+          <li><strong>Package identity:</strong> id, kind and version, verbatim. A digest and signer are added, never substituted.</li>
+          <li><strong>Character identity and memories:</strong> the instance id and memory namespace do not change; records are exported and imported with their ids and provenance.</li>
+          <li><strong>Saved games:</strong> copied as plain data; accepted only if replaying the log on the new host reproduces the stored state.</li>
+        </ul>
+        <p class="fine">Everything durable is JSON-encoded plain data, so every migration is an export, an import and a verification pass. No interpreter state is migrated.</p>
+      </div>
+      <div class="card dusk-top" style="margin-top:1.2rem">
+        <h3>Adapter substitution, demonstrated so far</h3>
+        <p>For <strong>inference</strong> and <strong>speech</strong> (several adapters behind one request) and for the <strong>whole boundary</strong> (PostScript stand-ins under plain <code>pscat</code> and psanim; a scripted host written in PostScript for the social tests).</p>
+        <p><strong>Not yet</strong> for storage and memory: SQLite is the only adapter. A second one, with a shared adapter test, is an open work item (GD-21).</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="mapping">
+  <div class="wrap">
+    <h2>The mapping, reconciled with what Agora's documents say</h2>
+    <p class="prose">GamingDen's founding brief (INIT) proposed which Agora component each local capability would map to, as hypotheses to check. Reading Agora's actual design found that three match only in part and three differ. This is the corrected table.</p>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Agora mapping">
+      <table>
+        <caption>Local capability to Agora boundary <span class="src">Summarised from <code>docs/architecture/AGORA-REQUIREMENTS.md</code> section 2 (Agora main at <code>6f199f9</code>)</span></caption>
+        <thead><tr><th scope="col">Local capability</th><th scope="col">INIT's hypothesis</th><th scope="col">What Agora's design says</th><th scope="col">Verdict</th></tr></thead>
+        <tbody>
+          <tr><td>Application host, windows, canvases, remote display</td><td>Stage / execution runtime</td><td>Stage is a display server and window policy, not an execution runtime. Programs run in PSCat and psanim. Remote and appliance display is Muse. No document says how a program on a surface calls a provider.</td><td><span class="badge blocked">differs</span> Three components, and a missing service bridge</td></tr>
+          <tr><td>Room identity, membership, presence, shared events</td><td>Commons and messaging</td><td>Commons has peer identity, grants, discovery and an event channel. Its membership is of peers, not of a room. Post is addressed store-and-forward with no chat history.</td><td><span class="badge blocked">differs</span> Nothing in Agora is a room, presence or live chat; the room authority is a new provider</td></tr>
+          <tr><td>Inference and model routing</td><td>Oracle</td><td>Streaming chat and embeddings with locality, retention and spend constraints. Tools are not mentioned; speech is not part of it.</td><td><span class="badge verified">matches</span> with gaps</td></tr>
+          <tr><td>Durable state, assets, memory records</td><td>Vault and memory services</td><td>"Vault stores bytes": get, put, head, list, delete with conditional writes. No memory service, no full-text search, no append-only log anywhere.</td><td><span class="badge partial">partly</span> Snapshots fit; memory is a new service; the log needs an extension</td></tr>
+          <tr><td>Compute and optional WASM strategy workers</td><td>Kiln / Dispatch</td><td>Kiln runs approved modules as batch jobs with limits; third-party modules disabled until an isolation review.</td><td><span class="badge partial">names match</span> A job contract, not a per-move call; and GamingDen has no local compute service today</td></tr>
+          <tr><td>Package catalogs and semantic discovery</td><td>Registry / marketplace</td><td>Registry resolves versioned names to immutable bundles with provenance and permission requests. "No public marketplace required." No search is described.</td><td><span class="badge partial">partly</span> Distribution and install approval fit; marketplace and semantic search are not in the design</td></tr>
+          <tr><td>Authoring and distribution</td><td>Atelier and package tooling</td><td>Atelier is live editing of a running application's revisions. Software distribution is Registry.</td><td><span class="badge blocked">differs</span> Nothing owns "build a bundle from a package directory"</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>Contradictions and gaps the hypotheses did not anticipate</h3>
+    <div class="cols">
+      <div class="card wine-top"><h3>No owner for a running application's identity</h3><p>Agora's design persists application ids late (in Atelier); its own review says nothing owns a running application's identity before then and proposes a Stage-owned record. Unsettled.</p></div>
+      <div class="card wine-top"><h3>Provider families do not cover storage, inference or messaging</h3><p>Agora's review found Vault and Post fit none of its six provider families and Oracle only partly. GamingDen's service set is exactly the kind of fixture the review asks for.</p></div>
+      <div class="card wine-top"><h3>Isolation is per surface, not per package</h3><p>Stage isolates surfaces. GamingDen needs isolation <em>between packages inside one application</em>, which neither side has.</p></div>
+      <div class="card wine-top"><h3>Idempotency rules differ</h3><p>GamingDen's Match returns the first result for a repeated key whatever the action. Commons calls the same key with a different payload a conflict. Which rule a remote authority uses is an open question.</p></div>
+      <div class="card wine-top"><h3>Three capabilities have no Agora owner</h3><p>Character memory, the room authority, and speech. GamingDen keeps its local implementations and offers the contracts upstream as drafts.</p></div>
+      <div class="card felt-top"><h3>One finding in Agora's favour</h3><p>Agora budgets work for "stateful host hooks" in PSCat. GamingDen already runs a persistent application on the <em>released</em> PSCat 0.8.0 with the embedding API as it is, which suggests that line can be smaller than budgeted.</p></div>
+    </div>
+    <p class="fine" style="margin-top:1rem">Fifty-four numbered requirements (AG-01 onward), each classified as already supported by the design, extension needed or new service needed, are in the requirements document, with nine upstream issues for Agora (A-1 to A-9), filed on 2026-12-22 as Agora issues 2 to 10. Filing a request is not an integration: nothing in Agora has changed in response yet.</p>
+  </div>
+</section>
+
+<section id="stages" class="walnut">
+  <div class="wrap">
+    <h2>Stages</h2>
+    <figure class="diagram">
+      <img loading="lazy" src="assets/diagrams/agora-stages.svg" width="1000" height="430" alt="Diagram of three stages. Stage 0, standalone, exists: gdhost with interpreter and window, local SQLite storage and memory, local or opt-in cloud inference, local speech, the manifest scanner, the room authority in process. Stage 1, hybrid, design only: inference to Oracle, storage to Vault, catalog to Registry, the room authority out of process with Commons for pairing and grants, optional compute to Kiln; memory stays local. Stage 2, Agora-hosted, design only: bundles from Registry, presented by Stage or a Muse, state in Vault, the room authority a provider in Commons.">
+      <figcaption><span class="kind concept">conceptual illustration</span> <code>site/diagrams/agora-stages.ps</code>. Only Stage 0 has code.</figcaption>
+    </figure>
+    <div class="cols">
+      <div class="card felt-top"><h3>Stage 0 · standalone <span class="badge verified">exists</span></h3><p>Everything local in one process. No Agora dependency. GamingDen's own milestones up to portable packages happen here.</p></div>
+      <div class="card dusk-top"><h3>Stage 1 · hybrid <span class="badge planned">design</span></h3><p>The host keeps the interpreter and window; services switch one at a time to adapters that speak to Agora components, in the order Agora builds them. The first step where two people on two machines share a room also needs GamingDen's own multiplayer milestone.</p></div>
+      <div class="card dusk-top"><h3>Stage 2 · Agora-hosted <span class="badge planned">design</span></h3><p>Installed as an Agora application: bundles from Registry, presented by Stage, state in Vault, the room authority registered in Commons. Exit test: the flagship journey with no <code>gdhost</code> process, and the standalone build can still open the exported data.</p></div>
+    </div>
+    <p class="prose" style="margin-top:1.2rem">GamingDen's critical path to its own milestones has <strong>no</strong> Agora dependency. Each boundary has a written compatibility test (the same scripted session against both adapters must give the same log lines and the same saved state) and a rollback (export, import, run locally again). Two pieces of local tooling that rollback needs do not exist yet: a storage export and a memory import.</p>
+  </div>
+</section>
+
+<section id="wider">
+  <div class="wrap">
+    <h2>The wider vision, and what GamingDen actually contributes to it</h2>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Wider vision">
+      <table>
+        <caption>One concrete application as evidence <span class="src">From <code>docs/architecture/AGORA-MIGRATION.md</code> section 7</span></caption>
+        <thead><tr><th scope="col">Idea</th><th scope="col">What GamingDen contributes</th><th scope="col">What it does not do</th></tr></thead>
+        <tbody>
+          <tr><td>An Agora app store</td><td>A working manifest for an application and its packages; the rule that discovery reads manifests and never runs code</td><td>No store, payments or public index</td></tr>
+          <tr><td>Living and generative art discovery</td><td>Themes and rooms as tagged packages served by the same catalog query</td><td>No semantic search (an interface sketch only)</td></tr>
+          <tr><td>A persona marketplace</td><td>The split between a shareable persona and a private, durable character instance whose memories stay with its owner</td><td>No sharing of instances or memories</td></tr>
+          <tr><td>Muse appliances and magic mirrors</td><td>An application that separates paint from state and tolerates missing inference and speech</td><td>No Muse build, no kiosk test</td></tr>
+          <tr><td>Remote displays</td><td>A fixed-size stage scaled by the host, input in stage units</td><td>Remote input latency is unmeasured</td></tr>
+          <tr><td>Social, educational and performance applications</td><td>The director, the actor runtime and the memory record are game-independent libraries</td><td>Not validated outside a game room</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="prose">The rule for extraction: a capability moves out of GamingDen into a shared library or an Agora service only after a second concrete user exists.</p>
+  </div>
+</section>

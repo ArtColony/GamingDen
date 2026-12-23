@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}} · GamingDen</title>
+<meta name="description" content="{{description}}">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<script>
+(function(){var d=document.documentElement;d.classList.remove('no-js');
+try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttribute('data-theme',t);}catch(e){}})();
+</script>
+</head>
+<body class="page-{{page}}">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="site-header">
+  <div class="bar wrap">
+    <a class="brand" href="index.html" aria-label="GamingDen, overview">
+      <svg class="mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+        <rect x="2" y="2" width="36" height="36" rx="8" fill="#1f5a43" stroke="#d9a441" stroke-width="2"/>
+        <path d="M8 36 L13 14 L18 36 Z" fill="#8f3a33"/><path d="M22 36 L27 14 L32 36 Z" fill="#e6c99a"/>
+        <circle cx="13" cy="11" r="5" fill="#f3e6cf" stroke="#b9a37f" stroke-width="1"/>
+        <circle cx="27" cy="11" r="5" fill="#4a1714" stroke="#2b0d0b" stroke-width="1"/>
+      </svg>
+      <span class="wordmark">GamingDen</span>
+    </a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav id="site-nav" class="site-nav" aria-label="Site">
+      <ul>
+{{nav}}
+      </ul>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="Colour theme: automatic. Change theme">
+      <span aria-hidden="true" class="theme-icon"></span><span class="theme-text">Auto</span>
+    </button>
+  </div>
+  <p class="preview-strip"><span class="wrap">Development preview 0.1.0 · trusted local packages only · no Agora integration · see <a href="status.html">Status</a> for what is verified</span></p>
+</header>
+<main id="main">
+{{body}}
+</main>
+<footer class="site-footer">
+  <div class="points" aria-hidden="true"></div>
+  <div class="wrap foot">
+    <div>
+      <p class="wordmark">GamingDen</p>
+      <p>A PostScript game room in the PSCatLabs ecosystem. Development preview; not a stable release.</p>
+      <p class="fine">{{built}}</p>
+    </div>
+    <div>
+      <h2>For people</h2>
+      <ul>
+        <li><a href="play.html">Play</a></li>
+        <li><a href="characters.html">Characters</a></li>
+        <li><a href="gallery.html">Gallery and films</a></li>
+        <li><a href="status.html">Status and roadmap</a></li>
+        <li><a href="https://github.com/ArtColony/GamingDen">Source on GitHub</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>For builders</h2>
+      <ul>
+        <li><a href="architecture.html">Architecture</a></li>
+        <li><a href="packages.html">Writing packages</a></li>
+        <li><a href="engineering.html">Engineering</a></li>
+        <li><a href="multiplayer-and-agora.html">Multiplayer and Agora</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>In the repository</h2>
+      <p class="fine">Agent-facing documents live in <code>docs/</code> (index: <code>docs/README.md</code>). The one place that says what works is <code>docs/STATUS.md</code>; this site's status tables are generated from it.</p>
+    </div>
+  </div>
+</footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

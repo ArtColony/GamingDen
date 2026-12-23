@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play · GamingDen</title>
+<meta name="description" content="How to run GamingDen on a Mac, the controls, how to talk to characters, choosing rooms, games and opponents, inference and speech providers, and saving.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<script>
+(function(){var d=document.documentElement;d.classList.remove('no-js');
+try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttribute('data-theme',t);}catch(e){}})();
+</script>
+</head>
+<body class="page-play">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="site-header">
+  <div class="bar wrap">
+    <a class="brand" href="index.html" aria-label="GamingDen, overview">
+      <svg class="mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+        <rect x="2" y="2" width="36" height="36" rx="8" fill="#1f5a43" stroke="#d9a441" stroke-width="2"/>
+        <path d="M8 36 L13 14 L18 36 Z" fill="#8f3a33"/><path d="M22 36 L27 14 L32 36 Z" fill="#e6c99a"/>
+        <circle cx="13" cy="11" r="5" fill="#f3e6cf" stroke="#b9a37f" stroke-width="1"/>
+        <circle cx="27" cy="11" r="5" fill="#4a1714" stroke="#2b0d0b" stroke-width="1"/>
+      </svg>
+      <span class="wordmark">GamingDen</span>
+    </a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav id="site-nav" class="site-nav" aria-label="Site">
+      <ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="play.html" aria-current="page">Play</a></li>
+<li><a href="characters.html">Characters</a></li>
+<li><a href="architecture.html">Architecture</a></li>
+<li><a href="packages.html">Packages</a></li>
+<li><a href="engineering.html">Engineering</a></li>
+<li><a href="multiplayer-and-agora.html">Multiplayer &amp; Agora</a></li>
+<li><a href="status.html">Status</a></li>
+<li><a href="gallery.html">Gallery</a></li>
+      </ul>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="Colour theme: automatic. Change theme">
+      <span aria-hidden="true" class="theme-icon"></span><span class="theme-text">Auto</span>
+    </button>
+  </div>
+  <p class="preview-strip"><span class="wrap">Development preview 0.1.0 · trusted local packages only · no Agora integration · see <a href="status.html">Status</a> for what is verified</span></p>
+</header>
+<main id="main">
+<div class="page-head">
+  <div class="wrap">
+    <p class="kicker">Play</p>
+    <h1>An evening at the table</h1>
+    <p class="lede">Two commands to open the room. The game is fully playable with the keyboard or the mouse, with no model and no voice installed.</p>
+    <ul class="toc">
+      <li><a href="#start">Quick start</a></li><li><a href="#controls">Controls</a></li><li><a href="#talk">Talking</a></li>
+      <li><a href="#lobby">Rooms, games, opponents</a></li><li><a href="#providers">Model and speech</a></li><li><a href="#saving">Saving</a></li>
+    </ul>
+  </div>
+</div>
+
+<section id="start">
+  <div class="wrap cols-2">
+    <div>
+      <h2>Quick start</h2>
+      <p>macOS with a Rust toolchain (<a href="https://rustup.rs">rustup.rs</a>). There is no packaged download yet: you run it from a checkout of the repository.</p>
+<pre tabindex="0" class="sh"><code>bash scripts/setup.sh     # installs the pinned pscat 0.8.0 CLI into .tools/ and builds the host
+bash scripts/run.sh       # builds if needed and opens the window</code></pre>
+      <p>The window opens in the Den with a backgammon match to 3 against Professor Quill, and Sophia watching. Your name in the room is <code>Jerome</code> unless you set <code>GAMINGDEN_USER</code>.</p>
+      <div class="note warn">
+        <p><strong>Trusted local packages only.</strong> Everything under <code>games/</code>, <code>personas/</code>, <code>rooms/</code> and <code>policies/</code> runs in one interpreter with the application's privileges. Do not add a package you have not read. <a href="engineering.html#security">The security model</a></p>
+      </div>
+    </div>
+    <figure class="shot actual">
+      <a href="assets/shots/den-move-highlight.png"><img loading="lazy" src="assets/shots/den-move-highlight.png" width="1280" height="800" alt="The backgammon board with dice showing 6 and 3, one light checker ringed in gold and two points highlighted in gold."></a>
+      <figcaption><span class="kind actual">actual screenshot</span> Your move: a checker chosen with <kbd>Tab</kbd>, its legal destinations lit.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="controls" class="felt">
+  <div class="wrap">
+    <h2>Controls</h2>
+    <p class="prose">You play the light checkers, moving from the top right round to the bottom right. The board only ever offers legal actions: what you can click, drag to or select is the list the rules engine produced for this exact position.</p>
+    <div class="cols-2">
+      <div class="card">
+        <h3>Mouse</h3>
+        <dl class="keys">
+          <dt>Click the cup or <em>Roll</em></dt><dd>Roll the dice</dd>
+          <dt>Click a checker</dt><dd>Select it; its legal points light up. Click a lit point to move.</dd>
+          <dt>Drag a checker</dt><dd>Drop it on a lit point (or the tray, when bearing off)</dd>
+          <dt>Buttons below the board</dt><dd><em>Roll</em>, <em>Double</em>, <em>Take</em>, <em>Drop</em>, <em>Undo</em>, <em>End turn</em> and <em>Next game</em> appear when they are legal</dd>
+        </dl>
+      </div>
+      <div class="card felt-top">
+        <h3>Keyboard</h3>
+        <dl class="keys">
+          <dt><kbd>Space</kbd> or <kbd>Return</kbd></dt><dd>Roll; play the selected move; end the turn when no move remains</dd>
+          <dt><kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd></dt><dd>Next or previous checker that can move</dd>
+          <dt><kbd>1</kbd> to <kbd>9</kbd></dt><dd>Select a movable checker by number</dd>
+          <dt>Arrow keys</dt><dd>Cycle through the selected checker's destinations</dd>
+          <dt><kbd>Esc</kbd></dt><dd>Clear the selection</dd>
+          <dt><kbd>U</kbd> or <kbd>Backspace</kbd></dt><dd>Undo a step this turn</dd>
+          <dt><kbd>D</kbd> · <kbd>T</kbd> · <kbd>P</kbd></dt><dd>Offer the cube · take · drop (pass)</dd>
+          <dt><kbd>N</kbd></dt><dd>Next game of the match</dd>
+        </dl>
+        <p class="fine">Keys reach the board when the text box does not have the focus. Read from the key handler in <code>games/backgammon/board.ps</code>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="talk">
+  <div class="wrap cols-2">
+    <div>
+      <h2>Talking to the characters</h2>
+      <p>Click the box under the conversation (<em>Click here and type to talk</em>), type, press <kbd>Return</kbd>. <kbd>Esc</kbd> gives the keyboard back to the board. Address a character by name to choose who answers; otherwise your opponent does.</p>
+      <p>There are three kinds of reply, and the game never waits for any of them:</p>
+      <ul>
+        <li><strong>Reactions</strong>: a glance at the board, a wince, a nod. Free, instant, always on.</li>
+        <li><strong>Authored lines</strong>: each persona carries about a hundred short lines for greetings, good and bad rolls, hits, the cube, wins and losses. These work with no model at all.</li>
+        <li><strong>Model replies</strong>: when you have chosen a provider (below), what you type is answered in character, with the public state of the game and a few recalled notes as context. If the model is slow, missing or over the room's budget, the character falls back to an authored line.</li>
+      </ul>
+      <p>A human always has priority: typing interrupts a character who is speaking and cancels a pending model request.</p>
+      <div class="note plan">
+        <p><span class="badge planned">not verified</span> <strong>Voice input.</strong> The host has a push-to-talk path (<code>speech listen</code>: record, then transcribe with a local Whisper). It has never been run end to end. Type for now.</p>
+      </div>
+    </div>
+    <figure class="shot actual">
+      <a href="assets/shots/den-conversation.png"><img loading="lazy" src="assets/shots/den-conversation.png" width="1280" height="800" alt="The conversation panel showing Professor Quill's greeting, a typed message from Jerome, and replies reading Fake reply followed by a hash."></a>
+      <figcaption><span class="kind actual">actual screenshot</span> A typed message and its answer. The <em>Fake reply</em> text is the deterministic stand-in the headless capture uses instead of a model; it shows the path, not the prose.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="lobby" class="walnut">
+  <div class="wrap cols-2">
+    <figure class="shot actual">
+      <a href="assets/shots/lobby.png"><img loading="lazy" src="assets/shots/lobby.png" width="1280" height="800" alt="A dark panel titled Choose a room, a game and an opponent, with cards for rooms, games and six characters, and Play and Close buttons."></a>
+      <figcaption><span class="kind actual">actual screenshot</span> The lobby, opened with the <em>Games</em> button.</figcaption>
+    </figure>
+    <div>
+      <h2>Rooms, games and opponents</h2>
+      <p>Press <strong>Games</strong> under the board. Pick a room, a game and an opponent, then <strong>Play</strong>. Starting from the lobby ends the current match and begins a new one.</p>
+      <ul>
+        <li><strong>Rooms:</strong> the Den (evening study, walnut board) and the Terrace (seaside, golden hour).</li>
+        <li><strong>Opponents:</strong> Professor Quill, Sophia, Pekoe, Pip, Vesper, Orbit. Each plays backgammon with its own strategy and appetite for risk. Other residents of the room sit in as spectators.</li>
+        <li><strong>Games:</strong> backgammon is the flagship. <strong>Checkers</strong> (English draughts) and <strong>dominoes</strong> (double-six block, four seats in partnerships) are newer packages. Both start from the lobby and take turns in the real application: that much was run for this site (<a href="gallery.html#more-games">pictures</a>), a few turns each, not a whole game. The same keys work: <kbd>Tab</kbd> to pick, <kbd>Space</kbd> to play. Expect rough edges: the characters still comment in backgammon terms.</li>
+      </ul>
+      <p class="fine">The cards are not a hard-coded list. They are the package manifests the host found by scanning the package directories; adding a directory adds a card. <a href="packages.html">Packages</a></p>
+    </div>
+  </div>
+</section>
+
+<section id="providers">
+  <div class="wrap">
+    <h2>Model and speech providers</h2>
+    <p class="prose"><strong>Local first.</strong> With nothing configured, no text leaves your machine: characters use reactions and authored lines only, and model requests answer "unavailable". You opt in to a provider with an environment variable before <code>scripts/run.sh</code>. This is what the host's code does (<code>host/src/inference.rs</code>).</p>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Inference providers">
+      <table>
+        <caption>Language model (<code>GAMINGDEN_LLM</code>)</caption>
+        <thead><tr><th scope="col">Value</th><th scope="col">What answers</th><th scope="col">Leaves the machine?</th></tr></thead>
+        <tbody>
+          <tr><td><em>unset</em> or <code>none</code></td><td>Nothing. Authored lines and reactions only.</td><td>No</td></tr>
+          <tr><td><code>openai</code> + <code>GAMINGDEN_LLM_URL</code></td><td>Any OpenAI-compatible server, for example a local llama.cpp. Setting the URL alone is enough.</td><td>Only to the address you give (a local one stays local)</td></tr>
+          <tr><td><code>anthropic</code></td><td>The Anthropic API, with <code>ANTHROPIC_API_KEY</code>. Default model <code>claude-haiku-5-5</code>; change with <code>GAMINGDEN_LLM_MODEL</code>.</td><td>Yes: what you type, the public game description, recalled notes</td></tr>
+          <tr><td><code>claude-cli</code></td><td>A <code>claude</code> binary on your <code>PATH</code>, run without tools.</td><td>Yes, through that program</td></tr>
+          <tr><td><code>auto</code></td><td>Detects, in order: an Anthropic key, a local URL, the <code>claude</code> CLI.</td><td>Depends on what it finds</td></tr>
+          <tr><td><code>fake</code></td><td>A deterministic canned reply, for tests and screenshots.</td><td>No</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="fine">Keys are read by the host from its environment, handed to a <code>curl</code> child on standard input, never placed on a command line, never logged and never visible to PostScript. Of these adapters, the documentation build exercised only <code>fake</code>; see <a href="status.html">Status</a> for which have recorded evidence.</p>
+    <div class="cols-2">
+      <div class="card">
+        <h3>Speech out</h3>
+        <p>Speech is local. The host tries <strong>flite</strong> (with phoneme timings that drive the mouth shapes), then macOS <strong>say</strong> (loudness only), then <strong>silence</strong> with the mouth moving procedurally. Each persona names a voice and rate. Choose the starting engine with <code>GAMINGDEN_TTS=flite|say|none</code>; point at a flite binary with <code>GAMINGDEN_FLITE</code>.</p>
+      </div>
+      <div class="card dusk-top">
+        <h3>When something is missing</h3>
+        <p>No model: authored lines. No synthesiser: the text appears and the mouth still moves. Storage or memory unavailable: the game plays, nothing is remembered. A slow reply: a fallback line after the policy's timeout (12 s by default). None of these stops a move.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="saving" class="felt">
+  <div class="wrap cols-2">
+    <div>
+      <h2>Saving and coming back</h2>
+      <p>Press <strong>Save &amp; exit</strong>. The window also autosaves every 30 seconds and on quit. Next time, <code>scripts/run.sh</code> reopens the same room with the same position, cube, score and conversation, and the characters know you: their greeting changes from the one for a new face to one for a returning player.</p>
+      <p>What is stored is plain data in one SQLite file under <code>~/Library/Application Support/GamingDen/</code>: the application snapshot (including the match log with every die actually rolled), the character instances, and the memory notes. No code is stored and nothing stored is executed. <code>gdhost run --fresh</code> ignores the snapshot.</p>
+      <p>What a character has noted about you is yours to read, correct, export and delete: see <a href="characters.html#memory">Memory and privacy</a>.</p>
+    </div>
+    <figure class="shot actual">
+      <a href="assets/shots/den-restored.png"><img loading="lazy" src="assets/shots/den-restored.png" width="1280" height="800" alt="The Den with the mid-game position restored, the earlier conversation in the transcript and a new line from Professor Quill addressing Jerome by name; the status bar reads Backgammon in The Den, resumed."></a>
+      <figcaption><span class="kind actual">actual screenshot</span> A second process on the same data directory: position, transcript and a returning-player greeting. <a href="gallery.html#shot-restored">How it was captured</a></figcaption>
+    </figure>
+  </div>
+</section>
+
+</main>
+<footer class="site-footer">
+  <div class="points" aria-hidden="true"></div>
+  <div class="wrap foot">
+    <div>
+      <p class="wordmark">GamingDen</p>
+      <p>A PostScript game room in the PSCatLabs ecosystem. Development preview; not a stable release.</p>
+      <p class="fine">Built 2026-12-22 from the working tree. Engine <code>pscat</code> 0.8.0 (released crate); films <code>psanim</code> 0.3.0 (released).</p>
+    </div>
+    <div>
+      <h2>For people</h2>
+      <ul>
+        <li><a href="play.html">Play</a></li>
+        <li><a href="characters.html">Characters</a></li>
+        <li><a href="gallery.html">Gallery and films</a></li>
+        <li><a href="status.html">Status and roadmap</a></li>
+        <li><a href="https://github.com/ArtColony/GamingDen">Source on GitHub</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>For builders</h2>
+      <ul>
+        <li><a href="architecture.html">Architecture</a></li>
+        <li><a href="packages.html">Writing packages</a></li>
+        <li><a href="engineering.html">Engineering</a></li>
+        <li><a href="multiplayer-and-agora.html">Multiplayer and Agora</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>In the repository</h2>
+      <p class="fine">Agent-facing documents live in <code>docs/</code> (index: <code>docs/README.md</code>). The one place that says what works is <code>docs/STATUS.md</code>; this site's status tables are generated from it.</p>
+    </div>
+  </div>
+</footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

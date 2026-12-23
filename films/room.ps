@@ -1,0 +1,71 @@
+%!PS
+% films/room.ps: the product without the native host. The Den, the board, a seeded
+% match, Professor Quill in the opponent's seat, Sophia as spectator, and the
+% conversation panel, all from the real packages, played by psanim.
+%
+%   .tools/bin/psanim check --read-root . films/room.ps
+%
+% What is real: the room art (rooms/den), the board and its animation
+% (games/backgammon), the rules and dice (a seeded Match), the two Actors
+% (personas/professor, personas/sophia on cast/professor, cast/sophia), the transcript
+% widget (sdk/ui.ps UiTranscript) and every sentence (authored lines copied by index from
+% the personas' /lines). What is scripted for the film: who says which line when. In the
+% application that choice is made by the director (sdk/director.ps); the director is not
+% loaded here. There is no sound: /speak is given a duration only, so the mouths move by
+% the actor's procedural fallback, as they do in the application when no synthesiser is
+% installed.
+
+(films/common.ps) run
+
+/FmDen (den) FmTable def
+% seat 1 is played by the Positional strategy, the one Professor Quill's persona names
+% (/play /backgammon /strategy /positional); seat 0 by the Racer strategy as a stand-in guest
+FmDen [ (Guest \(Racer strategy\)) (Professor Quill) ] FmSeatBoard
+FmDen FmShowTranscript
+20261222 1 FmMatchNew
+FmSync
+
+/FmQuill (professor) FmPersona def
+/FmSophia (sophia) FmPersona def
+/FmSeats FmDen /room get /layout get /seats get def
+/FmA FmDen FmQuill FmSeats 0 get 9001 FmActor def
+/FmB FmDen FmSophia FmSeats 1 get 9002 FmActor def
+
+/FmTick << /n 0 /seen 0 >> def
+/FmScript <<
+  20  { FmDen FmA FmQuill  FmQuill /greet-new 1 FmLine 4200 FmSay  /greet /perform FmA send }
+  160 { /state /idle 1 10 /cue FmA send
+        FmDen FmB FmSophia  FmSophia /greet-new 0 FmLine 3300 FmSay }
+  270 { /state /idle 1 10 /cue FmB send  /ponder /perform FmA send }
+  330 { FmDen FmA FmQuill  FmQuill /thinking 1 FmLine 2600 FmSay }
+  420 { /state /idle 1 10 /cue FmA send
+        FmDen FmB FmSophia  FmSophia /spectate 3 FmLine 2600 FmSay }
+  505 { /state /idle 1 10 /cue FmB send  /chuckle /perform FmA send }
+>> def
+
+% A real GameEvent turns heads: when the board shows a new /rolled or /moved, both look
+% at the board (the /look-board gesture uses the board point given to the Actor).
+/FmReact {
+  FmState /seen get FmTick /seen get ne {
+    FmTick /seen FmState /seen get put
+    FmState /last get /type get dup /rolled eq exch /opening-roll eq or {
+      /gesture /look-board 1 30 /cue FmA send  /gesture /look-board 1 36 /cue FmB send
+    } if
+  } if
+} def
+
+<< /Size [1280 800] /Duration 19 /FPS 30 /StepRate 30 /Background [0.07 0.05 0.05] /TypeFloor 7 >> animation
+
+/step {
+  FmTick /n FmTick /n get 1 add put
+  /advance FmDen /screen get send
+  1 /tick FmA send  1 /tick FmB send
+  FmPump FmReact
+  FmScript FmTick /n get known { FmScript FmTick /n get get exec } if
+} def
+
+/scene {
+  gsave FmDen /room get /draw get exec grestore
+  /paint FmDen /screen get send
+  (The same PostScript packages, played by psanim 0.3.0) FmCaption
+} def

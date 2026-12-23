@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gallery · GamingDen</title>
+<meta name="description" content="Every real render and film of GamingDen with captions and the command that produced each: application screenshots, psanim films, boards, rooms, characters and actors.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<script>
+(function(){var d=document.documentElement;d.classList.remove('no-js');
+try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttribute('data-theme',t);}catch(e){}})();
+</script>
+</head>
+<body class="page-gallery">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="site-header">
+  <div class="bar wrap">
+    <a class="brand" href="index.html" aria-label="GamingDen, overview">
+      <svg class="mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+        <rect x="2" y="2" width="36" height="36" rx="8" fill="#1f5a43" stroke="#d9a441" stroke-width="2"/>
+        <path d="M8 36 L13 14 L18 36 Z" fill="#8f3a33"/><path d="M22 36 L27 14 L32 36 Z" fill="#e6c99a"/>
+        <circle cx="13" cy="11" r="5" fill="#f3e6cf" stroke="#b9a37f" stroke-width="1"/>
+        <circle cx="27" cy="11" r="5" fill="#4a1714" stroke="#2b0d0b" stroke-width="1"/>
+      </svg>
+      <span class="wordmark">GamingDen</span>
+    </a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav id="site-nav" class="site-nav" aria-label="Site">
+      <ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="play.html">Play</a></li>
+<li><a href="characters.html">Characters</a></li>
+<li><a href="architecture.html">Architecture</a></li>
+<li><a href="packages.html">Packages</a></li>
+<li><a href="engineering.html">Engineering</a></li>
+<li><a href="multiplayer-and-agora.html">Multiplayer &amp; Agora</a></li>
+<li><a href="status.html">Status</a></li>
+<li><a href="gallery.html" aria-current="page">Gallery</a></li>
+      </ul>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="Colour theme: automatic. Change theme">
+      <span aria-hidden="true" class="theme-icon"></span><span class="theme-text">Auto</span>
+    </button>
+  </div>
+  <p class="preview-strip"><span class="wrap">Development preview 0.1.0 · trusted local packages only · no Agora integration · see <a href="status.html">Status</a> for what is verified</span></p>
+</header>
+<main id="main">
+<div class="page-head">
+  <div class="wrap">
+    <p class="kicker">Gallery</p>
+    <h1>Everything here was drawn by the code</h1>
+    <p class="lede">Screenshots of the running application, films of the same packages under psanim, and the renders each workstream uses to check its own work. Every picture says what it is and how to make it again.</p>
+    <ul class="toc">
+      <li><a href="#app">The application</a></li><li><a href="#films">Films</a></li><li><a href="#boards">Boards</a></li><li><a href="#rooms">Rooms</a></li>
+      <li><a href="#characters">Characters</a></li><li><a href="#actors">Actors</a></li><li><a href="#more-games">Checkers and dominoes</a></li><li><a href="#diagrams">Diagrams</a></li>
+    </ul>
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+    <h2>How to read the labels</h2>
+    <ul class="legend">
+      <li><span class="kind actual">actual screenshot</span> the composite the native host wrote after running the real application headless (<code>gdhost shot</code>)</li>
+      <li><span class="kind actual">actual render</span> a page drawn by the real package code under the <code>pscat</code> 0.8.0 CLI</li>
+      <li><span class="kind actual">actual render (psanim film)</span> the real package code played by the released <code>psanim</code> 0.3.0 CLI</li>
+      <li><span class="kind concept">conceptual illustration</span> a diagram of the design, drawn for this site</li>
+    </ul>
+    <p class="prose fine">Headless screenshots are deterministic and use the host's <em>fake</em> inference adapter and silent speech timing, so any model reply in them reads "Fake reply" followed by a hash. No picture on this site was retouched or composited by hand; the only scaling is from the 2560 × 1600 capture to 1280 × 800. The name "Jerome" and the town in one screenshot come from the repository's test script.</p>
+  </div>
+</section>
+
+<section id="app" class="walnut">
+  <div class="wrap">
+    <h2>The application</h2>
+    <p class="prose">The real <code>app.ps</code> under the real host, driven by event scripts. The first group was captured for this site (<code>scripts/build-site.sh --shots</code>); the second comes from the integration tests (<code>tests/app/shots.sh</code>), where a strategy sits in the human seat so that a script of nothing but clock ticks can play a whole match.</p>
+    <div class="gallery">
+<figure class="shot actual" id="shot-opening">
+<a href="assets/shots/den-opening.png"><img loading="lazy" src="assets/shots/den-opening.png" alt="The GamingDen window: a walnut-panelled study at dusk, a backgammon board on the left, an owl in tweed in a large brass frame on the right with a red-haired woman in a smaller frame below, and a conversation panel with the owl&#x27;s greeting." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual screenshot</span> <strong>The Den as it opens.</strong> The room, the board set up for a match to 3, Professor Quill in the opponent's frame greeting a new player with an authored line, Sophia in a spectator's frame.
+<span class="how"><span class="label">Produced by</span> <code>site/shots/make.sh  (gdhost shot --root . --scale 2 --script EVENTS.jsonl --out FILE.png) after 75 ticks</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="shot-highlight">
+<a href="assets/shots/den-move-highlight.png"><img loading="lazy" src="assets/shots/den-move-highlight.png" alt="The backgammon board with two dice showing 6 and 3, one light checker ringed in gold and two points highlighted in gold." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual screenshot</span> <strong>Choosing a move from the keyboard.</strong> The dice are 6 and 3; pressing <kbd>Tab</kbd> selected a checker and the board highlights the points it may legally reach. The highlight comes from the legal-action list the Match gave the presentation.
+<span class="how"><span class="label">Produced by</span> <code>site/shots/make.sh  (gdhost shot --root . --scale 2 --script EVENTS.jsonl --out FILE.png) with the first 156 events of tests/app/play.jsonl</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="shot-midgame">
+<a href="assets/shots/den-midgame.png"><img loading="lazy" src="assets/shots/den-midgame.png" alt="The backgammon board several turns in, checkers spread on both sides, a dice cup labelled Roll in the middle and Double and Roll buttons below." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual screenshot</span> <strong>Mid-game.</strong> Several turns into a human (keyboard) against Professor Quill match: both sides have moved, the pip counts differ, it is the human's roll.
+<span class="how"><span class="label">Produced by</span> <code>site/shots/make.sh  (gdhost shot --root . --scale 2 --script EVENTS.jsonl --out FILE.png) with the first 1010 events of tests/app/play.jsonl</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="shot-talk">
+<a href="assets/shots/den-conversation.png"><img loading="lazy" src="assets/shots/den-conversation.png" alt="The conversation panel showing Professor Quill&#x27;s greeting, a typed message from Jerome, and replies reading Fake reply followed by a hash." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual screenshot</span> <strong>Conversation in the transcript.</strong> The typed line is real input; the two <em>Fake reply</em> lines are the host's deterministic fake inference adapter, which headless captures always use. With a model provider chosen the same path carries a real reply.
+<span class="how"><span class="label">Produced by</span> <code>site/shots/make.sh  (gdhost shot --root . --scale 2 --script EVENTS.jsonl --out FILE.png) with tests/app/chat.jsonl</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="shot-lobby">
+<a href="assets/shots/lobby.png"><img loading="lazy" src="assets/shots/lobby.png" alt="A dark panel titled Choose a room, a game and an opponent, with rows of cards: The Den and The Terrace; Backgammon, Checkers and Dominoes; six characters; and Play and Close buttons." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual screenshot</span> <strong>The lobby.</strong> Rooms, games and opponents are cards built from the package manifests the host scanned. Every card here is a package directory in the repository.
+<span class="how"><span class="label">Produced by</span> <code>site/shots/make.sh  (gdhost shot --root . --scale 2 --script EVENTS.jsonl --out FILE.png) clicking the Games button</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="shot-terrace">
+<a href="assets/shots/terrace-opening.png"><img loading="lazy" src="assets/shots/terrace-opening.png" alt="A bright seaside terrace with a cream, teal and coral backgammon board, the owl in a teal-shuttered window frame and Sophia below." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual screenshot</span> <strong>The Terrace.</strong> A second room package: whitewashed arches at golden hour, the seaside board theme, the same characters in other frames. Entered through the lobby with two clicks.
+<span class="how"><span class="label">Produced by</span> <code>site/shots/make.sh  (gdhost shot --root . --scale 2 --script EVENTS.jsonl --out FILE.png) with site/shots/terrace.jsonl</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="shot-terrace-mid">
+<a href="assets/shots/terrace-midgame.png"><img loading="lazy" src="assets/shots/terrace-midgame.png" alt="The seaside board a few turns into a game, with a dice cup and Double and Roll buttons in coral." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual screenshot</span> <strong>A game on the Terrace.</strong> The same rules, strategies and characters; only the room and theme packages differ.
+<span class="how"><span class="label">Produced by</span> <code>site/shots/make.sh  (gdhost shot --root . --scale 2 --script EVENTS.jsonl --out FILE.png) then events 151 to 420 of tests/app/play.jsonl</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="shot-restored">
+<a href="assets/shots/den-restored.png"><img loading="lazy" src="assets/shots/den-restored.png" alt="The Den with the mid-game position restored, the earlier conversation in the transcript and a new line from Professor Quill addressing Jerome by name; the status bar reads Backgammon in The Den, resumed." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual screenshot</span> <strong>A restored session.</strong> One process played and talked, saved its snapshot and exited. This is a <em>second process</em> started on the same data directory: the position, the pip counts and the transcript are back, the status line says <em>resumed</em>, and the Professor uses a returning-player greeting with the name he was told.
+<span class="how"><span class="label">Produced by</span> <code>gdhost script tests/app/chat.jsonl --data DIR --save-at-end, then gdhost shot --data DIR (site/shots/make.sh)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="shot-installed-lobby">
+<a href="assets/shots/installed-lobby.png"><img loading="lazy" src="assets/shots/installed-lobby.png" alt="The lobby with a seventh opponent card, Pip the Second, selected." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual screenshot</span> <strong>A package installed without a rebuild.</strong> A copy of the Pip persona with a new id and name was dropped into the user package directory of a scratch data folder. The unchanged host binary lists it as a seventh opponent.
+<span class="how"><span class="label">Produced by</span> <code>site/shots/make.sh  (gdhost shot --root . --data DIR --scale 2 --script EVENTS.jsonl) after copying personas/pip to DIR/packages/personas/courier</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="shot-installed-match">
+<a href="assets/shots/installed-match.png"><img loading="lazy" src="assets/shots/installed-match.png" alt="The Den with a red panda labelled Pip the Second in the large frame and Professor Quill and Sophia in the two smaller frames." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual screenshot</span> <strong>Playing the installed character.</strong> Pip the Second takes the opponent's frame; the room's residents sit in as spectators. No Rust was compiled between the copy and this picture.
+<span class="how"><span class="label">Produced by</span> <code>site/shots/make.sh  (gdhost shot --root . --data DIR --scale 2 --script EVENTS.jsonl)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="lead-den-four-avatars">
+<a href="assets/gallery/app-den-four-avatars.png"><img loading="lazy" src="assets/gallery/app-den-four-avatars.png" alt="The Den with four characters in frames: Vesper small at the top, Professor Quill large, Sophia and Pip below; a backgammon position with four dice showing." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual screenshot</span> <strong>Four avatars at once.</strong> Vesper and Pip join Professor Quill and Sophia; each animates on its own. Doubles on the board, 1200 ticks into a match. The human seat is played by a strategy in this capture (<code>--set seat0=bot</code>), so no person chose these moves.
+<span class="how"><span class="label">Produced by</span> <code>tests/app/shots.sh  (gdhost shot --seed 7 --scale 1 --set seat0=bot: a strategy plays the human seat)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="lead-den-game-won">
+<a href="assets/gallery/app-den-game-won.png"><img loading="lazy" src="assets/gallery/app-den-game-won.png" alt="A backgammon board with a banner reading Professor Quill wins, single game, 2 points." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual screenshot</span> <strong>A game finishes.</strong> "Professor Quill wins. Single game, 2 points" with the cube on 2, and the Next game button. The human seat is played by a strategy in this capture (<code>--set seat0=bot</code>), so no person chose these moves.
+<span class="how"><span class="label">Produced by</span> <code>tests/app/shots.sh  (gdhost shot --seed 7 --scale 1 --set seat0=bot: a strategy plays the human seat)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="lead-den-match-over">
+<a href="assets/gallery/app-den-match-over.png"><img loading="lazy" src="assets/gallery/app-den-match-over.png" alt="A backgammon board with all light checkers borne off and a banner reading You win the match 3 - 2." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual screenshot</span> <strong>A whole match, played to the end.</strong> "You win the match, 3 to 2", game 3 of a match to 3, after 16900 ticks of headless play; the status line offers another. The human seat is played by a strategy in this capture (<code>--set seat0=bot</code>), so no person chose these moves.
+<span class="how"><span class="label">Produced by</span> <code>tests/app/shots.sh  (gdhost shot --seed 7 --scale 1 --set seat0=bot: a strategy plays the human seat)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="lead-den-midgame-chat">
+<a href="assets/gallery/app-den-midgame-chat.png"><img loading="lazy" src="assets/gallery/app-den-midgame-chat.png" alt="The Den mid-game with a transcript containing Jerome&#x27;s typed line and replies." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual screenshot</span> <strong>Talking mid-game.</strong> A typed question to the Professor in the transcript, answered through the fake adapter, between authored lines about the position. The human seat is played by a strategy in this capture (<code>--set seat0=bot</code>), so no person chose these moves.
+<span class="how"><span class="label">Produced by</span> <code>tests/app/shots.sh  (gdhost shot --seed 7 --scale 1 --set seat0=bot: a strategy plays the human seat)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="lead-den-saved-at-2960">
+<a href="assets/gallery/app-den-saved-at-2960.png"><img loading="lazy" src="assets/gallery/app-den-saved-at-2960.png" alt="A backgammon position at mid-game with Professor Quill to move." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual screenshot</span> <strong>Saved half way.</strong> The position at tick 2960, when the session was saved and the process ended. The human seat is played by a strategy in this capture (<code>--set seat0=bot</code>), so no person chose these moves.
+<span class="how"><span class="label">Produced by</span> <code>tests/app/shots.sh  (gdhost shot --seed 7 --scale 1 --set seat0=bot: a strategy plays the human seat)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="lead-den-restored">
+<a href="assets/gallery/app-den-restored.png"><img loading="lazy" src="assets/gallery/app-den-restored.png" alt="The same backgammon position after a restart, with resumed in the status line and a returning-player greeting." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual screenshot</span> <strong>And restored.</strong> A new process on the same data directory: the status reads "(resumed)", the position and transcript are back, and the Professor says "Ah, Jerome. I kept your chair warm."
+<span class="how"><span class="label">Produced by</span> <code>tests/app/shots.sh  (gdhost script --save-at-end, then gdhost shot --data on the same directory; --seed 7 --set seat0=bot)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="lead-terrace-seaside">
+<a href="assets/gallery/app-terrace-seaside.png"><img loading="lazy" src="assets/gallery/app-terrace-seaside.png" alt="The Terrace with the seaside backgammon board, Sophia in the large frame, and her line: Jerome. Back for more. I respect the persistence." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual screenshot</span> <strong>Sophia on the Terrace.</strong> A match against Sophia started from the lobby; she greets a returning player by name.
+<span class="how"><span class="label">Produced by</span> <code>tests/app/shots.sh  (gdhost shot --seed 7 --scale 1)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="lead-lobby-open">
+<a href="assets/gallery/app-lobby-open.png"><img loading="lazy" src="assets/gallery/app-lobby-open.png" alt="The lobby panel over the Den listing rooms, games and opponents." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual screenshot</span> <strong>The lobby, from the integration tests.</strong> Room, game and opponent cards built from the catalog.
+<span class="how"><span class="label">Produced by</span> <code>tests/app/shots.sh  (gdhost shot --seed 7 --scale 1)</code></span>
+</figcaption></figure>
+</div>
+  </div>
+</section>
+
+<section id="films">
+  <div class="wrap">
+    <h2>Films</h2>
+    <p class="prose">Short psanim movies whose sources (<code>films/*.ps</code>) load the repository's packages instead of drawing anything themselves. They are evidence that the same PostScript runs under a second host. All are silent. Regenerate with <code>scripts/films.sh</code> (a few minutes).</p>
+    <div class="gallery">
+<figure class="shot actual" id="film-room">
+<video controls preload="none" playsinline poster="assets/films/room-poster.png" aria-label="Film: the Den with the backgammon board playing itself while the owl and Sophia speak in turn and their lines appear in the conversation panel."><source src="assets/films/room.mp4" type="video/mp4"></video>
+<figcaption><span class="kind actual">actual render (psanim film)</span> <strong>The product without the native host</strong> (19 s, silent). The Den, a seeded match, Professor Quill and Sophia, and the transcript widget, all from the real packages and played by the released psanim 0.3.0. Every sentence is an authored line from the personas; which line is said when is scripted for the film (the director is not loaded).
+<span class="how"><span class="label">Produced by</span> <code>scripts/films.sh  (.tools/bin/psanim render --read-root . films/room.ps --width 960 -o gallery/films/room.mp4)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="film-dice">
+<video controls preload="none" playsinline poster="assets/films/dice-and-moves-poster.png" aria-label="Film: dice tumble onto the board and checkers slide between points as two strategies play."><source src="assets/films/dice-and-moves.mp4" type="video/mp4"></video>
+<figcaption><span class="kind actual">actual render (psanim film)</span> <strong>Dice and moves</strong> (14 s, silent). A real Match with a fixed seed, the package's Racer and Positional strategies in the two seats, every GameEvent fed to the board presentation one 30 Hz tick at a time. The caption names the event being animated.
+<span class="how"><span class="label">Produced by</span> <code>scripts/films.sh  (.tools/bin/psanim render --read-root . films/dice-and-moves.ps --width 960 -o gallery/films/dice-and-moves.mp4)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="film-actors">
+<video controls preload="none" playsinline poster="assets/films/actors-poster.png" aria-label="Film: an owl, a woman, a tea-kettle and a robot side by side; each blinks and moves on its own, the owl ponders, the woman laughs, the kettle speaks, the robot looks surprised."><source src="assets/films/actors.mp4" type="video/mp4"></video>
+<figcaption><span class="kind actual">actual render (psanim film)</span> <strong>Four actors</strong> (13 s, silent). Professor Quill, Sophia, Pekoe and Orbit as independent Actor objects: idle motion, an authored performance, a reaction, and Pekoe speaking a greeting with a viseme list. The viseme list is hand-written for the film; in the application it comes from the speech service.
+<span class="how"><span class="label">Produced by</span> <code>scripts/films.sh  (.tools/bin/psanim render --read-root . films/actors.ps --width 960 -o gallery/films/actors.mp4)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="film-transition">
+<video controls preload="none" playsinline poster="assets/films/transition-poster.png" aria-label="Film: the dark walnut study with its green board fades into the bright seaside terrace with a cream and teal board showing the same position; a red panda appears and greets."><source src="assets/films/transition.mp4" type="video/mp4"></video>
+<figcaption><span class="kind actual">actual render (psanim film)</span> <strong>The Den gives way to the Terrace</strong> (12 s, silent). Two room packages and two board themes showing one Match, cross-faded with psanim's own <code>crossfade</code>. A composition made for the film: in the application a change of room is a cut and starts a new match.
+<span class="how"><span class="label">Produced by</span> <code>scripts/films.sh  (.tools/bin/psanim render --read-root . films/transition.ps --width 960 -o gallery/films/transition.mp4)</code></span>
+</figcaption></figure>
+</div>
+  </div>
+</section>
+
+<section id="boards" class="felt">
+  <div class="wrap">
+    <h2>Backgammon boards</h2>
+    <p class="prose">The backgammon presentation on its own, in each theme and in the states that are hard to catch by hand. The script also checks that an animation's final picture equals a plain sync of the same observation.</p>
+    <div class="gallery">
+<figure class="shot actual" id="board-walnut">
+<a href="assets/gallery/board-walnut.png"><img loading="lazy" src="assets/gallery/board-walnut.png" alt="Backgammon board in walnut and green felt in the Den." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Walnut theme</strong>, a mid-game position set with <code>/sync</code>.
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-board.sh  (pscat --read-root . --png, games/backgammon/tests/board_demo.ps, scene /sync)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="board-midnight">
+<a href="assets/gallery/board-midnight.png"><img loading="lazy" src="assets/gallery/board-midnight.png" alt="Backgammon board in a dark blue midnight theme." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Midnight theme.</strong>
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-board.sh  (pscat --read-root . --png, games/backgammon/tests/board_demo.ps, scene /sync, theme midnight)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="board-seaside">
+<a href="assets/gallery/board-seaside.png"><img loading="lazy" src="assets/gallery/board-seaside.png" alt="Backgammon board in cream, teal and coral inside the dark study." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Seaside theme</strong> in the Den.
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-board.sh  (pscat --read-root . --png, games/backgammon/tests/board_demo.ps, scene /sync, theme seaside)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="board-seaside-terrace">
+<a href="assets/gallery/board-seaside-terrace.png"><img loading="lazy" src="assets/gallery/board-seaside-terrace.png" alt="The seaside board on the terrace with a keyboard selection highlighted." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Seaside theme on the Terrace</strong>, a move chosen from the keyboard.
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-board.sh  (pscat --read-root . --png, games/backgammon/tests/board_demo.ps, scene /keys, room terrace)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="board-drag">
+<a href="assets/gallery/board-drag.png"><img loading="lazy" src="assets/gallery/board-drag.png" alt="A light checker lifted above the board with legal destination points highlighted." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>A checker picked up</strong> and held over a legal point.
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-board.sh  (pscat --read-root . --png, games/backgammon/tests/board_demo.ps, scene /drag)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="board-dice">
+<a href="assets/gallery/board-dice.png"><img loading="lazy" src="assets/gallery/board-dice.png" alt="Two dice tumbling over the board." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Mid-roll.</strong> The dice animation caught in flight.
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-board.sh  (pscat --read-root . --png, games/backgammon/tests/board_demo.ps, scene /dice)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="board-hit">
+<a href="assets/gallery/board-hit.png"><img loading="lazy" src="assets/gallery/board-hit.png" alt="A dark checker landing on a point and a light checker on the bar." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>A hit.</strong> A move that sends a blot to the bar.
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-board.sh  (pscat --read-root . --png, games/backgammon/tests/board_demo.ps, scene /moved-hit)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="board-double">
+<a href="assets/gallery/board-double.png"><img loading="lazy" src="assets/gallery/board-double.png" alt="The board with the doubling cube offered and Take and Drop buttons." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>The cube offered</strong> to the local seat (midnight theme): Take or Drop.
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-board.sh  (pscat --read-root . --png, games/backgammon/tests/board_demo.ps, scene /double, theme midnight)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="board-bearoff">
+<a href="assets/gallery/board-bearoff.png"><img loading="lazy" src="assets/gallery/board-bearoff.png" alt="The seaside board late in a game with checkers stacked in the bear-off tray." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Bearing off</strong> on the Terrace, with a tall stack in the tray.
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-board.sh  (pscat --read-root . --png, games/backgammon/tests/board_demo.ps, scene /bearoff, theme seaside, room terrace)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="board-win">
+<a href="assets/gallery/board-win.png"><img loading="lazy" src="assets/gallery/board-win.png" alt="The board with a banner reading You win, Gammon, 2 points, and a Next game button." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Game over.</strong> The banner for a gammon in the Crawford game.
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-board.sh  (pscat --read-root . --png, games/backgammon/tests/board_demo.ps, scene /win)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="board-seat1">
+<a href="assets/gallery/board-seat1.png"><img loading="lazy" src="assets/gallery/board-seat1.png" alt="The board drawn from the dark checkers&#x27; side." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>From the other seat.</strong> The same presentation with seat 1 as the local player.
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-board.sh  (pscat --read-root . --png, games/backgammon/tests/board_demo.ps, scene /roll, seat 1)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="board-live">
+<a href="assets/gallery/board-live.png"><img loading="lazy" src="assets/gallery/board-live.png" alt="The walnut board early in a real game with dice showing." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>A live seeded match</strong> stopped after 90 ticks: the presentation fed by a real Match rather than hand-written observations.
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-board.sh  (pscat --read-root . --png, games/backgammon/tests/board_demo.ps, scene /live)</code></span>
+</figcaption></figure>
+</div>
+  </div>
+</section>
+
+<section id="rooms">
+  <div class="wrap">
+    <h2>Rooms</h2>
+    <div class="gallery">
+<figure class="shot actual" id="room-den">
+<a href="assets/gallery/room-den.png"><img loading="lazy" src="assets/gallery/room-den.png" alt="An empty walnut study at dusk: bookshelves, a window with a sunset, empty brass frames with green armchairs, a red carpet." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>The Den</strong>, the static art of the <code>/room</code> layer alone.
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-board.sh  (pscat --read-root . --png, rooms/den/tests/room_demo.ps)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="room-terrace">
+<a href="assets/gallery/room-terrace.png"><img loading="lazy" src="assets/gallery/room-terrace.png" alt="An empty seaside terrace at golden hour with string lights, potted palms and teal frames." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>The Terrace</strong>, the <code>/room</code> layer alone.
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-board.sh  (pscat --read-root . --png, rooms/den/tests/room_demo.ps, room terrace)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="room-den-layout">
+<a href="assets/gallery/room-den-layout.png"><img loading="lazy" src="assets/gallery/room-den-layout.png" alt="The Den with coloured dashed boxes labelled board, status, conversation and seats." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>The Den's layout boxes.</strong> A room package says where the board, the seats, the conversation and the status line go; the shell places everything from these.
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-board.sh  (pscat --read-root . --png, rooms/den/tests/room_demo.ps, layout on)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="room-terrace-layout">
+<a href="assets/gallery/room-terrace-layout.png"><img loading="lazy" src="assets/gallery/room-terrace-layout.png" alt="The Terrace with coloured dashed layout boxes." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>The Terrace's layout boxes.</strong>
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-board.sh  (pscat --read-root . --png, rooms/den/tests/room_demo.ps, room terrace, layout on)</code></span>
+</figcaption></figure>
+</div>
+  </div>
+</section>
+
+<section id="characters" class="walnut">
+  <div class="wrap">
+    <h2>Characters</h2>
+    <div class="gallery">
+<figure class="shot actual" id="ch-lineup">
+<a href="assets/gallery/characters-lineup.png"><img loading="lazy" src="assets/gallery/characters-lineup.png" alt="Six characters in two rows: an owl, a red-haired woman, a tea-kettle; a red panda, a woman in an art-deco collar, a robot." width="900" height="600"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>The cast.</strong> Six avatar packages in one interpreter. Top row: GamingDen's own (Professor Quill, Sophia, Pekoe). Bottom row: three packages exported from psavatar (Pip, Vesper, Orbit).
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-characters.sh  (pscat --read-root . --png)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="ch-embodied">
+<a href="assets/gallery/characters-embodied.png"><img loading="lazy" src="assets/gallery/characters-embodied.png" alt="The six characters again, each smiling." width="900" height="600"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>The same six, embodied</strong> by <code>sdk/actor.ps</code> with a happy expression.
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-characters.sh  (pscat --read-root . --png)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="ch-professor">
+<a href="assets/gallery/characters-professor-sheet.png"><img loading="lazy" src="assets/gallery/characters-professor-sheet.png" alt="A grid of the owl&#x27;s face in many expressions and poses." width="1200" height="1320"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Professor Quill, proof sheet.</strong> Expressions, mouth shapes, gaze and head turns of the avatar package.
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-characters.sh  (pscat --read-root . --png) professor</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="ch-sophia">
+<a href="assets/gallery/characters-sophia-sheet.png"><img loading="lazy" src="assets/gallery/characters-sophia-sheet.png" alt="A grid of Sophia&#x27;s face in many expressions and poses." width="1200" height="1320"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Sophia, proof sheet.</strong>
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-characters.sh  (pscat --read-root . --png) sophia</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="ch-pekoe">
+<a href="assets/gallery/characters-pekoe-sheet.png"><img loading="lazy" src="assets/gallery/characters-pekoe-sheet.png" alt="A grid of the tea-kettle&#x27;s face in many expressions and poses." width="1200" height="1320"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Pekoe, proof sheet.</strong>
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-characters.sh  (pscat --read-root . --png) pekoe</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="ch-professor-t">
+<a href="assets/gallery/characters-professor-transparent.png"><img loading="lazy" src="assets/gallery/characters-professor-transparent.png" alt="The owl alone on a transparent background." width="300" height="300"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Professor Quill</strong> on a transparent ground, for compositing checks.
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-characters.sh  (pscat --read-root . --png) professor</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="ch-sophia-t">
+<a href="assets/gallery/characters-sophia-transparent.png"><img loading="lazy" src="assets/gallery/characters-sophia-transparent.png" alt="Sophia alone on a transparent background." width="300" height="300"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Sophia</strong> on a transparent ground.
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-characters.sh  (pscat --read-root . --png) sophia</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="ch-pekoe-t">
+<a href="assets/gallery/characters-pekoe-transparent.png"><img loading="lazy" src="assets/gallery/characters-pekoe-transparent.png" alt="The tea-kettle alone on a transparent background." width="300" height="300"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Pekoe</strong> on a transparent ground.
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-characters.sh  (pscat --read-root . --png) pekoe</code></span>
+</figcaption></figure>
+</div>
+  </div>
+</section>
+
+<section id="actors">
+  <div class="wrap">
+    <h2>Actors</h2>
+    <p class="prose">The live actor runtime (<code>sdk/actor.ps</code>) posing each avatar through a short scripted performance.</p>
+    <div class="gallery">
+<figure class="shot actual" id="ac-quartet">
+<a href="assets/gallery/actors-quartet.png"><img loading="lazy" src="assets/gallery/actors-quartet.png" alt="A red panda, a woman, a robot and a tea-kettle side by side, each with a different expression." width="1280" height="420"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Four actors mid-performance</strong> on one page: one speaks, one listens, one is surprised, one chuckles.
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-actors.sh  (pscat --read-root . --png)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="ac-professor">
+<a href="assets/gallery/actors-strip-professor.png"><img loading="lazy" src="assets/gallery/actors-strip-professor.png" alt="A strip of twelve portraits of Professor Quill through a short performance." width="1376" height="508"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Professor Quill</strong>: twelve poses from one scripted six-second performance (idle, listening, surprised, speaking visemes, chuckle).
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-actors.sh  (pscat --read-root . --png)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="ac-sophia">
+<a href="assets/gallery/actors-strip-sophia.png"><img loading="lazy" src="assets/gallery/actors-strip-sophia.png" alt="A strip of twelve portraits of Sophia through a short performance." width="1376" height="508"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Sophia</strong>: twelve poses from one scripted six-second performance (idle, listening, surprised, speaking visemes, chuckle).
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-actors.sh  (pscat --read-root . --png)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="ac-pekoe">
+<a href="assets/gallery/actors-strip-pekoe.png"><img loading="lazy" src="assets/gallery/actors-strip-pekoe.png" alt="A strip of twelve portraits of Pekoe through a short performance." width="1376" height="508"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Pekoe</strong>: twelve poses from one scripted six-second performance (idle, listening, surprised, speaking visemes, chuckle).
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-actors.sh  (pscat --read-root . --png)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="ac-companion">
+<a href="assets/gallery/actors-strip-companion.png"><img loading="lazy" src="assets/gallery/actors-strip-companion.png" alt="A strip of twelve portraits of Pip (psavatar&#x27;s companion) through a short performance." width="1376" height="508"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Pip (psavatar's companion)</strong>: twelve poses from one scripted six-second performance (idle, listening, surprised, speaking visemes, chuckle).
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-actors.sh  (pscat --read-root . --png)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="ac-concierge">
+<a href="assets/gallery/actors-strip-concierge.png"><img loading="lazy" src="assets/gallery/actors-strip-concierge.png" alt="A strip of twelve portraits of Vesper (psavatar&#x27;s concierge) through a short performance." width="1376" height="508"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Vesper (psavatar's concierge)</strong>: twelve poses from one scripted six-second performance (idle, listening, surprised, speaking visemes, chuckle).
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-actors.sh  (pscat --read-root . --png)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="ac-machine">
+<a href="assets/gallery/actors-strip-machine.png"><img loading="lazy" src="assets/gallery/actors-strip-machine.png" alt="A strip of twelve portraits of Orbit (psavatar&#x27;s machine) through a short performance." width="1376" height="508"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Orbit (psavatar's machine)</strong>: twelve poses from one scripted six-second performance (idle, listening, surprised, speaking visemes, chuckle).
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-actors.sh  (pscat --read-root . --png)</code></span>
+</figcaption></figure>
+</div>
+  </div>
+</section>
+
+<section id="more-games" class="felt">
+  <div class="wrap">
+    <h2>Checkers and dominoes</h2>
+    <p class="prose">Two newer game packages on the same contract. The first two pictures are the real application; the rest are each package's own demo page, drawn with a seeded match and the package's strategies under <code>pscat</code>. What was and was not checked is on the <a href="packages.html#second-games">Packages page</a>.</p>
+    <div class="gallery">
+<figure class="shot actual" id="shot-app-checkers">
+<a href="assets/shots/app-checkers.png"><img loading="lazy" src="assets/shots/app-checkers.png" alt="The Den with a checkers board mid-game, the status Your move, and Professor Quill and Sophia&#x27;s lines in the conversation." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual screenshot</span> <strong>Checkers in the application.</strong> Chosen from the lobby, then six turns played from the keyboard against Professor Quill; each side has taken a piece. Nothing in the host's Rust source names the game. The characters' spoken lines here are still their backgammon ones ("a cube decision", "a blot"): the personas have no checkers vocabulary yet.
+<span class="how"><span class="label">Produced by</span> <code>site/shots/make.sh  (gdhost shot --root . --scale 2 --script EVENTS.jsonl)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="shot-app-dominoes">
+<a href="assets/shots/app-dominoes.png"><img loading="lazy" src="assets/shots/app-dominoes.png" alt="The Den with a green domino table: a short line of tiles, the local hand of six tiles face up with the status Your turn, and three other hands face down labelled Professor Quill, Sophia and Guest." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual screenshot</span> <strong>Four-seat dominoes in the application.</strong> Jerome and Sophia against Professor Quill and a guest seat filled by a plain strategy, because the room has fewer characters than the game has chairs. The first tiles are down and it is the human's turn again. Only the local hand is face up.
+<span class="how"><span class="label">Produced by</span> <code>site/shots/make.sh  (gdhost shot --root . --scale 2 --script EVENTS.jsonl)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="lead-den-checkers">
+<a href="assets/gallery/app-den-checkers.png"><img loading="lazy" src="assets/gallery/app-den-checkers.png" alt="A checkers endgame in the Den: four red and five cream pieces, Professor Quill, Sophia and Pip in their frames." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual screenshot</span> <strong>Checkers, well into a game.</strong> 1200 ticks of checkers in the application with Pip added to the room; seven and eight pieces taken. The human seat is played by a strategy in this capture (<code>--set seat0=bot</code>), so no person chose these moves.
+<span class="how"><span class="label">Produced by</span> <code>tests/app/shots.sh  (gdhost shot --seed 7 --scale 1 --set seat0=bot: a strategy plays the human seat)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="lead-den-dominoes">
+<a href="assets/gallery/app-den-dominoes.png"><img loading="lazy" src="assets/gallery/app-den-dominoes.png" alt="A domino table in the Den during the deal of hand 2 with the score 0 to 7." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual screenshot</span> <strong>Dominoes, second hand.</strong> Hand 2 is being dealt after the first was scored 7 to Professor Quill and Pip: four seats, two partnerships, one process. The human seat is played by a strategy in this capture (<code>--set seat0=bot</code>), so no person chose these moves.
+<span class="how"><span class="label">Produced by</span> <code>tests/app/shots.sh  (gdhost shot --seed 7 --scale 1 --set seat0=bot: a strategy plays the human seat)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="checkers-walnut">
+<a href="assets/gallery/checkers-walnut.png"><img loading="lazy" src="assets/gallery/checkers-walnut.png" alt="A checkers board in green and cream in the Den&#x27;s table area, red pieces at the bottom, cream at the top, one piece ringed and two squares marked." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Checkers, walnut theme.</strong> A mid-game position from a seeded match between the package's strategies, seen from the local seat. A man is selected and its destinations are marked.
+<span class="how"><span class="label">Produced by</span> <code>games/checkers/tests/gallery.sh  (pscat --read-root . --png, games/checkers/tests/board_demo.ps)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="checkers-jump">
+<a href="assets/gallery/checkers-jump.png"><img loading="lazy" src="assets/gallery/checkers-jump.png" alt="A red piece in the air over the board during a capture; the status panel reads Jump again." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>A jump in progress.</strong> The status reads "Jump again": in English draughts a capture must be continued.
+<span class="how"><span class="label">Produced by</span> <code>games/checkers/tests/gallery.sh  (pscat --read-root . --png, games/checkers/tests/board_demo.ps)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="checkers-crown">
+<a href="assets/gallery/checkers-crown.png"><img loading="lazy" src="assets/gallery/checkers-crown.png" alt="A teal and white checkers board on the Terrace with crowned pieces." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Crowning, seaside theme.</strong> A man reaching the far row becomes a king; shown on the Terrace.
+<span class="how"><span class="label">Produced by</span> <code>games/checkers/tests/gallery.sh  (pscat --read-root . --png, games/checkers/tests/board_demo.ps)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="checkers-drag">
+<a href="assets/gallery/checkers-drag.png"><img loading="lazy" src="assets/gallery/checkers-drag.png" alt="A red checker lifted off its square between two marked squares." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Dragging a piece.</strong> The piece follows the pointer; legal squares stay marked.
+<span class="how"><span class="label">Produced by</span> <code>games/checkers/tests/gallery.sh  (pscat --read-root . --png, games/checkers/tests/board_demo.ps)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="checkers-midnight">
+<a href="assets/gallery/checkers-midnight.png"><img loading="lazy" src="assets/gallery/checkers-midnight.png" alt="A navy and pale blue checkers board with gold and silver pieces." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Checkers, midnight theme.</strong> Same position, a different theme dictionary.
+<span class="how"><span class="label">Produced by</span> <code>games/checkers/tests/gallery.sh  (pscat --read-root . --png, games/checkers/tests/board_demo.ps)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="checkers-seaside">
+<a href="assets/gallery/checkers-seaside.png"><img loading="lazy" src="assets/gallery/checkers-seaside.png" alt="A teal and white checkers board on the Terrace." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Checkers, seaside theme on the Terrace.</strong> 
+<span class="how"><span class="label">Produced by</span> <code>games/checkers/tests/gallery.sh  (pscat --read-root . --png, games/checkers/tests/board_demo.ps)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="checkers-seat1">
+<a href="assets/gallery/checkers-seat1.png"><img loading="lazy" src="assets/gallery/checkers-seat1.png" alt="A midnight-theme checkers board viewed from seat 1." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>From the other seat.</strong> The board is turned so the local player's pieces are at the bottom; the status reads "You must capture".
+<span class="how"><span class="label">Produced by</span> <code>games/checkers/tests/gallery.sh  (pscat --read-root . --png, games/checkers/tests/board_demo.ps)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="checkers-win">
+<a href="assets/gallery/checkers-win.png"><img loading="lazy" src="assets/gallery/checkers-win.png" alt="A checkers board with a banner reading You win." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Game over.</strong> A banner over the board: "You win! No move left".
+<span class="how"><span class="label">Produced by</span> <code>games/checkers/tests/gallery.sh  (pscat --read-root . --png, games/checkers/tests/board_demo.ps)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="checkers-live">
+<a href="assets/gallery/checkers-live.png"><img loading="lazy" src="assets/gallery/checkers-live.png" alt="A checkers board with three kings left and a banner reading Sophia wins." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Game over, the other way.</strong> "Sophia wins. Every piece captured": the end of a match played out move by move through the presentation.
+<span class="how"><span class="label">Produced by</span> <code>games/checkers/tests/gallery.sh  (pscat --read-root . --png, games/checkers/tests/board_demo.ps)</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="dominoes-club">
+<a href="assets/gallery/dominoes-club.png"><img loading="lazy" src="assets/gallery/dominoes-club.png" alt="A green domino table with a line of tiles across the middle, the local hand face up at the bottom, and face-down tiles at the left, top and right seats." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Dominoes for four, club theme.</strong> Double-six block dominoes, partnerships. The local seat sees its own tiles face up and only the backs and counts of the other three hands.
+<span class="how"><span class="label">Produced by</span> <code>echo &#x27;/DemoTheme /NAME def /DemoScene /SCENE def (games/dominoes/tests/board_demo.ps) run&#x27; | .tools/bin/pscat --read-root . --png OUT.png -</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="dominoes-spectator">
+<a href="assets/gallery/dominoes-spectator.png"><img loading="lazy" src="assets/gallery/dominoes-spectator.png" alt="A green domino table where all four hands show only tile backs." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>The same table for a spectator.</strong> Every hand is face down: a spectator's observation contains no tile faces, so there is nothing for the presentation to draw.
+<span class="how"><span class="label">Produced by</span> <code>echo &#x27;/DemoTheme /NAME def /DemoScene /SCENE def (games/dominoes/tests/board_demo.ps) run&#x27; | .tools/bin/pscat --read-root . --png OUT.png -</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="dominoes-deal">
+<a href="assets/gallery/dominoes-deal.png"><img loading="lazy" src="assets/gallery/dominoes-deal.png" alt="A domino table during the deal with one tile in the air." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>The deal.</strong> Tiles travelling from the stock to each seat.
+<span class="how"><span class="label">Produced by</span> <code>echo &#x27;/DemoTheme /NAME def /DemoScene /SCENE def (games/dominoes/tests/board_demo.ps) run&#x27; | .tools/bin/pscat --read-root . --png OUT.png -</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="dominoes-choice">
+<a href="assets/gallery/dominoes-choice.png"><img loading="lazy" src="assets/gallery/dominoes-choice.png" alt="A navy domino table with dashed outlines at both ends of the line and a tile raised in the hand." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>A tile that fits both ends.</strong> Two dashed places are offered and the player chooses one. Midnight theme.
+<span class="how"><span class="label">Produced by</span> <code>echo &#x27;/DemoTheme /NAME def /DemoScene /SCENE def (games/dominoes/tests/board_demo.ps) run&#x27; | .tools/bin/pscat --read-root . --png OUT.png -</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="dominoes-played">
+<a href="assets/gallery/dominoes-played.png"><img loading="lazy" src="assets/gallery/dominoes-played.png" alt="A domino tile in the air between a seat and the line of play." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>A tile on its way to the line.</strong> The seat to the right is to play next.
+<span class="how"><span class="label">Produced by</span> <code>echo &#x27;/DemoTheme /NAME def /DemoScene /SCENE def (games/dominoes/tests/board_demo.ps) run&#x27; | .tools/bin/pscat --read-root . --png OUT.png -</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="dominoes-pass">
+<a href="assets/gallery/dominoes-pass.png"><img loading="lazy" src="assets/gallery/dominoes-pass.png" alt="An orange domino table with a Pass button and PASS tags by two seats." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Nothing fits.</strong> "No tile fits: you must pass", with the Pass button and PASS tags on seats that passed. Cantina theme.
+<span class="how"><span class="label">Produced by</span> <code>echo &#x27;/DemoTheme /NAME def /DemoScene /SCENE def (games/dominoes/tests/board_demo.ps) run&#x27; | .tools/bin/pscat --read-root . --png OUT.png -</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="dominoes-hand-over">
+<a href="assets/gallery/dominoes-hand-over.png"><img loading="lazy" src="assets/gallery/dominoes-hand-over.png" alt="A green domino table with a banner reading Blocked, the remaining tiles face up, and a Next hand button." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>A blocked hand.</strong> Nobody can play; the remaining tiles are turned up and the lower total scores.
+<span class="how"><span class="label">Produced by</span> <code>echo &#x27;/DemoTheme /NAME def /DemoScene /SCENE def (games/dominoes/tests/board_demo.ps) run&#x27; | .tools/bin/pscat --read-root . --png OUT.png -</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="dominoes-seat3">
+<a href="assets/gallery/dominoes-seat3.png"><img loading="lazy" src="assets/gallery/dominoes-seat3.png" alt="An orange domino table with a banner reading Left goes out." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>A hand goes out.</strong> "Left goes out": the winning partnership scores the tiles left in the other hands.
+<span class="how"><span class="label">Produced by</span> <code>echo &#x27;/DemoTheme /NAME def /DemoScene /SCENE def (games/dominoes/tests/board_demo.ps) run&#x27; | .tools/bin/pscat --read-root . --png OUT.png -</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="dominoes-heads-up">
+<a href="assets/gallery/dominoes-heads-up.png"><img loading="lazy" src="assets/gallery/dominoes-heads-up.png" alt="A navy domino table with two seats and a stack of undealt tiles at the left." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Heads-up for two.</strong> The two-seat form, with the undealt tiles set aside.
+<span class="how"><span class="label">Produced by</span> <code>echo &#x27;/DemoTheme /NAME def /DemoScene /SCENE def (games/dominoes/tests/board_demo.ps) run&#x27; | .tools/bin/pscat --read-root . --png OUT.png -</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="dominoes-long">
+<a href="assets/gallery/dominoes-long.png"><img loading="lazy" src="assets/gallery/dominoes-long.png" alt="A green domino table with a long line of tiles folded back on itself three times." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>A worst-case line.</strong> Twenty-seven tiles folded into a snake: a hand-written observation used to test the layout, not a position from play.
+<span class="how"><span class="label">Produced by</span> <code>echo &#x27;/DemoTheme /NAME def /DemoScene /SCENE def (games/dominoes/tests/board_demo.ps) run&#x27; | .tools/bin/pscat --read-root . --png OUT.png -</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="dominoes-midnight">
+<a href="assets/gallery/dominoes-midnight.png"><img loading="lazy" src="assets/gallery/dominoes-midnight.png" alt="A navy domino table with gold-backed tiles." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Dominoes, midnight theme.</strong> 
+<span class="how"><span class="label">Produced by</span> <code>echo &#x27;/DemoTheme /NAME def /DemoScene /SCENE def (games/dominoes/tests/board_demo.ps) run&#x27; | .tools/bin/pscat --read-root . --png OUT.png -</code></span>
+</figcaption></figure>
+<figure class="shot actual" id="dominoes-cantina">
+<a href="assets/gallery/dominoes-cantina.png"><img loading="lazy" src="assets/gallery/dominoes-cantina.png" alt="An orange domino table with teal-backed tiles." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Dominoes, cantina theme.</strong> 
+<span class="how"><span class="label">Produced by</span> <code>echo &#x27;/DemoTheme /NAME def /DemoScene /SCENE def (games/dominoes/tests/board_demo.ps) run&#x27; | .tools/bin/pscat --read-root . --png OUT.png -</code></span>
+</figcaption></figure>
+</div>
+    
+  </div>
+</section>
+
+<section id="diagrams">
+  <div class="wrap">
+    <h2>Diagrams</h2>
+    <p class="prose">These are the only pictures on the site that are not output of the application's code: drawings of the design, written in PostScript and rendered by PSCat.</p>
+    <div class="gallery">
+<figure class="shot concept" id="dg-components">
+<a href="assets/diagrams/components.svg"><img loading="lazy" src="assets/diagrams/components.svg" alt="Diagram: the host box containing the interpreter with app.ps, sdk, packages and vendored libraries; below it the runtime contract with five operators; below that the services." width="1280" height="800"></a>
+<figcaption><span class="kind concept">conceptual illustration</span> <strong>Components.</strong> The PostScript application inside the native host. Drawn in PostScript and rendered by PSCat; a drawing of the design, not a capture of the program.
+<span class="how"><span class="label">Produced by</span> <code>scripts/build-site.sh --diagrams  (pscat --read-root . --transparent --svg, site/diagrams/components.ps)</code></span>
+</figcaption></figure>
+<figure class="shot concept" id="dg-move-flow">
+<a href="assets/diagrams/move-flow.svg"><img loading="lazy" src="assets/diagrams/move-flow.svg" alt="Diagram: host events to presentation to room shell to Match submit, then the log entry fanning out to presentation, room log, director and next actor." width="1280" height="800"></a>
+<figcaption><span class="kind concept">conceptual illustration</span> <strong>One human move.</strong> Drawn in PostScript and rendered by PSCat; a drawing of the design, not a capture of the program.
+<span class="how"><span class="label">Produced by</span> <code>scripts/build-site.sh --diagrams  (pscat --read-root . --transparent --svg, site/diagrams/move-flow.ps)</code></span>
+</figcaption></figure>
+<figure class="shot concept" id="dg-layers">
+<a href="assets/diagrams/layers.svg"><img loading="lazy" src="assets/diagrams/layers.svg" alt="Diagram: five stacked layers named ui, actors, board, board-bg and room with what repaints each." width="1280" height="800"></a>
+<figcaption><span class="kind concept">conceptual illustration</span> <strong>Layers.</strong> Drawn in PostScript and rendered by PSCat; a drawing of the design, not a capture of the program.
+<span class="how"><span class="label">Produced by</span> <code>scripts/build-site.sh --diagrams  (pscat --read-root . --transparent --svg, site/diagrams/layers.ps)</code></span>
+</figcaption></figure>
+<figure class="shot concept" id="dg-authority">
+<a href="assets/diagrams/authority.svg"><img loading="lazy" src="assets/diagrams/authority.svg" alt="Sequence diagram: client A sends a command to the authority, which answers and informs spectator client B; a retry is answered as a duplicate; a stale command is refused." width="1280" height="800"></a>
+<figcaption><span class="kind concept">conceptual illustration</span> <strong>One authority per room</strong> (multiplayer design). Drawn in PostScript and rendered by PSCat; a drawing of the design, not a capture of the program.
+<span class="how"><span class="label">Produced by</span> <code>scripts/build-site.sh --diagrams  (pscat --read-root . --transparent --svg, site/diagrams/authority.ps)</code></span>
+</figcaption></figure>
+<figure class="shot concept" id="dg-agora-stages">
+<a href="assets/diagrams/agora-stages.svg"><img loading="lazy" src="assets/diagrams/agora-stages.svg" alt="Diagram: three boxes, Stage 0 standalone which exists, Stage 1 hybrid and Stage 2 Agora-hosted which are design only." width="1280" height="800"></a>
+<figcaption><span class="kind concept">conceptual illustration</span> <strong>The staged migration to Agora</strong> (design). Drawn in PostScript and rendered by PSCat; a drawing of the design, not a capture of the program.
+<span class="how"><span class="label">Produced by</span> <code>scripts/build-site.sh --diagrams  (pscat --read-root . --transparent --svg, site/diagrams/agora-stages.ps)</code></span>
+</figcaption></figure>
+</div>
+  </div>
+</section>
+
+</main>
+<footer class="site-footer">
+  <div class="points" aria-hidden="true"></div>
+  <div class="wrap foot">
+    <div>
+      <p class="wordmark">GamingDen</p>
+      <p>A PostScript game room in the PSCatLabs ecosystem. Development preview; not a stable release.</p>
+      <p class="fine">Built 2026-12-22 from the working tree. Engine <code>pscat</code> 0.8.0 (released crate); films <code>psanim</code> 0.3.0 (released).</p>
+    </div>
+    <div>
+      <h2>For people</h2>
+      <ul>
+        <li><a href="play.html">Play</a></li>
+        <li><a href="characters.html">Characters</a></li>
+        <li><a href="gallery.html">Gallery and films</a></li>
+        <li><a href="status.html">Status and roadmap</a></li>
+        <li><a href="https://github.com/ArtColony/GamingDen">Source on GitHub</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>For builders</h2>
+      <ul>
+        <li><a href="architecture.html">Architecture</a></li>
+        <li><a href="packages.html">Writing packages</a></li>
+        <li><a href="engineering.html">Engineering</a></li>
+        <li><a href="multiplayer-and-agora.html">Multiplayer and Agora</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>In the repository</h2>
+      <p class="fine">Agent-facing documents live in <code>docs/</code> (index: <code>docs/README.md</code>). The one place that says what works is <code>docs/STATUS.md</code>; this site's status tables are generated from it.</p>
+    </div>
+  </div>
+</footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

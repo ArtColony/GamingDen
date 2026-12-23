@@ -99,12 +99,12 @@ application's request:
   memories and what the user typed) to whichever adapter the host selected. As read in
   `host/src/inference.rs` on the date above, the adapters are `anthropic`, `openai`
   (any OpenAI-compatible server, for example a local llama.cpp), `claude-cli`, `fake`
-  and `none`, chosen by the environment variable `GAMINGDEN_LLM`; **when it is unset,
-  a cloud adapter is selected if `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` is
-  present in the environment.** A user who wants nothing to leave the machine must set
-  `GAMINGDEN_LLM=none`, `fake`, or `openai` with a local `GAMINGDEN_LLM_URL`. INIT
-  section 6 asks for local-first inference; whether this default is acceptable is an
-  open question for the architect.
+  and `none`, chosen by the environment variable `GAMINGDEN_LLM`. **Unset, the adapter is `none`**
+  (or `openai` when a `GAMINGDEN_LLM_URL` is given, which is how a local server is
+  named), so nothing leaves the machine unless the user chooses a provider. `auto`
+  opts in to detection (an Anthropic key, then a URL, then the `claude` CLI). A key in
+  the environment alone never selects a cloud adapter (host test
+  `anthropic_adapter_speaks_the_messages_api` sets the provider explicitly).
 - Provider keys are read by the host from its environment and passed to a `curl` child
   on standard input, not in arguments or logs (same file). They are never defined in the
   interpreter.

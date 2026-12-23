@@ -1,0 +1,65 @@
+# Checks the site and deploys site/ to GitHub Pages.
+#
+# UNVERIFIED: this workflow has never run. It was written with the site, before any
+# push; treat the first run as its test.
+#
+# The site is static and its pages, screenshots, films and diagrams are committed.
+# Rendering them needs the macOS host (gdhost) and the pinned pscat and psanim CLIs,
+# so that is done locally (scripts/build-site.sh --all) and not here. This workflow
+# only regenerates the pages from the ledgers (docs/STATUS.md, docs/audit/compatibility.md,
+# docs/roadmap/ROADMAP.md), which needs python3 alone, and fails on a broken link,
+# image or anchor.
+#
+# Deploys on a release tag vX.Y.Z and on a manual run; a pull request that touches the
+# site or the ledgers is checked without deploying.
+name: Pages
+
+on:
+  push:
+    tags: ['v*.*.*']
+  pull_request:
+    paths:
+      - 'site/**'
+      - 'gallery/**'
+      - 'docs/STATUS.md'
+      - 'docs/audit/compatibility.md'
+      - 'docs/roadmap/ROADMAP.md'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Regenerate pages and check every internal link and image
+        run: python3 site/tools/build.py
+      - name: Leave out the sources that are not pages
+        run: |
+          mkdir _site
+          cp -R site/. _site/
+          rm -rf _site/src _site/tools _site/shots _site/data _site/diagrams
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

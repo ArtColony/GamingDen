@@ -1,0 +1,89 @@
+<!-- title: Gallery -->
+<!-- description: Every real render and film of GamingDen with captions and the command that produced each: application screenshots, psanim films, boards, rooms, characters and actors. -->
+<div class="page-head">
+  <div class="wrap">
+    <p class="kicker">Gallery</p>
+    <h1>Everything here was drawn by the code</h1>
+    <p class="lede">Screenshots of the running application, films of the same packages under psanim, and the renders each workstream uses to check its own work. Every picture says what it is and how to make it again.</p>
+    <ul class="toc">
+      <li><a href="#app">The application</a></li><li><a href="#films">Films</a></li><li><a href="#boards">Boards</a></li><li><a href="#rooms">Rooms</a></li>
+      <li><a href="#characters">Characters</a></li><li><a href="#actors">Actors</a></li><li><a href="#more-games">Checkers and dominoes</a></li><li><a href="#diagrams">Diagrams</a></li>
+    </ul>
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+    <h2>How to read the labels</h2>
+    <ul class="legend">
+      <li><span class="kind actual">actual screenshot</span> the composite the native host wrote after running the real application headless (<code>gdhost shot</code>)</li>
+      <li><span class="kind actual">actual render</span> a page drawn by the real package code under the <code>pscat</code> 0.8.0 CLI</li>
+      <li><span class="kind actual">actual render (psanim film)</span> the real package code played by the released <code>psanim</code> 0.3.0 CLI</li>
+      <li><span class="kind concept">conceptual illustration</span> a diagram of the design, drawn for this site</li>
+    </ul>
+    <p class="prose fine">Headless screenshots are deterministic and use the host's <em>fake</em> inference adapter and silent speech timing, so any model reply in them reads "Fake reply" followed by a hash. No picture on this site was retouched or composited by hand; the only scaling is from the 2560 × 1600 capture to 1280 × 800. The name "Jerome" and the town in one screenshot come from the repository's test script.</p>
+  </div>
+</section>
+
+<section id="app" class="walnut">
+  <div class="wrap">
+    <h2>The application</h2>
+    <p class="prose">The real <code>app.ps</code> under the real host, driven by event scripts. The first group was captured for this site (<code>scripts/build-site.sh --shots</code>); the second comes from the integration tests (<code>tests/app/shots.sh</code>), where a strategy sits in the human seat so that a script of nothing but clock ticks can play a whole match.</p>
+    <!--gen:gallery:app-->
+  </div>
+</section>
+
+<section id="films">
+  <div class="wrap">
+    <h2>Films</h2>
+    <p class="prose">Short psanim movies whose sources (<code>films/*.ps</code>) load the repository's packages instead of drawing anything themselves. They are evidence that the same PostScript runs under a second host. All are silent. Regenerate with <code>scripts/films.sh</code> (a few minutes).</p>
+    <!--gen:gallery:films-->
+  </div>
+</section>
+
+<section id="boards" class="felt">
+  <div class="wrap">
+    <h2>Backgammon boards</h2>
+    <p class="prose">The backgammon presentation on its own, in each theme and in the states that are hard to catch by hand. The script also checks that an animation's final picture equals a plain sync of the same observation.</p>
+    <!--gen:gallery:boards-->
+  </div>
+</section>
+
+<section id="rooms">
+  <div class="wrap">
+    <h2>Rooms</h2>
+    <!--gen:gallery:rooms-->
+  </div>
+</section>
+
+<section id="characters" class="walnut">
+  <div class="wrap">
+    <h2>Characters</h2>
+    <!--gen:gallery:characters-->
+  </div>
+</section>
+
+<section id="actors">
+  <div class="wrap">
+    <h2>Actors</h2>
+    <p class="prose">The live actor runtime (<code>sdk/actor.ps</code>) posing each avatar through a short scripted performance.</p>
+    <!--gen:gallery:actors-->
+  </div>
+</section>
+
+<section id="more-games" class="felt">
+  <div class="wrap">
+    <h2>Checkers and dominoes</h2>
+    <p class="prose">Two newer game packages on the same contract. The first two pictures are the real application; the rest are each package's own demo page, drawn with a seeded match and the package's strategies under <code>pscat</code>. What was and was not checked is on the <a href="packages.html#second-games">Packages page</a>.</p>
+    <!--gen:gallery:games2-->
+    <!--gen:gallery:unlisted-->
+  </div>
+</section>
+
+<section id="diagrams">
+  <div class="wrap">
+    <h2>Diagrams</h2>
+    <p class="prose">These are the only pictures on the site that are not output of the application's code: drawings of the design, written in PostScript and rendered by PSCat.</p>
+    <!--gen:gallery:diagrams-->
+  </div>
+</section>

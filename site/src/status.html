@@ -1,0 +1,113 @@
+<!-- title: Status -->
+<!-- description: What is implemented, verified and planned in GamingDen, generated from the project's status ledger; the compatibility matrix with exact pins; roadmap; known limitations. -->
+<div class="page-head">
+  <div class="wrap">
+    <p class="kicker">Status</p>
+    <h1>What works, what is planned, and how we know</h1>
+    <p class="lede">The tables on this page are generated at build time from the repository's own ledgers, so this site cannot claim more than they do.</p>
+    <ul class="toc">
+      <li><a href="#release">Release state</a></li><li><a href="#acceptance">Acceptance criteria</a></li><li><a href="#journey">Flagship journey</a></li>
+      <li><a href="#suites">Tests and adapters</a></li><li><a href="#compat">Compatibility and pins</a></li><li><a href="#roadmap">Roadmap</a></li><li><a href="#limits">Known limitations</a></li>
+    </ul>
+  </div>
+</div>
+
+<section id="release">
+  <div class="wrap">
+    <h2>Release state</h2>
+    <ul class="legend" aria-label="Status legend">
+      <li><span class="badge verified">verified</span> evidence recorded: a command that was run, or a file</li>
+      <li><span class="badge partial">partly</span> part of it, stated</li>
+      <li><span class="badge unverified">not yet verified</span> nothing recorded yet (not the same as broken)</li>
+      <li><span class="badge planned">not implemented</span> future work</li>
+      <li><span class="badge blocked">blocked</span> waiting on something named</li>
+    </ul>
+    <!--gen:status:Release state-->
+    <!--gen:lead-note-->
+  </div>
+</section>
+
+<section id="acceptance" class="walnut">
+  <div class="wrap">
+    <h2>Acceptance criteria</h2>
+    <p class="prose">The ten criteria the project set itself at the start (INIT section 14).</p>
+    <!--gen:status:Acceptance criteria-->
+  </div>
+</section>
+
+<section id="journey">
+  <div class="wrap">
+    <h2>Flagship journey</h2>
+    <!--gen:status:Flagship journey-->
+    <p class="fine">The same steps with pictures of what was captured for this site are on the <a href="index.html#journey">overview</a>.</p>
+  </div>
+</section>
+
+<section id="suites" class="felt">
+  <div class="wrap">
+    <h2>Test suites and service adapters</h2>
+    <!--gen:status:Test suites-->
+    <!--gen:status:Service adapters-->
+    <!--gen:status:Measurements owed-->
+    <p class="fine">What the suites printed when run for this site is on the <a href="engineering.html#tests">Engineering page</a>; the measured language breakdown is on the <a href="architecture.html#language">Architecture page</a>.</p>
+  </div>
+</section>
+
+<section id="compat">
+  <div class="wrap">
+    <h2>Compatibility and pins</h2>
+    <p class="prose">GamingDen uses released upstream versions by default. Two dependencies are <strong>temporary development pins</strong>, vendored at recorded commits because the code is not in any release yet: PSCat's object, canvas, events and timeline libraries, and psavatar's character packages. They must be gone before a stable release.</p>
+    <!--gen:compat:Releases and pins-->
+    <!--gen:compat:Capability matrix-->
+    <div class="note">
+      <h4>Added by the documentation build</h4>
+      <p>The matrix row "Playing a canvas/timeline program as a film … to be re-probed by the film task" has been probed: four films load the vendored libraries and GamingDen's packages under the released <code>psanim</code> 0.3.0 CLI with no source change and <code>psanim check</code> reports no problems. <a href="engineering.html#second-host">Details</a></p>
+    </div>
+    <p class="fine">The repository is public at <a href="https://github.com/ArtColony/GamingDen">github.com/ArtColony/GamingDen</a>; there is no release. Upstream requests were filed on 2026-12-22: PSCat issue 1845 and a comment on issue 1813, psavatar issues 13, 14 and 15, psanim issue 720, and Agora issues 2 to 10. The text and evidence of each are in <code>docs/audit/upstream-issues.md</code> and <code>docs/architecture/AGORA-REQUIREMENTS.md</code> section 7. GamingDen's own forty work items are issues 1 to 40 in its repository. These facts are as reported by the integration lead and the ledger; this site build did not contact GitHub.</p>
+  </div>
+</section>
+
+<section id="roadmap" class="walnut">
+  <div class="wrap">
+    <h2>Roadmap</h2>
+    <p class="prose">Milestones are sequencing, not dates. This table says what each contains and how it is tested; it does not claim that any is complete.</p>
+    <!--gen:roadmap:Milestones-->
+    <!--gen:roadmap:Release boundaries-->
+    <p class="fine">Work items (GD-n), their dependency graph and effort estimates are in <code>docs/roadmap/ROADMAP.md</code> and <code>docs/roadmap/issues.md</code>.</p>
+  </div>
+</section>
+
+<section id="limits">
+  <div class="wrap">
+    <h2>Known limitations</h2>
+    <div class="cols">
+      <div class="card wine-top"><h3>Trust</h3><ul>
+        <li>Trusted local packages only: no isolation between packages, no per-package grants, no digests or signatures.</li>
+        <li>The local Match trusts the participant id on a command.</li>
+      </ul></div>
+      <div class="card wine-top"><h3>Not built</h3><ul>
+        <li>Remote multiplayer, invitations, reconnect.</li>
+        <li>Any Agora integration.</li>
+        <li>A second live host or a WebAssembly build.</li>
+        <li>A second storage or memory adapter.</li>
+        <li>In-room screens for memory inspection (command line only).</li>
+      </ul></div>
+      <div class="card"><h3>Built, not verified</h3><ul>
+        <li>Checkers and dominoes: rules tests pass and both run in headless captures of the application, but <strong>neither has been verified in windowed play</strong>.</li>
+        <li>Voice input (push-to-talk and local transcription): code exists, never run.</li>
+        <li>The cloud and command-line inference adapters: not exercised by the documentation build.</li>
+        <li>Frame time, latency and memory for one to four avatars on named hardware: not measured.</li>
+      </ul></div>
+      <div class="card wine-top"><h3>Known defects</h3><ul>
+        <li>During checkers the characters still speak backgammon-worded lines ("a cube decision", "a blot"): the personas have no vocabulary for other games yet.</li>
+        <li>The agent-facing <code>docs/security.md</code> section 5 describes an older inference default; the code selects no provider unless asked.</li>
+      </ul></div>
+      <div class="card dusk-top"><h3>Release hygiene</h3><ul>
+        <li>macOS only. Runs from a checkout; no packaged download.</li>
+        <li>Temporary upstream pins (see above).</li>
+        <li>No top-level licence file yet; manifests declare <code>MIT OR Apache-2.0</code>.</li>
+        <li>No continuous integration. A Pages workflow file for this site exists and has never been run.</li>
+      </ul></div>
+    </div>
+  </div>
+</section>

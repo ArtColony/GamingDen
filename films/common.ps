@@ -1,0 +1,169 @@
+%!PS
+% films/common.ps: what the psanim films share. Run by each film before `animation`.
+%
+% It loads the same PostScript the native host loads and nothing else: sdk/, the vendored
+% lib/, and packages from games/, rooms/ and personas/ through gd-load-package. There is
+% no drawing code for boards, rooms or characters in films/: the pictures are the
+% packages' own. Under psanim the native operators do not exist, so sdk/base.ps supplies
+% its stand-ins (gd.damage and gd.log do nothing; a service request is never answered).
+%
+% Every name is prefixed Fm: psanim has words such as now, frame, step, clock, width and
+% wait, and a film must not redefine them. Code before `animation` runs twice in psanim;
+% everything here is safe to run twice.
+%
+%   FmTable    ( room-id -- table )     a Surface with the room's art, a Timeline, Events,
+%                                       a board area and an actors layer at the room's layout
+%   FmSeatBoard ( table names -- )      attach the backgammon presentation (spectator view)
+%   FmMatchNew ( seed length -- )       a real Match, two seats, the package's strategies
+%   FmPump     ( -- )                   one 30 Hz tick of the game: app.ps's `pump`
+%   FmActor    ( table persona-id seat-index seed -- actor )
+%   FmPersona  ( id -- PersonaDefinition )
+%   FmLine     ( persona-def /situation index -- string )   an authored line, verbatim
+%   FmSay      ( table actor persona-def string ms -- )     transcript line + /speak
+%   FmCaption  ( string -- )            a film caption bar (the only drawing films add)
+
+(sdk/base.ps) run
+(lib/oop.ps) run (lib/canvas.ps) run (lib/events.ps) run (lib/timeline.ps) run
+(sdk/pkboardgame.ps) run (sdk/ui.ps) run (sdk/actor.ps) run
+
+/FmGame (games/backgammon/) (game.ps) gd-load-package def
+/FmDef FmGame /GameDefinition get def
+
+/FmPersona { % id -- def
+  (personas/) exch gd-concat (/) gd-concat (persona.ps) gd-load-package /PersonaDefinition get
+} def
+
+/FmTable { % room-id -- table
+  8 dict begin
+  /fm-room (rooms/) 3 -1 roll gd-concat (/) gd-concat (room.ps) gd-load-package /RoomDefinition get def
+  /fm-box fm-room /layout get /board get def
+  /fm-screen << /w 1280 /h 800 /rate 30 >> /new Surface send def
+  /fm-clock << /rate 30 >> /new Timeline send def
+  fm-screen /attach fm-clock send
+  /fm-events << /surface fm-screen >> /new Events send def
+  /fm-area << /x fm-box 0 get /y fm-box 1 get /w fm-box 2 get /h fm-box 3 get
+              /clips false /pickable false >> /new Canvas send def
+  fm-area /adopt fm-screen send
+  /fm-actors << /w 1280 /h 800 /clips false /pickable false >> /new Canvas send def
+  fm-actors /adopt fm-screen send
+  /fm-ui << /w 1280 /h 800 /clips false /pickable false >> /new Canvas send def
+  fm-ui /adopt fm-screen send
+  /fm-cbox fm-room /layout get /conversation get def
+  /fm-transcript << /x fm-cbox 0 get /y fm-cbox 1 get /w fm-cbox 2 get /h fm-cbox 3 get >> /new UiTranscript send def
+  << /room fm-room /screen fm-screen /clock fm-clock /events fm-events /area fm-area
+     /actors fm-actors /ui fm-ui /transcript fm-transcript /board null /cast [ ] >>
+  end
+} def
+
+/FmShowTranscript { % table --      the conversation panel is adopted only when a film talks
+  dup /transcript get exch /ui get /adopt exch send
+} def
+
+/FmBoards [ ] def
+/FmSeatBoard { % table names --
+  4 dict begin /fm-names exch def /fm-t exch def
+  /fm-b FmGame /presentation get exec def
+  << /parent fm-t /area get /timeline fm-t /clock get /events fm-t /events get
+     /theme fm-t /room get dup /board-theme known { /board-theme get } { pop null } ifelse
+     /seat null /names fm-names /submit { pop } /damage { } >> /attach fm-b send
+  fm-t /board fm-b put
+  /FmBoards [ FmBoards aload pop fm-b ] store
+  end
+} def
+
+% ---- the match -----------------------------------------------------------------
+/FmIds [ (bot-0) (bot-1) ] def
+/FmStrategy { % id seed -- strategy
+  3 dict begin /fm-seed exch def /fm-id exch def /fm-reg null def
+  FmGame /Strategies get { dup /id get fm-id eq { /fm-reg exch def } { pop } ifelse } forall
+  << /seed fm-seed /level 2 /risk 1 /cube 1 >> fm-reg /make get exec
+  end
+} def
+/FmMatchNew { % seed match-length --
+  2 dict begin /fm-len exch def /fm-seed exch def
+  userdict /FmMatch << /definition FmDef
+     /config << /variant /standard /seats 2 /match-length fm-len >>
+     /seed fm-seed /id (m-film-1) >> /new Match send put
+  0 FmIds 0 get /seat FmMatch send
+  1 FmIds 1 get /seat FmMatch send
+  userdict /FmStrats [ /racer fm-seed 11 add FmStrategy /positional fm-seed 23 add FmStrategy ] put
+  userdict /FmState << /queue [ ] /wait 24 /actions 0 /over false /last null /seen 0 >> put
+  end
+} def
+/FmSync { (spectator) /observe FmMatch send FmBoards { 1 index [ ] /sync 4 -1 roll send } forall pop } def
+
+/FmPush { % result --
+  dup /ok get {
+    /events get {
+      2 dict begin /fm-ev exch def
+      /fm-pair [ fm-ev (spectator) /observe FmMatch send ] def
+      FmState /queue [ FmState /queue get aload pop fm-pair ] put
+      end
+    } forall
+  } { pop } ifelse
+} def
+/FmBusy { false FmBoards { /busy? exch send or } forall } def
+/FmNext {
+  FmState /queue get dup 0 get exch dup length 1 sub 1 exch getinterval FmState exch /queue exch put
+  dup 0 get FmState exch /last exch put
+  FmState /seen FmState /seen get 1 add put
+  FmBoards { 1 index aload pop [ ] /on-event 5 -1 roll send } forall pop
+} def
+/FmDrive {
+  FmState /wait FmState /wait get 1 sub put
+  FmState /wait get 0 le {
+    /state FmMatch send /current FmDef send
+    dup /terminal eq { pop FmState /over true put } {
+      dup /chance eq { pop /advance-chance FmMatch send FmPush FmState /wait 10 put } {
+        % a seat: its strategy gets its own observation and the legal list, never the match
+        5 dict begin /fm-seat exch def
+        /fm-id FmIds fm-seat get def
+        /fm-legal fm-id /legal-for FmMatch send def
+        fm-legal length 0 gt {
+          fm-id /observe FmMatch send fm-legal
+          << /definition FmDef /seat fm-seat /rng-seed 7 /budget-ms 300 >>
+          /choose FmStrats fm-seat get send
+          /fm-act exch def
+          << /by fm-id /action fm-act >> /submit FmMatch send FmPush
+          FmState /actions FmState /actions get 1 add put
+        } if
+        end
+        FmState /wait 12 put
+      } ifelse
+    } ifelse
+  } if
+} def
+/FmPump {
+  FmBusy not {
+    FmState /queue get length 0 gt { FmNext } { FmState /over get not { FmDrive } if } ifelse
+  } if
+} def
+
+% ---- actors ----------------------------------------------------------------------
+/FmActor { % table persona-def box seed -- actor
+  5 dict begin /fm-seed exch def /fm-b exch def /fm-p exch def /fm-t exch def
+  << /character << /name fm-p /name get >> /persona fm-p /canvas-parent fm-t /actors get
+     /box fm-b /timeline fm-t /clock get /seed fm-seed
+     /board [ 420 324 ] >> /new Actor send
+  end
+} def
+/FmLine { % persona-def /situation index -- string
+  3 1 roll exch /lines get exch get exch get
+} def
+/FmSay { % table actor persona-def string ms --
+  6 dict begin /fm-ms exch def /fm-text exch def /fm-p exch def /fm-a exch def /fm-t exch def
+  << /name fm-p /name get /text fm-text /color fm-p /id get /sophia eq { [0.95 0.6 0.55] } { [0.95 0.75 0.35] } ifelse >>
+    /say fm-t /transcript get send
+  /state /speaking 1 6 /cue fm-a send
+  << /text fm-text /duration fm-ms >> /speak fm-a send
+  end
+} def
+
+% ---- the one thing films draw themselves: a caption bar ------------------------------
+/FmCaption { % string --
+  gsave
+  0.07 0.05 0.05 setrgbcolor 0.86 setalpha 0 0 830 40 rectfill 1 setalpha
+  /Helvetica-Bold findfont 19 scalefont setfont 1 0.93 0.8 setrgbcolor
+  24 13 moveto show
+  grestore
+} def

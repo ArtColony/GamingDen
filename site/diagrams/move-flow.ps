@@ -1,0 +1,60 @@
+%!PS
+% One human move, from pointer to picture. Conceptual diagram of the data flow in
+% docs/architecture/OVERVIEW.md section 3. The only place game state changes is Match.
+(site/diagrams/kit.ps) run
+1000 520 DkPage
+(One human move) 32 480 18 DkBold
+(intent in, validated action applied once, semantic events out) 196 480 13 DkDim
+
+% row 1: input to authority
+32 330 190 110 DkDusk DkBox
+(1  Host) 46 414 13.5 DkBold
+(/Down /Move /Up events) 46 392 11.5 DkText (in stage units, through) 46 376 11.5 DkDim (gd-dispatch) 46 360 11.5 DkMono
+
+258 330 220 110 DkFeltHi DkBox
+(2  Presentation) 272 414 13.5 DkBold
+(hit-tests its canvases,) 272 392 11.5 DkText (highlights legal targets,) 272 376 11.5 DkText (builds an action dict) 272 360 11.5 DkText
+(/type /move /from 23 /to 17) 272 342 10.5 DkMono
+
+514 330 220 110 DkLeather DkBox
+(3  Room shell) 528 414 13.5 DkBold
+(wraps it as a command) 528 392 11.5 DkText
+(/by /action /expect /key) 528 374 10.5 DkMono
+(the picture has not) 528 356 11.5 DkDim (changed yet) 528 342 11.5 DkDim
+
+770 310 198 150 DkWine DkBox
+(4  Match /submit) 784 434 13.5 DkBold
+(the authority) 784 416 11.5 DkDim
+(key seen before?) 784 394 11.5 DkText (seated?  version = /expect?) 784 378 11.5 DkText
+(not over?  your turn?) 784 362 11.5 DkText (action in /legal?) 784 346 11.5 DkText
+(/apply, log, version+1) 784 324 11.5 DkMono
+
+222 385 256 385 DkArrow  478 385 512 385 DkArrow  734 385 768 385 DkArrow
+
+% row 2: what the listeners do with the log entry
+(5  log entry) 150 278 13.5 DkBold (/seq /actor /by /action /events) 250 278 11.5 DkMono
+869 310 869 274 DkArrow
+DkBrass aload pop setrgbcolor 1.6 setlinewidth newpath 869 268 moveto 131 268 lineto stroke
+131 268 131 232 DkArrow  377 268 377 232 DkArrow  623 268 623 232 DkArrow  869 268 869 232 DkArrow
+
+32 96 198 132 DkFeltHi DkBox
+(Presentation) 46 202 13 DkBold (/on-event) 46 184 11.5 DkMono
+(starts a tween on the) 46 162 11.5 DkText (shared timeline; each) 46 146 11.5 DkText (tick damages /board) 46 130 11.5 DkText
+(draws from observations) 46 108 11 DkDim
+
+278 96 198 132 DkPanel DkBox
+(Room log) 292 202 13 DkBold (designed) 372 196 84 DkWine DkChip (storage append) 292 180 11.5 DkMono
+(the GameEvent wrapped as) 292 160 11.5 DkText (a RoomEvent. Not written) 292 144 11.5 DkText (by the 0.1 shell: the match) 292 128 11.5 DkText
+(log in the snapshot is the record) 292 108 11 DkDim
+
+524 96 198 132 DkDusk DkBox
+(Director) 538 202 13 DkBold (/notice) 538 184 11.5 DkMono
+(a look, an expression) 538 162 11.5 DkText (or an authored line,) 538 146 11.5 DkText (within its budgets) 538 130 11.5 DkText
+(never touches the match) 538 108 11 DkDim
+
+770 96 198 132 DkLeather DkBox
+(Next actor) 784 202 13 DkBold (/advance-chance  /choose) 784 184 10.5 DkMono
+(dice drawn and recorded) 784 162 11.5 DkText (by the Match; a character's) 784 146 11.5 DkText (strategy sees only its) 784 130 11.5 DkText (own observation) 784 114 11.5 DkText
+
+(Model text, animation and speech never change game state: steps 4 and 5 are the only writers.) 32 52 12.5 DkDim
+showpage

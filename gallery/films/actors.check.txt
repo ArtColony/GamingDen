@@ -1,0 +1,22 @@
+actors: 1280x520 units, 13s at 30 fps = 390 frames, stateful
+  loaded in 68.6 ms; 16 frames sampled at 320x130
+  frame    time    ms   luma  cover  motion   (motion: difference from the next frame)
+      0   0.00s   2.1  0.214  0.379  0.0024
+     26   0.87s   8.2  0.214  0.380  0.0002
+     52   1.73s   1.8  0.216  0.379  0.0009
+     78   2.60s   1.8  0.215  0.378  0.0000
+    104   3.47s   1.7  0.215  0.379  0.0001
+    130   4.33s   1.7  0.215  0.381  0.0014
+    156   5.20s   1.7  0.214  0.379  0.0007
+    182   6.07s   1.7  0.214  0.378  0.0000
+    207   6.90s   1.8  0.217  0.385  0.0017
+    233   7.77s   1.8  0.217  0.387  0.0013
+    259   8.63s   1.7  0.217  0.386  0.0013
+    285   9.50s   1.7  0.216  0.384  0.0011
+    311  10.37s   1.7  0.215  0.378  0.0006
+    337  11.23s   1.8  0.214  0.381  0.0010
+    363  12.10s   1.8  0.214  0.380  0.0010
+    389  12.97s   1.7  0.214  0.378  0.0000
+  mean 2.2 ms/frame; slowest frame 26 at 8.2 ms (at preview size)
+  scanned 14 of 385 frame pairs for pops, tile by tile (around the sampled frames only; `--all` scans every frame)
+  ok: no problems found

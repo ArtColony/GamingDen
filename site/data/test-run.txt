@@ -1,0 +1,52 @@
+Run 2026-12-22 19:22 on the working tree, Darwin arm64, pscat 0.8.0
+$ bash tests/run-rules.sh
+ok    sdk/tests/test-pkboardgame.ps                  PASS 8/8 (71 assertions)
+ok    games/backgammon/tests/test-cube.ps            PASS 10/10 (115 assertions)
+ok    games/backgammon/tests/test-legal-closure.ps   PASS 5/5 (129 assertions)
+ok    games/backgammon/tests/test-match.ps           PASS 9/9 (115 assertions)
+ok    games/backgammon/tests/test-moves.ps           PASS 19/19 (174 assertions)
+ok    games/backgammon/tests/test-opening.ps         PASS 7/7 (82 assertions)
+ok    games/backgammon/tests/test-playout.ps         PASS 7/7 (2871 assertions)
+ok    games/checkers/tests/test-board.ps             PASS 9/9 (268 assertions)
+ok    games/checkers/tests/test-match.ps             PASS 5/5 (91 assertions)
+ok    games/checkers/tests/test-perft.ps             PASS 3/3 (16 assertions)
+ok    games/checkers/tests/test-playout.ps           PASS 9/9 (894 assertions)
+ok    games/checkers/tests/test-rules.ps             PASS 18/18 (186 assertions)
+ok    games/dominoes/tests/test-deal.ps              PASS 7/7 (1696 assertions)
+ok    games/dominoes/tests/test-hidden.ps            PASS 4/4 (51 assertions)
+ok    games/dominoes/tests/test-match.ps             PASS 7/7 (111 assertions)
+ok    games/dominoes/tests/test-play.ps              PASS 9/9 (124 assertions)
+ok    games/dominoes/tests/test-playout.ps           PASS 6/6 (47 assertions)
+ok    games/backgammon/tests/data/positions-sample.ps dump matches the recorded output
+RESULT: PASS (18 of 18)
+$ bash tests/oracle/run-diff.sh
+positions compared: 3436 of 3436 expected
+mismatching: 0 (of which same set but order/duplicates differ: 0)
+RESULT: PASS
+$ bash tests/actor/run.sh
+ok    determinism (5 checks)
+ok    idle (13 checks)
+ok    cues (37 checks)
+ok    speech (30 checks)
+ok    quartet (20 checks)
+ok    personas (8 checks)
+RESULT: PASS
+$ bash tests/social/run.sh
+ok    characters_test.ps (37 checks)
+ok    memory_test.ps (65 checks)
+ok    prompt_test.ps (41 checks)
+ok    floor_test.ps (39 checks)
+ok    budget_test.ps (23 checks)
+ok    services_test.ps (54 checks)
+ok    policy_test.ps (33 checks)
+ok    integration_test.ps (17 checks)
+RESULT: PASS
+$ .tools/bin/pscat --read-root . --headless tests/personas/check.ps
+RESULT PASS
+$ .tools/bin/pscat --read-root . --headless tests/sdk/kernel_test.ps
+RESULT: PASS
+$ (cd host && cargo test)
+test result: ok. 39 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.54s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

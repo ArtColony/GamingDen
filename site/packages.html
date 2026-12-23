@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Packages · GamingDen</title>
+<meta name="description" content="How to write a GamingDen game, persona, room or director policy: manifests and code from the real packages, the pkboardgame contract in brief, and installing without recompiling.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/site.css">
+<script>
+(function(){var d=document.documentElement;d.classList.remove('no-js');
+try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttribute('data-theme',t);}catch(e){}})();
+</script>
+</head>
+<body class="page-packages">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="site-header">
+  <div class="bar wrap">
+    <a class="brand" href="index.html" aria-label="GamingDen, overview">
+      <svg class="mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+        <rect x="2" y="2" width="36" height="36" rx="8" fill="#1f5a43" stroke="#d9a441" stroke-width="2"/>
+        <path d="M8 36 L13 14 L18 36 Z" fill="#8f3a33"/><path d="M22 36 L27 14 L32 36 Z" fill="#e6c99a"/>
+        <circle cx="13" cy="11" r="5" fill="#f3e6cf" stroke="#b9a37f" stroke-width="1"/>
+        <circle cx="27" cy="11" r="5" fill="#4a1714" stroke="#2b0d0b" stroke-width="1"/>
+      </svg>
+      <span class="wordmark">GamingDen</span>
+    </a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav id="site-nav" class="site-nav" aria-label="Site">
+      <ul>
+<li><a href="index.html">Overview</a></li>
+<li><a href="play.html">Play</a></li>
+<li><a href="characters.html">Characters</a></li>
+<li><a href="architecture.html">Architecture</a></li>
+<li><a href="packages.html" aria-current="page">Packages</a></li>
+<li><a href="engineering.html">Engineering</a></li>
+<li><a href="multiplayer-and-agora.html">Multiplayer &amp; Agora</a></li>
+<li><a href="status.html">Status</a></li>
+<li><a href="gallery.html">Gallery</a></li>
+      </ul>
+    </nav>
+    <button class="theme-toggle" type="button" aria-label="Colour theme: automatic. Change theme">
+      <span aria-hidden="true" class="theme-icon"></span><span class="theme-text">Auto</span>
+    </button>
+  </div>
+  <p class="preview-strip"><span class="wrap">Development preview 0.1.0 · trusted local packages only · no Agora integration · see <a href="status.html">Status</a> for what is verified</span></p>
+</header>
+<main id="main">
+<div class="page-head">
+  <div class="wrap">
+    <p class="kicker">Packages</p>
+    <h1>A directory with a manifest</h1>
+    <p class="lede">Games, personas, rooms, board themes and social policies are packages: a folder, a <code>manifest.toml</code>, and PostScript. The host is never rebuilt to add one.</p>
+    <ul class="toc">
+      <li><a href="#anatomy">Anatomy</a></li><li><a href="#install">Installing</a></li><li><a href="#game">A game</a></li>
+      <li><a href="#persona">A persona</a></li><li><a href="#room">A room</a></li><li><a href="#policy">A policy</a></li><li><a href="#rules">Rules of the house</a></li>
+    </ul>
+  </div>
+</div>
+
+<section id="anatomy">
+  <div class="wrap cols-2">
+    <div class="prose">
+      <h2>Anatomy of a package</h2>
+      <p>Every package has the same header: an id, a kind (<code>game</code>, <code>persona</code>, <code>room</code>, <code>theme</code>, <code>policy</code>, or <code>app</code> for the application itself), a semantic version, a name, a one-line summary, tags, a licence and an <strong>entry</strong> file. <code>[requires]</code> states the contract version, the PSCat range, the library extensions it needs and the services it declares. <code>[state]</code> carries its schema number.</p>
+      <p><strong>Discovery is separate from execution.</strong> The host reads only the manifests to build the catalog. A package's code runs when the application loads its entry file, inside a dictionary of its own; what the entry leaves there (<code>/GameDefinition</code>, <code>/PersonaDefinition</code>, <code>/RoomDefinition</code>, <code>/DirectorPolicy</code>) is the package.</p>
+      <p>The host refuses a manifest whose id is not <code>[a-z0-9_-]{1,40}</code>, whose kind does not match its directory, whose version is not <code>MAJOR.MINOR.PATCH</code>, whose entry is absolute, contains <code>..</code>, is missing or reaches outside the package through a symlink, or whose contract or PSCat requirement it cannot meet. Rejected packages are listed with the reason by <code>gdhost catalog --invalid</code>.</p>
+    </div>
+    <div>
+      <figure class="code"><figcaption><span class="kind actual">real source</span> <code>games/backgammon/manifest.toml</code></figcaption><pre tabindex="0"><code><span class="n">[package]</span>
+id = "backgammon"
+kind = "game"
+version = "0.1.0"
+name = "Backgammon"
+summary = "The classic race game with the doubling cube."
+tags = ["board", "dice", "two-player"]
+license = "MIT OR Apache-2.0"
+entry = "game.ps"
+
+<span class="n">[requires]</span>
+contract = 1
+pscat = "&gt;=0.8.0"
+extensions = ["lib/oop.ps", "lib/canvas.ps", "lib/events.ps", "lib/timeline.ps"]
+packages = { }
+services = []
+
+<span class="n">[state]</span>
+schema = 1
+
+<span class="n">[game]</span>
+seats = [2, 2]
+variants = ["standard"]
+capabilities = ["chance", "cube", "match"]
+strategies = ["random", "racer", "positional"]</code></pre></figure>
+    </div>
+  </div>
+</section>
+
+<section id="install" class="felt">
+  <div class="wrap cols-2">
+    <div>
+      <h2>Installing without recompiling</h2>
+      <p>The host scans two places: the package directories of the application root, and the same directories under <code>packages/</code> in your data directory (<code>~/Library/Application Support/GamingDen/packages/</code>). To install a package, put its folder in the matching kind directory and start the application.</p>
+<pre tabindex="0" class="sh"><code>cp -R my-persona "$HOME/Library/Application Support/GamingDen/packages/personas/"
+host/target/release/gdhost catalog --root .             # id, kind, version, name, summary
+host/target/release/gdhost catalog --root . --invalid   # anything refused, and why
+bash scripts/run.sh                             # it is in the lobby</code></pre>
+      <p>This was run for this site with a scratch data directory (<code>--data DIR</code>, packages under <code>DIR/packages/personas/</code>) rather than the default one: a copy of the Pip persona under a new id appeared in the catalog and the lobby of the <em>unchanged</em> host binary, and played a match. There is no installer command, no digest check and no signature yet: installing is copying.</p>
+      <div class="note warn">
+        <p><strong>Only install packages you have read.</strong> A package is code that runs with the application's privileges and can read and change everything the application can, including memories and saves. Version 0.1 is for trusted local packages only. <a href="engineering.html#security">Security</a></p>
+      </div>
+    </div>
+    <div>
+      <figure class="shot actual">
+        <a href="assets/shots/installed-lobby.png"><img loading="lazy" src="assets/shots/installed-lobby.png" width="1280" height="800" alt="The lobby with a seventh opponent card, Pip the Second, selected."></a>
+        <figcaption><span class="kind actual">actual screenshot</span> A seventh opponent, from a folder copied into the user package directory. <a href="gallery.html#shot-installed-match">And playing it</a></figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section id="game">
+  <div class="wrap">
+    <h2>Writing a game</h2>
+    <p class="prose">A game package supplies three things against the <code>pkboardgame</code> contract (<code>docs/contracts/pkboardgame.md</code>): a <strong>definition</strong> (the rules), one or more <strong>strategies</strong> (computer players), and a <strong>presentation</strong> (the picture and the input). The shared library <code>sdk/pkboardgame.ps</code> supplies <code>Match</code>, the authority that every game is played through. Nothing in the contract assumes two players, perfect information, alternating turns or a rectangular board.</p>
+    <div class="cols-2">
+      <div>
+        <h3>The entry file</h3>
+        <figure class="code"><figcaption><span class="kind actual">real source</span> <code>games/backgammon/game.ps</code></figcaption><pre tabindex="0"><code><span class="c">%!PS</span>
+<span class="c">% games/backgammon/game.ps: package entry. Loaded with gd-load-package (sdk/base.ps or</span>
+<span class="c">% sdk/kernel.ps), which sets gd-package-root; lib/oop.ps and sdk/pkboardgame.ps must be</span>
+<span class="c">% loaded already. Leaves in the package dictionary:</span>
+<span class="c">%   /GameDefinition   the definition object (docs/contracts/pkboardgame.md section 2)</span>
+<span class="c">%   /Strategies       array of strategy registrations (section 4)</span>
+(rules.ps) gd-path run
+(strategy.ps) gd-path run
+<span class="c">% The presentation (docs/contracts/pkboardgame.md section 5) is optional: a headless</span>
+<span class="c">% run without lib/canvas.ps simply has no /presentation.</span>
+<span class="n">/Canvas</span> where { pop (board.ps) gd-path run } if</code></pre></figure>
+        <h3>Strategies register themselves</h3>
+        <figure class="code"><figcaption><span class="kind actual">real source</span> <code>games/backgammon/strategy.ps, from line 235</code></figcaption><pre tabindex="0"><code><span class="n">/Strategies</span> [
+  &lt;&lt; <span class="n">/id</span> <span class="n">/random</span> <span class="n">/name</span> (Random) <span class="n">/games</span> [ <span class="n">/backgammon</span> ] <span class="n">/levels</span> [ 1 ]
+     <span class="n">/make</span> { <span class="n">/random</span> exch /<span class="n">/bk-make-strategy</span> exec } &gt;&gt;
+  &lt;&lt; <span class="n">/id</span> <span class="n">/racer</span> <span class="n">/name</span> (Racer) <span class="n">/games</span> [ <span class="n">/backgammon</span> ] <span class="n">/levels</span> [ 1 2 3 ]
+     <span class="n">/make</span> { <span class="n">/racer</span> exch /<span class="n">/bk-make-strategy</span> exec } &gt;&gt;
+  &lt;&lt; <span class="n">/id</span> <span class="n">/positional</span> <span class="n">/name</span> (Positional) <span class="n">/games</span> [ <span class="n">/backgammon</span> ] <span class="n">/levels</span> [ 1 2 3 ]
+     <span class="n">/make</span> { <span class="n">/positional</span> exch /<span class="n">/bk-make-strategy</span> exec } &gt;&gt;
+] def</code></pre></figure>
+        <p class="fine">A strategy answers one message, <code>/choose</code>: <em>observation legal context → action</em>. It receives its own seat's observation and the legal list, never the match, and must return an element of the list. A persona picks a strategy, level and risk appetite per game.</p>
+      </div>
+      <div>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="GameDefinition messages">
+          <table>
+            <caption>The definition: a stateless object answering these messages</caption>
+            <thead><tr><th scope="col">Message</th><th scope="col">Stack</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><code>/meta</code></td><td><code>-- dict</code></td><td>Id, name, version, seat range, variants, capabilities (<code>/chance /hidden /teams /simultaneous</code>)</td></tr>
+              <tr><td><code>/new-state</code></td><td><code>config -- state</code></td><td>A plain-data state. No randomness: the first roll or deal is a chance node</td></tr>
+              <tr><td><code>/current</code></td><td><code>state -- actor</code></td><td>A seat, <code>/chance</code>, <code>/simultaneous</code> or <code>/terminal</code></td></tr>
+              <tr><td><code>/legal</code></td><td><code>state seat -- [actions]</code></td><td>Every action that seat may submit now</td></tr>
+              <tr><td><code>/chance-outcomes</code></td><td><code>state -- [[outcome weight]…]</code></td><td>At a chance node only</td></tr>
+              <tr><td><code>/apply</code></td><td><code>state action -- events</code></td><td>Mutates the state, returns semantic GameEvents</td></tr>
+              <tr><td><code>/observe</code></td><td><code>state viewer -- observation</code></td><td>A copy with everything that viewer may not see removed</td></tr>
+              <tr><td><code>/terminal?</code> <code>/returns</code></td><td></td><td>Finished? The score per seat</td></tr>
+              <tr><td><code>/describe</code> <code>/describe-action</code> <code>/evaluate</code></td><td></td><td>Text for logs, coaching and language models, built from an observation so it cannot leak</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>The presentation</h3>
+        <p>An object with five messages: <code>/attach</code> (it is given a parent canvas, the shared timeline, the events object, a theme, a <code>/submit</code> procedure and the local seat), <code>/sync</code> (set the picture to an observation, no animation), <code>/on-event</code> (animate one GameEvent), <code>/busy?</code> and <code>/detach</code>. It draws only from observations and submits only actions from the legal list it was handed.</p>
+      </div>
+    </div>
+    <div class="note plan" id="second-games">
+      <h3>The second and third games</h3>
+      <p><code>games/checkers/</code> (English draughts: forced captures, multi-jumps, kings) and <code>games/dominoes/</code> (double-six block dominoes for two, or four in partnerships, with hidden hands) are written against the same contract. What was checked while building this site:</p>
+      <ul>
+        <li>Their headless rules tests pass under <code>pscat</code> 0.8.0 (<a href="engineering.html#tests">the recorded run</a>): for checkers, rules, board, match, playouts and a move-count (perft) test; for dominoes, the deal, play, match, playouts and a hidden-information test.</li>
+        <li>The host lists both from their manifests, the lobby shows a card for each, and each starts and takes turns in the application (<a href="gallery.html#more-games">screenshots</a>). Dominoes seats four: the human, the room's two characters and a plain strategy in the fourth chair.</li>
+        <li>No file under <code>host/src/</code> mentions either game.</li>
+      </ul>
+      <p class="fine">The integration tests' own screenshots show both further along with a strategy in the human seat: checkers well into a game and dominoes into its second hand. Not checked here: a person finishing a game of either, saving and restoring one, or any tuning of the characters' lines for them. The acceptance rows for a second game and a four-seat game are on the <a href="status.html#acceptance">Status page</a>.</p>
+    </div>
+  </div>
+</section>
+
+<section id="persona" class="walnut">
+  <div class="wrap cols-2">
+    <div>
+      <h2>Writing a persona</h2>
+      <p>A persona is plain data. The manifest's <code>[persona]</code> table names the avatar package it wears, a drawing style, a voice and the roles it can take. The entry file leaves one dictionary, <code>/PersonaDefinition</code>: bio and speech style (used in prompts and on the catalog card), traits from 0 to 1, idle motion, how it plays each game, authored <code>/lines</code> by situation, authored <code>/performances</code>, and a behavioural <code>/policy</code> (what it asks memory to keep, topics to avoid, a word limit).</p>
+      <p>Lines are spoken by a synthesiser: plain ASCII, short. A <code>%s</code> slot in a returning-player greeting is filled with the person's name by the director. A persona test (<code>tests/personas/check.ps</code>) checks every installed persona against the contract.</p>
+      <figure class="code"><figcaption><span class="kind actual">real source</span> <code>personas/professor/manifest.toml, from line 21</code></figcaption><pre tabindex="0"><code><span class="n">[persona]</span>
+avatar = "professor"
+style = "auto"
+voice = { engine = "flite", name = "rms", rate = 0.88 }
+roles = ["opponent", "host", "coach", "spectator", "commentator"]</code></pre></figure>
+    </div>
+    <div>
+      <figure class="code"><figcaption><span class="kind actual">real source</span> <code>personas/professor/persona.ps, from line 163</code></figcaption><pre tabindex="0"><code>  <span class="n">/performances</span> &lt;&lt;
+    <span class="n">/chuckle</span> [   <span class="c">% a soft, shoulder-shaking laugh</span>
+      [0 <span class="n">/expression</span> <span class="n">/happy</span> 0.6 28] [6 <span class="n">/gesture</span> <span class="n">/nod</span> 0.6 14] [16 <span class="n">/gesture</span> <span class="n">/blink</span> 1 6]
+    ]
+    <span class="n">/ponder</span> [   <span class="c">% looks down at the board over his spectacles</span>
+      [0 <span class="n">/state</span> <span class="n">/thinking</span> 1 10] [0 <span class="n">/gesture</span> <span class="n">/look-board</span> 1 48] [10 <span class="n">/expression</span> <span class="n">/skeptical</span> 0.4 44] [46 <span class="n">/gesture</span> <span class="n">/tilt</span> 0.5 22] [68 <span class="n">/state</span> <span class="n">/idle</span> 1 10]
+    ]
+    <span class="n">/wince</span> [   <span class="c">% a short flinch, then composure</span>
+      [0 <span class="n">/expression</span> <span class="n">/fearful</span> 0.5 12] [4 <span class="n">/gesture</span> <span class="n">/blink</span> 1 6] [10 <span class="n">/expression</span> <span class="n">/sad</span> 0.35 26]
+    ]
+    <span class="n">/triumph</span> [   <span class="c">% quiet satisfaction, never a gloat</span>
+      [0 <span class="n">/expression</span> <span class="n">/happy</span> 0.75 40] [4 <span class="n">/gesture</span> <span class="n">/nod</span> 0.8 14] [20 <span class="n">/gesture</span> <span class="n">/look-player</span> 1 26]
+    ]</code></pre></figure>
+      <p class="fine">A performance is a list of cues: tick offset, kind, name, amount, duration in ticks (30 ticks = 1 s).</p>
+    </div>
+  </div>
+</section>
+
+<section id="room">
+  <div class="wrap cols-2">
+    <div>
+      <h2>Writing a room</h2>
+      <p>A room package draws a 1280 × 800 stage and says where things go. Its manifest names resident personas, installed games, a board theme and a director policy. Its entry leaves <code>/RoomDefinition</code> with a <code>/draw</code> procedure for the static art and a <code>/layout</code> of boxes in stage units: the board, the seats (with their roles), the conversation, the status line, the catalog.</p>
+      <figure class="code"><figcaption><span class="kind actual">real source</span> <code>rooms/den/manifest.toml, from line 21</code></figcaption><pre tabindex="0"><code><span class="n">[room]</span>
+residents = ["professor", "sophia"]
+games = ["backgammon"]
+theme = "walnut"
+policy = "default"</code></pre></figure>
+      <figure class="code"><figcaption><span class="kind actual">real source</span> <code>rooms/den/room.ps, from line 290</code></figcaption><pre tabindex="0"><code><span class="n">/RoomDefinition</span> &lt;&lt;
+  <span class="n">/id</span> <span class="n">/den</span>
+  <span class="n">/name</span> (The Den)
+  <span class="n">/board-theme</span> <span class="n">/walnut</span>
+  <span class="n">/layout</span> &lt;&lt;
+    <span class="n">/board</span> [ 40 44 760 560 ]
+    <span class="n">/seats</span> [ [ 900 478 300 300 ] [ 846 270 190 190 ] [ 1064 270 190 190 ] [ 640 626 150 150 ] ]
+    <span class="n">/seat-roles</span> [ <span class="n">/opponent</span> <span class="n">/spectator</span> <span class="n">/spectator</span> <span class="n">/host</span> ]
+    <span class="n">/conversation</span> [ 850 14 400 230 ]
+    <span class="n">/status</span> [ 40 8 760 28 ]
+    <span class="n">/catalog</span> [ 40 44 760 560 ]
+  &gt;&gt;
+  <span class="n">/draw</span> { /<span class="n">/den-env</span> begin den-draw end }</code></pre></figure>
+    </div>
+    <figure class="shot actual">
+      <a href="assets/gallery/room-den-layout.png"><img loading="lazy" src="assets/gallery/room-den-layout.png" width="1280" height="800" alt="The Den's art with coloured dashed boxes labelled board, status, conversation and seat: opponent, spectator, spectator, host."></a>
+      <figcaption><span class="kind actual">actual render</span> The Den's art with its layout boxes drawn over it. <code>scripts/gallery-board.sh</code></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="policy" class="felt">
+  <div class="wrap cols-2">
+    <div>
+      <h2>Writing a social policy</h2>
+      <p>A policy package leaves <code>/DirectorPolicy</code>: the budgets the director runs within. The same director code, different numbers. A policy may also override two decisions with procedures, <code>/should-comment</code> and <code>/select-speaker</code>. A room names its policy in its manifest.</p>
+      <p>Shipped: <code>default</code> and <code>quiet</code>. The quiet room is the demonstration that social behaviour is data.</p>
+    </div>
+    <div>
+      <figure class="code"><figcaption><span class="kind actual">real source</span> <code>policies/quiet/policy.ps, from line 6</code></figcaption><pre tabindex="0"><code><span class="n">/DirectorPolicy</span> &lt;&lt;
+  <span class="n">/floor</span> true
+  <span class="n">/cooldown-ticks</span> 600          <span class="c">% 20 s between unasked lines of one actor</span>
+  <span class="n">/agent-chain-max</span> 0           <span class="c">% characters do not answer each other</span>
+  <span class="n">/inference-per-minute</span> 3
+  <span class="n">/inference-in-flight</span> 1
+  <span class="n">/reply-timeout-ms</span> 8000
+  <span class="n">/human-priority</span> true
+  <span class="n">/idle-chatter-ticks</span> 0        <span class="c">% never</span>
+  <span class="n">/greeting</span> true
+  <span class="n">/inference-named-only</span> true   <span class="c">% the model only when the human names a character</span>
+  <span class="n">/chain-inference</span> false
+  <span class="n">/line-probability</span> 0.35       <span class="c">% most game events pass without a word</span>
+  <span class="n">/transcript-turns</span> 40
+  <span class="n">/stale-ticks</span> 90
+&gt;&gt; def</code></pre></figure>
+    </div>
+  </div>
+</section>
+
+<section id="rules">
+  <div class="wrap">
+    <h2>Rules of the house for PostScript packages</h2>
+    <div class="cols">
+      <div class="card"><h3>Run everywhere</h3><p>Package code must also run under plain <code>pscat</code> and under <code>psanim</code>. Call services with <code>gd-call</code>; never assume the native operators exist.</p></div>
+      <div class="card felt-top"><h3>Plain data at the edges</h3><p>States, actions, events, observations, snapshots and anything sent to a service are numbers, strings, names, arrays and dictionaries. No procedures, no objects.</p></div>
+      <div class="card wine-top"><h3>No randomness of your own</h3><p>Chance is a node the Match resolves and records, so a game replays exactly. Strategies get a seed.</p></div>
+      <div class="card dusk-top"><h3>Leave the stacks as you found them</h3><p>Callbacks are wrapped; a failing one is logged and skipped. A silent missing reaction usually means a callback raised.</p></div>
+    </div>
+    <p class="fine" style="margin-top:1rem">The object library's own rules (declared fields, <code>store</code> versus <code>def</code>, names that may not be operators) are in <code>AGENTS.md</code> and the header of <code>lib/oop.ps</code>. Themes can be a package kind of their own; today the three backgammon board themes live inside the backgammon package (<code>games/backgammon/themes.ps</code>).</p>
+  </div>
+</section>
+
+</main>
+<footer class="site-footer">
+  <div class="points" aria-hidden="true"></div>
+  <div class="wrap foot">
+    <div>
+      <p class="wordmark">GamingDen</p>
+      <p>A PostScript game room in the PSCatLabs ecosystem. Development preview; not a stable release.</p>
+      <p class="fine">Built 2026-12-22 from the working tree. Engine <code>pscat</code> 0.8.0 (released crate); films <code>psanim</code> 0.3.0 (released).</p>
+    </div>
+    <div>
+      <h2>For people</h2>
+      <ul>
+        <li><a href="play.html">Play</a></li>
+        <li><a href="characters.html">Characters</a></li>
+        <li><a href="gallery.html">Gallery and films</a></li>
+        <li><a href="status.html">Status and roadmap</a></li>
+        <li><a href="https://github.com/ArtColony/GamingDen">Source on GitHub</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>For builders</h2>
+      <ul>
+        <li><a href="architecture.html">Architecture</a></li>
+        <li><a href="packages.html">Writing packages</a></li>
+        <li><a href="engineering.html">Engineering</a></li>
+        <li><a href="multiplayer-and-agora.html">Multiplayer and Agora</a></li>
+      </ul>
+    </div>
+    <div>
+      <h2>In the repository</h2>
+      <p class="fine">Agent-facing documents live in <code>docs/</code> (index: <code>docs/README.md</code>). The one place that says what works is <code>docs/STATUS.md</code>; this site's status tables are generated from it.</p>
+    </div>
+  </div>
+</footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

@@ -1,0 +1,153 @@
+<!-- title: Packages -->
+<!-- description: How to write a GamingDen game, persona, room or director policy: manifests and code from the real packages, the pkboardgame contract in brief, and installing without recompiling. -->
+<div class="page-head">
+  <div class="wrap">
+    <p class="kicker">Packages</p>
+    <h1>A directory with a manifest</h1>
+    <p class="lede">Games, personas, rooms, board themes and social policies are packages: a folder, a <code>manifest.toml</code>, and PostScript. The host is never rebuilt to add one.</p>
+    <ul class="toc">
+      <li><a href="#anatomy">Anatomy</a></li><li><a href="#install">Installing</a></li><li><a href="#game">A game</a></li>
+      <li><a href="#persona">A persona</a></li><li><a href="#room">A room</a></li><li><a href="#policy">A policy</a></li><li><a href="#rules">Rules of the house</a></li>
+    </ul>
+  </div>
+</div>
+
+<section id="anatomy">
+  <div class="wrap cols-2">
+    <div class="prose">
+      <h2>Anatomy of a package</h2>
+      <p>Every package has the same header: an id, a kind (<code>game</code>, <code>persona</code>, <code>room</code>, <code>theme</code>, <code>policy</code>, or <code>app</code> for the application itself), a semantic version, a name, a one-line summary, tags, a licence and an <strong>entry</strong> file. <code>[requires]</code> states the contract version, the PSCat range, the library extensions it needs and the services it declares. <code>[state]</code> carries its schema number.</p>
+      <p><strong>Discovery is separate from execution.</strong> The host reads only the manifests to build the catalog. A package's code runs when the application loads its entry file, inside a dictionary of its own; what the entry leaves there (<code>/GameDefinition</code>, <code>/PersonaDefinition</code>, <code>/RoomDefinition</code>, <code>/DirectorPolicy</code>) is the package.</p>
+      <p>The host refuses a manifest whose id is not <code>[a-z0-9_-]{1,40}</code>, whose kind does not match its directory, whose version is not <code>MAJOR.MINOR.PATCH</code>, whose entry is absolute, contains <code>..</code>, is missing or reaches outside the package through a symlink, or whose contract or PSCat requirement it cannot meet. Rejected packages are listed with the reason by <code>gdhost catalog --invalid</code>.</p>
+    </div>
+    <div>
+      <!--code:games/backgammon/manifest.toml-->
+    </div>
+  </div>
+</section>
+
+<section id="install" class="felt">
+  <div class="wrap cols-2">
+    <div>
+      <h2>Installing without recompiling</h2>
+      <p>The host scans two places: the package directories of the application root, and the same directories under <code>packages/</code> in your data directory (<code>~/Library/Application Support/GamingDen/packages/</code>). To install a package, put its folder in the matching kind directory and start the application.</p>
+<pre class="sh"><code>cp -R my-persona "$HOME/Library/Application Support/GamingDen/packages/personas/"
+host/target/release/gdhost catalog --root .             # id, kind, version, name, summary
+host/target/release/gdhost catalog --root . --invalid   # anything refused, and why
+bash scripts/run.sh                             # it is in the lobby</code></pre>
+      <p>This was run for this site with a scratch data directory (<code>--data DIR</code>, packages under <code>DIR/packages/personas/</code>) rather than the default one: a copy of the Pip persona under a new id appeared in the catalog and the lobby of the <em>unchanged</em> host binary, and played a match. There is no installer command, no digest check and no signature yet: installing is copying.</p>
+      <div class="note warn">
+        <p><strong>Only install packages you have read.</strong> A package is code that runs with the application's privileges and can read and change everything the application can, including memories and saves. Version 0.1 is for trusted local packages only. <a href="engineering.html#security">Security</a></p>
+      </div>
+    </div>
+    <div>
+      <figure class="shot actual">
+        <a href="assets/shots/installed-lobby.png"><img loading="lazy" src="assets/shots/installed-lobby.png" width="1280" height="800" alt="The lobby with a seventh opponent card, Pip the Second, selected."></a>
+        <figcaption><span class="kind actual">actual screenshot</span> A seventh opponent, from a folder copied into the user package directory. <a href="gallery.html#shot-installed-match">And playing it</a></figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section id="game">
+  <div class="wrap">
+    <h2>Writing a game</h2>
+    <p class="prose">A game package supplies three things against the <code>pkboardgame</code> contract (<code>docs/contracts/pkboardgame.md</code>): a <strong>definition</strong> (the rules), one or more <strong>strategies</strong> (computer players), and a <strong>presentation</strong> (the picture and the input). The shared library <code>sdk/pkboardgame.ps</code> supplies <code>Match</code>, the authority that every game is played through. Nothing in the contract assumes two players, perfect information, alternating turns or a rectangular board.</p>
+    <div class="cols-2">
+      <div>
+        <h3>The entry file</h3>
+        <!--code:games/backgammon/game.ps-->
+        <h3>Strategies register themselves</h3>
+        <!--code:games/backgammon/strategy.ps@^/Strategies \[+8-->
+        <p class="fine">A strategy answers one message, <code>/choose</code>: <em>observation legal context → action</em>. It receives its own seat's observation and the legal list, never the match, and must return an element of the list. A persona picks a strategy, level and risk appetite per game.</p>
+      </div>
+      <div>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="GameDefinition messages">
+          <table>
+            <caption>The definition: a stateless object answering these messages</caption>
+            <thead><tr><th scope="col">Message</th><th scope="col">Stack</th><th scope="col">Meaning</th></tr></thead>
+            <tbody>
+              <tr><td><code>/meta</code></td><td><code>-- dict</code></td><td>Id, name, version, seat range, variants, capabilities (<code>/chance /hidden /teams /simultaneous</code>)</td></tr>
+              <tr><td><code>/new-state</code></td><td><code>config -- state</code></td><td>A plain-data state. No randomness: the first roll or deal is a chance node</td></tr>
+              <tr><td><code>/current</code></td><td><code>state -- actor</code></td><td>A seat, <code>/chance</code>, <code>/simultaneous</code> or <code>/terminal</code></td></tr>
+              <tr><td><code>/legal</code></td><td><code>state seat -- [actions]</code></td><td>Every action that seat may submit now</td></tr>
+              <tr><td><code>/chance-outcomes</code></td><td><code>state -- [[outcome weight]…]</code></td><td>At a chance node only</td></tr>
+              <tr><td><code>/apply</code></td><td><code>state action -- events</code></td><td>Mutates the state, returns semantic GameEvents</td></tr>
+              <tr><td><code>/observe</code></td><td><code>state viewer -- observation</code></td><td>A copy with everything that viewer may not see removed</td></tr>
+              <tr><td><code>/terminal?</code> <code>/returns</code></td><td></td><td>Finished? The score per seat</td></tr>
+              <tr><td><code>/describe</code> <code>/describe-action</code> <code>/evaluate</code></td><td></td><td>Text for logs, coaching and language models, built from an observation so it cannot leak</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>The presentation</h3>
+        <p>An object with five messages: <code>/attach</code> (it is given a parent canvas, the shared timeline, the events object, a theme, a <code>/submit</code> procedure and the local seat), <code>/sync</code> (set the picture to an observation, no animation), <code>/on-event</code> (animate one GameEvent), <code>/busy?</code> and <code>/detach</code>. It draws only from observations and submits only actions from the legal list it was handed.</p>
+      </div>
+    </div>
+    <div class="note plan" id="second-games">
+      <h3>The second and third games</h3>
+      <p><code>games/checkers/</code> (English draughts: forced captures, multi-jumps, kings) and <code>games/dominoes/</code> (double-six block dominoes for two, or four in partnerships, with hidden hands) are written against the same contract. What was checked while building this site:</p>
+      <ul>
+        <li>Their headless rules tests pass under <code>pscat</code> 0.8.0 (<a href="engineering.html#tests">the recorded run</a>): for checkers, rules, board, match, playouts and a move-count (perft) test; for dominoes, the deal, play, match, playouts and a hidden-information test.</li>
+        <li>The host lists both from their manifests, the lobby shows a card for each, and each starts and takes turns in the application (<a href="gallery.html#more-games">screenshots</a>). Dominoes seats four: the human, the room's two characters and a plain strategy in the fourth chair.</li>
+        <li>No file under <code>host/src/</code> mentions either game.</li>
+      </ul>
+      <p class="fine">The integration tests' own screenshots show both further along with a strategy in the human seat: checkers well into a game and dominoes into its second hand. Not checked here: a person finishing a game of either, saving and restoring one, or any tuning of the characters' lines for them. The acceptance rows for a second game and a four-seat game are on the <a href="status.html#acceptance">Status page</a>.</p>
+    </div>
+  </div>
+</section>
+
+<section id="persona" class="walnut">
+  <div class="wrap cols-2">
+    <div>
+      <h2>Writing a persona</h2>
+      <p>A persona is plain data. The manifest's <code>[persona]</code> table names the avatar package it wears, a drawing style, a voice and the roles it can take. The entry file leaves one dictionary, <code>/PersonaDefinition</code>: bio and speech style (used in prompts and on the catalog card), traits from 0 to 1, idle motion, how it plays each game, authored <code>/lines</code> by situation, authored <code>/performances</code>, and a behavioural <code>/policy</code> (what it asks memory to keep, topics to avoid, a word limit).</p>
+      <p>Lines are spoken by a synthesiser: plain ASCII, short. A <code>%s</code> slot in a returning-player greeting is filled with the person's name by the director. A persona test (<code>tests/personas/check.ps</code>) checks every installed persona against the contract.</p>
+      <!--code:personas/professor/manifest.toml@^\[persona\]+5-->
+    </div>
+    <div>
+      <!--code:personas/professor/persona.ps@/performances <<+13-->
+      <p class="fine">A performance is a list of cues: tick offset, kind, name, amount, duration in ticks (30 ticks = 1 s).</p>
+    </div>
+  </div>
+</section>
+
+<section id="room">
+  <div class="wrap cols-2">
+    <div>
+      <h2>Writing a room</h2>
+      <p>A room package draws a 1280 × 800 stage and says where things go. Its manifest names resident personas, installed games, a board theme and a director policy. Its entry leaves <code>/RoomDefinition</code> with a <code>/draw</code> procedure for the static art and a <code>/layout</code> of boxes in stage units: the board, the seats (with their roles), the conversation, the status line, the catalog.</p>
+      <!--code:rooms/den/manifest.toml@^\[room\]+5-->
+      <!--code:rooms/den/room.ps@^/RoomDefinition+13-->
+    </div>
+    <figure class="shot actual">
+      <a href="assets/gallery/room-den-layout.png"><img loading="lazy" src="assets/gallery/room-den-layout.png" width="1280" height="800" alt="The Den's art with coloured dashed boxes labelled board, status, conversation and seat: opponent, spectator, spectator, host."></a>
+      <figcaption><span class="kind actual">actual render</span> The Den's art with its layout boxes drawn over it. <code>scripts/gallery-board.sh</code></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="policy" class="felt">
+  <div class="wrap cols-2">
+    <div>
+      <h2>Writing a social policy</h2>
+      <p>A policy package leaves <code>/DirectorPolicy</code>: the budgets the director runs within. The same director code, different numbers. A policy may also override two decisions with procedures, <code>/should-comment</code> and <code>/select-speaker</code>. A room names its policy in its manifest.</p>
+      <p>Shipped: <code>default</code> and <code>quiet</code>. The quiet room is the demonstration that social behaviour is data.</p>
+    </div>
+    <div>
+      <!--code:policies/quiet/policy.ps@^/DirectorPolicy+16-->
+    </div>
+  </div>
+</section>
+
+<section id="rules">
+  <div class="wrap">
+    <h2>Rules of the house for PostScript packages</h2>
+    <div class="cols">
+      <div class="card"><h3>Run everywhere</h3><p>Package code must also run under plain <code>pscat</code> and under <code>psanim</code>. Call services with <code>gd-call</code>; never assume the native operators exist.</p></div>
+      <div class="card felt-top"><h3>Plain data at the edges</h3><p>States, actions, events, observations, snapshots and anything sent to a service are numbers, strings, names, arrays and dictionaries. No procedures, no objects.</p></div>
+      <div class="card wine-top"><h3>No randomness of your own</h3><p>Chance is a node the Match resolves and records, so a game replays exactly. Strategies get a seed.</p></div>
+      <div class="card dusk-top"><h3>Leave the stacks as you found them</h3><p>Callbacks are wrapped; a failing one is logged and skipped. A silent missing reaction usually means a callback raised.</p></div>
+    </div>
+    <p class="fine" style="margin-top:1rem">The object library's own rules (declared fields, <code>store</code> versus <code>def</code>, names that may not be operators) are in <code>AGENTS.md</code> and the header of <code>lib/oop.ps</code>. Themes can be a package kind of their own; today the three backgammon board themes live inside the backgammon package (<code>games/backgammon/themes.ps</code>).</p>
+  </div>
+</section>

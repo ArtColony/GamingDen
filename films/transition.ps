@@ -1,0 +1,62 @@
+%!PS
+% films/transition.ps: two real rooms, one match. The Den gives way to the Terrace.
+%
+%   .tools/bin/psanim check --read-root . films/transition.ps
+%
+% Two tables are built from rooms/den and rooms/terrace. Each has its own backgammon
+% presentation in the room's own board theme (walnut, seaside), and both are fed the
+% GameEvents of ONE seeded Match: the authority is a single object and a presentation is
+% only a view of observations. The cross-fade between the two stages is psanim's own
+% `crossfade` word, used in `scene`.
+%
+% This is a composition made for the film. In the application today, choosing another
+% room in the lobby ends the current match and starts a new one there, and the change of
+% room is a cut, not an animated transition.
+
+(films/common.ps) run
+
+/FmDen (den) FmTable def
+/FmTer (terrace) FmTable def
+FmDen [ (Racer) (Positional) ] FmSeatBoard
+FmTer [ (Racer) (Positional) ] FmSeatBoard
+20261224 1 FmMatchNew
+FmSync
+
+/FmQuill (professor) FmPersona def
+/FmSophia (sophia) FmPersona def
+/FmPip (pip) FmPersona def
+/FmSeatsD FmDen /room get /layout get /seats get def
+/FmSeatsT FmTer /room get /layout get /seats get def
+/FmCast [
+  FmDen FmQuill  FmSeatsD 0 get 301 FmActor
+  FmDen FmSophia FmSeatsD 1 get 302 FmActor
+  FmTer FmSophia FmSeatsT 0 get 303 FmActor
+  FmTer FmPip    FmSeatsT 1 get 304 FmActor
+] def
+FmTer FmShowTranscript
+
+/FmTick << /n 0 >> def
+/FmScript <<
+  100 { /gesture /look-player 1 30 /cue FmCast 0 get send  /chuckle /perform FmCast 1 get send }
+  205 { FmTer FmCast 3 get FmPip  FmPip /greet-new 2 FmLine 3000 FmSay  /greet /perform FmCast 3 get send }
+  300 { /state /idle 1 10 /cue FmCast 3 get send  /chuckle /perform FmCast 2 get send }
+>> def
+
+<< /Size [1280 800] /Duration 12 /FPS 30 /StepRate 30 /Background [0.07 0.05 0.05] /TypeFloor 7 >> animation
+
+/step {
+  FmTick /n FmTick /n get 1 add put
+  /advance FmDen /screen get send  /advance FmTer /screen get send
+  FmCast { 1 exch /tick exch send } forall
+  FmPump
+  FmScript FmTick /n get known { FmScript FmTick /n get get exec } if
+} def
+
+/FmPaintTable { % table --
+  gsave dup /room get /draw get exec grestore /screen get /paint exch send
+} def
+
+/scene {
+  { FmDen FmPaintTable } { FmTer FmPaintTable } 4.6 6.4 /sine-inout tween crossfade
+  now 5.5 lt { (The Den, walnut board) } { (The Terrace, seaside board: the same match, another room package) } ifelse FmCaption
+} def

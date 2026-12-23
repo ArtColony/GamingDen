@@ -1,0 +1,61 @@
+%!PS
+% site/diagrams/kit.ps: the few words the site's diagrams share. Plain Level 2
+% PostScript, rendered by the pinned pscat CLI (scripts/build-site.sh --diagrams).
+% Colours are the site's: walnut, felt, brass, dusk, cream.
+/DkWalnut [ 0.105 0.075 0.065 ] def   /DkPanel [ 0.16 0.11 0.09 ] def
+/DkFelt [ 0.12 0.30 0.23 ] def        /DkFeltHi [ 0.17 0.40 0.31 ] def
+/DkBrass [ 0.83 0.63 0.28 ] def       /DkCream [ 0.96 0.91 0.81 ] def
+/DkDusk [ 0.29 0.22 0.40 ] def        /DkWine [ 0.45 0.16 0.15 ] def
+/DkMuted [ 0.72 0.64 0.55 ] def       /DkLeather [ 0.36 0.22 0.14 ] def
+
+/DkRR { % x y w h r --   rounded box path
+  5 dict begin /r exch def /h exch def /w exch def /y exch def /x exch def
+  newpath x r add y moveto
+  x w add y x w add y h add r arcto 4 { pop } repeat
+  x w add y h add x y h add r arcto 4 { pop } repeat
+  x y h add x y r arcto 4 { pop } repeat
+  x y x w add y r arcto 4 { pop } repeat closepath end
+} def
+/DkPage { % w h --   the panel every diagram sits on
+  2 copy 2 array astore << /PageSize 3 -1 roll >> setpagedevice
+  DkWalnut aload pop setrgbcolor 0 0 4 2 roll 18 DkRR fill
+} def
+/DkFont { % /Face size --
+  exch findfont exch scalefont setfont
+} def
+/DkBox { % x y w h [r g b] --   filled box with a brass hairline
+  6 dict begin /c exch def /h exch def /w exch def /y exch def /x exch def
+  c aload pop setrgbcolor x y w h 9 DkRR fill
+  DkBrass aload pop setrgbcolor 0.55 setalpha 1 setlinewidth x y w h 9 DkRR stroke 1 setalpha
+  end
+} def
+/DkText { % string x y size --   cream, left
+  /Helvetica exch DkFont DkCream aload pop setrgbcolor moveto show
+} def
+/DkBold { % string x y size --
+  /Helvetica-Bold exch DkFont DkCream aload pop setrgbcolor moveto show
+} def
+/DkDim { % string x y size --
+  /Helvetica exch DkFont DkMuted aload pop setrgbcolor moveto show
+} def
+/DkMono { % string x y size --   brass, for names from the code
+  /Courier-Bold exch DkFont DkBrass aload pop setrgbcolor moveto show
+} def
+/DkCentre { % string cx y size /Face --
+  5 dict begin /face exch def /size exch def /y exch def /cx exch def /s exch def
+  face size DkFont cx s stringwidth pop 2 div sub y moveto s show end
+} def
+/DkArrow { % x0 y0 x1 y1 --   brass arrow with a head
+  8 dict begin /y1 exch def /x1 exch def /y0 exch def /x0 exch def
+  /ang y1 y0 sub x1 x0 sub atan def
+  DkBrass aload pop setrgbcolor 1.6 setlinewidth 1 setlinecap
+  newpath x0 y0 moveto x1 ang cos 6 mul sub y1 ang sin 6 mul sub lineto stroke
+  gsave x1 y1 translate ang rotate newpath 0 0 moveto -11 4.5 lineto -11 -4.5 lineto closepath fill grestore
+  end
+} def
+/DkChip { % string x y w [r g b] --   a small labelled pill, text centred
+  6 dict begin /c exch def /w exch def /y exch def /x exch def /s exch def
+  c aload pop setrgbcolor x y w 24 12 DkRR fill
+  DkCream aload pop setrgbcolor s x w 2 div add y 7.5 add 11.5 /Helvetica-Bold DkCentre
+  end
+} def

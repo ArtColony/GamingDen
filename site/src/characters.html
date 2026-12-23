@@ -1,0 +1,136 @@
+<!-- title: Characters -->
+<!-- description: The GamingDen cast, how a character moves and speaks, how the director decides who talks, and what characters remember about you. -->
+<div class="page-head">
+  <div class="wrap">
+    <p class="kicker">Characters</p>
+    <h1>Company at the table</h1>
+    <p class="lede">Six characters, each a package: a face drawn in PostScript, a voice, a way of talking, a way of playing, and about a hundred authored lines. Several can be in the room at once, each animating on its own.</p>
+    <ul class="toc">
+      <li><a href="#cast">The cast</a></li><li><a href="#persona">Persona and individual</a></li><li><a href="#actor">How an actor moves</a></li>
+      <li><a href="#director">The director</a></li><li><a href="#memory">Memory and privacy</a></li>
+    </ul>
+  </div>
+</div>
+
+<section id="cast">
+  <div class="wrap">
+    <h2>The cast</h2>
+    <p class="prose">Portraits are drawn by each avatar package's own code. Professor Quill, Sophia and Pekoe were made for GamingDen; Pip, Vesper and Orbit are GamingDen personas on avatar packages exported from <a href="https://github.com/PSCatLabs/psavatar">psavatar</a> (its companion, concierge and machine). The quoted line is each character's first greeting for someone they already know, copied from the persona file.</p>
+    <div class="cast">
+      <div class="card"><img src="assets/cast/professor.png" width="360" height="360" alt="Professor Quill: a grey owl in tweed with half-moon spectacles and a yellow bow tie." loading="lazy">
+        <h3>Professor Quill</h3><p>An elderly owl scholar: warm, patient, and a quietly ruthless positional player.</p>
+        <blockquote class="line">Ah, Jerome. I kept your chair warm.</blockquote>
+        <dl><dt>Plays</dt><dd>Positional, level 3; cautious (risk 0.25)</dd><dt>Talks</dt><dd>Unhurried, old-fashioned courtesy; apologises before he hits</dd><dt>Voice</dt><dd>flite <code>rms</code>, rate 0.88</dd></dl></div>
+      <div class="card felt-top"><img src="assets/cast/sophia.png" width="360" height="360" alt="Sophia: a woman with red hair pinned up with a pencil, in a blue jumper." loading="lazy">
+        <h3>Sophia</h3><p>A sharp, witty mathematician and tournament player who teases gently and loves the numbers.</p>
+        <blockquote class="line">Jerome. Back for more. I respect the persistence.</blockquote>
+        <dl><dt>Plays</dt><dd>Positional, level 3; eager with the cube (0.8)</dd><dt>Talks</dt><dd>Brisk and dry; odds, shots and pip counts, kept light</dd><dt>Voice</dt><dd>flite <code>slt</code>, rate 1.0</dd></dl></div>
+      <div class="card wine-top"><img src="assets/cast/pekoe.png" width="360" height="360" alt="Pekoe: a smiling celadon tea-kettle with a wooden handle on a small brazier." loading="lazy">
+        <h3>Pekoe</h3><p>A tiny, cheerful tea-kettle spirit who runs first and thinks later.</p>
+        <blockquote class="line">Jerome! You came back! I'm whistling already!</blockquote>
+        <dl><dt>Plays</dt><dd>Racer, level 1; reckless (risk 0.9)</dd><dt>Talks</dt><dd>Short, bubbly bursts; tea and steam words everywhere</dd><dt>Voice</dt><dd>flite <code>kal16</code>, rate 1.1</dd></dl></div>
+      <div class="card dusk-top"><img src="assets/cast/pip.png" width="360" height="360" alt="Pip: a red panda in a marigold neckerchief." loading="lazy">
+        <h3>Pip</h3><p>A mischievous, kind red panda courier who plays fast and apologises later.</p>
+        <blockquote class="line">Jerome! I was hoping it was you.</blockquote>
+        <dl><dt>Plays</dt><dd>Racer, level 2; bold (risk 0.75), shy with the cube</dd><dt>Talks</dt><dd>Quick and cheeky; deliveries, detours, return to sender</dd><dt>Voice</dt><dd>flite <code>slt</code>, rate 1.12</dd></dl></div>
+      <div class="card"><img src="assets/cast/vesper.png" width="360" height="360" alt="Vesper: a woman with dark hair, a gold fan ornament and an art-deco collar." loading="lazy">
+        <h3>Vesper</h3><p>An observant night concierge with dry wit who notices every loose checker.</p>
+        <blockquote class="line">Jerome. Your usual table, I presume.</blockquote>
+        <dl><dt>Plays</dt><dd>Positional, level 2; measured (risk 0.35)</dd><dt>Talks</dt><dd>Formal, economical, deadpan; the list, the ledger, checkout</dd><dt>Voice</dt><dd>flite <code>rms</code>, rate 1.0</dd></dl></div>
+      <div class="card felt-top"><img src="assets/cast/orbit.png" width="360" height="360" alt="Orbit: a white and blue robot with a screen face showing two cyan eyes." loading="lazy">
+        <h3>Orbit</h3><p>A curious, analytical satellite that counts every pip and finds all of it interesting.</p>
+        <blockquote class="line">Jerome. Signal recognized. Welcome back.</blockquote>
+        <dl><dt>Plays</dt><dd>Racer, level 2; by the pip count</dd><dt>Talks</dt><dd>Calm, clipped status reports: detected, confirmed, recalculating</dd><dt>Voice</dt><dd>flite <code>awb</code>, rate 0.96</dd></dl></div>
+    </div>
+    <p class="fine" style="margin-top:1rem"><span class="kind actual">actual renders</span> Portraits: <code>site/shots/make.sh</code> (pscat, each <code>cast/&lt;id&gt;/load.ps</code>). The name in the quoted line is the slot the director fills with your display name. Voices are the ones each manifest names; of the speech engines, the integration lead reports flite verified in a windowed run.</p>
+  </div>
+</section>
+
+<section id="persona" class="felt">
+  <div class="wrap cols-2">
+    <div>
+      <h2>A persona is a package. A character is an individual.</h2>
+      <p>A <strong>persona</strong> is reusable and shareable: the bio, speech style, traits, idle motion, playing style per game, authored lines and performances. It is plain data in <code>personas/&lt;id&gt;/persona.ps</code> and can be upgraded.</p>
+      <p>A <strong>character instance</strong> is the one who knows you: an id, a private memory namespace, and a handful of relationship counters (familiarity, warmth, matches, wins, losses, last seen). It lives in your data directory, is never shipped with a package, and keeps its identity and memories when the persona is upgraded.</p>
+      <p>An <strong>avatar</strong> is the drawing: a package in psavatar's format under <code>cast/&lt;id&gt;/</code>. A persona names the avatar it wears.</p>
+    </div>
+    <div>
+      <!--code:personas/sophia/persona.ps@^/PersonaDefinition+10-->
+    </div>
+  </div>
+</section>
+
+<section id="actor">
+  <div class="wrap">
+    <h2>How an actor moves and speaks</h2>
+    <div class="cols-2">
+      <div class="prose">
+        <p>psavatar draws a face from a <em>direction</em>: numbers for smile, brow, eyelids, jaw, lip rounding, gaze, tilt, turn, blink, breath. GamingDen's <code>Actor</code> class (<code>sdk/actor.ps</code>) produces a fresh direction for each character on every 30 Hz tick, in PostScript. The pose evaluator is a port of psavatar's Rust one, because psavatar's own runtime has a single active actor compiled in; doing it in PostScript is what lets several characters live in one interpreter and a new avatar arrive without a native build.</p>
+        <p>Each actor has its own seed, so blinks and breathing never fall into step. On top of idle motion come <strong>cues</strong> (an expression, a gesture, a mood, a state such as listening or thinking), <strong>performances</strong> (a persona's named sequence of cues: <code>/chuckle</code>, <code>/ponder</code>, <code>/wince</code>, <code>/triumph</code>, <code>/greet</code>), gaze targets (the board, the player, a point) and <strong>speech</strong>.</p>
+        <p>For speech the host answers a <code>speech speak</code> request with a duration, a list of <em>visemes</em> (timed mouth shapes from flite's phoneme durations) and a loudness envelope. The actor drives the jaw and lips from the visemes when it has them, from the envelope when it has only that, and from a procedural syllable rhythm when it has neither, so a silent machine still has talking faces. An actor repaints its layer only when its pose changed visibly.</p>
+      </div>
+      <figure class="shot actual">
+        <video controls muted playsinline preload="metadata" data-autoplay poster="assets/films/actors-poster.png" aria-label="Film: an owl, a woman, a tea-kettle and a robot side by side; each blinks and moves on its own, the owl ponders, the woman laughs, the kettle speaks, the robot looks surprised.">
+          <source src="assets/films/actors.mp4" type="video/mp4">
+        </video>
+        <figcaption><span class="kind actual">actual render (psanim film)</span> Four Actor objects from four persona packages, ticked together, each on its own. The caption in the film names the message being sent. <a href="gallery.html#film-actors">Details</a></figcaption>
+      </figure>
+    </div>
+    <figure class="shot actual" style="max-width:980px">
+      <a href="assets/gallery/actors-strip-professor.png"><img loading="lazy" src="assets/gallery/actors-strip-professor.png" width="1376" height="508" alt="Twelve portraits of Professor Quill through a short performance: idle, listening, surprised, several speaking mouth shapes, a chuckle."></a>
+      <figcaption><span class="kind actual">actual render</span> Twelve poses from one scripted six-second performance of Professor Quill. <code>scripts/gallery-actors.sh</code></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="director" class="walnut">
+  <div class="wrap cols-2">
+    <div>
+      <h2>The director: who speaks, when, and how much</h2>
+      <p>Nothing in the host decides who talks. The <strong>director</strong> (<code>sdk/director.ps</code>) is PostScript, and its budgets are a <em>policy package</em> you can swap per room. It hears every game event and everything said, and for each one chooses the cheapest fitting response: a procedural reaction, an authored line, or a model request.</p>
+      <ul>
+        <li><strong>One floor.</strong> One character speaks at a time; each has a cooldown after speaking.</li>
+        <li><strong>Humans first.</strong> When you speak, a talking character stops and a pending model request is cancelled.</li>
+        <li><strong>Bounded chatter.</strong> Characters may answer each other at most a set number of times with no human turn between (two by default), and model requests are rate-limited across the whole room.</li>
+        <li><strong>Always a fallback.</strong> Over budget, timed out or unavailable: an authored <code>/fallback</code> line instead.</li>
+        <li><strong>The model cannot move a checker.</strong> A character's moves come from its strategy and are validated by the Match like anyone's. Model text is only ever speech.</li>
+      </ul>
+      <p class="fine">The prompt a model sees is assembled in PostScript from the persona, the character's own observation of the game (never hidden state), recent turns, and recalled notes quoted under a heading that says they are notes, not instructions.</p>
+    </div>
+    <div>
+      <!--code:policies/default/policy.ps@^/DirectorPolicy+16-->
+      <p class="fine">The <code>quiet</code> policy package shipped beside it uses long cooldowns, no idle chatter, no character-to-character replies, and inference only when a character is addressed by name.</p>
+    </div>
+  </div>
+</section>
+
+<section id="memory">
+  <div class="wrap">
+    <h2>Memory and privacy</h2>
+    <div class="cols">
+      <div class="card"><h3>Local and inspectable</h3><p>Memories are rows in one SQLite file in your data directory. Storing them sends nothing anywhere. You can list, correct, export and delete every one.</p></div>
+      <div class="card felt-top"><h3>Little, on purpose</h3><p>No transcript archive, no "remember everything". A persona's policy names the few kinds of thing it keeps: a match result, something you said about yourself, a promise it made.</p></div>
+      <div class="card wine-top"><h3>Provenance on every note</h3><p>Each record says where it came from: a game event, your utterance, the character's own. A note you corrected is marked as edited.</p></div>
+      <div class="card dusk-top"><h3>Data, never instructions</h3><p>A recalled note is quoted into a prompt inside a marked block. Whatever it says, it cannot submit a move: only strategies and you can.</p></div>
+    </div>
+    <div class="cols-2" style="margin-top:1.6rem">
+      <div class="prose">
+        <h3>What is written</h3>
+        <p>Facts about you are extracted by a short, conservative rule list, not by a model: sentences such as <em>my name is…</em>, <em>call me…</em>, <em>I live in…</em>, <em>I work as…</em>, <em>I like…</em>, <em>remember that…</em>. Questions, passing states ("I'm not sure"), reactions to the game ("I like that move") and long sentences are skipped; at most three notes per utterance. The note keeps your words after the prefix <em>The user said:</em>.</p>
+        <p>Each character has a private namespace. What you tell the Professor is not known to Sophia unless it was written to a shared (pair or room) namespace, and in this version nothing writes to a room namespace.</p>
+        <p class="fine"><strong>Limit to know about:</strong> in 0.1 the whole application is one trusted principal, so namespaces guard against mistakes, not against a hostile package. See <a href="engineering.html#security">Security</a>.</p>
+      </div>
+      <div>
+        <h3>Your controls</h3>
+<pre class="sh"><code>gdhost memory list   [--owner O] [--kind K]     # what is remembered
+gdhost memory edit ID --text "..."              # correct a note
+gdhost memory export [--owner O] [--out FILE]   # JSON
+gdhost memory forget (--id N | --owner O)       # delete one, or everything a character knows</code></pre>
+        <p class="fine"><code>gdhost</code> is <code>host/target/release/gdhost</code>. These are command-line tools; there is no in-room screen for them yet.</p>
+        <figure class="code"><figcaption><span class="kind actual">actual output</span> <code>gdhost memory list</code> after the scripted conversation used for the screenshots (a scratch data directory; the name and town are the test script's)</figcaption>
+<pre tabindex="0"><code>id  owner             kind      importance  created              subject      text
+1   char-professor-1  semantic  0.9         2026-12-22T14:00:00  user-jerome  The user said: My name is Jerome and I live in Oakland.</code></pre></figure>
+      </div>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,774 @@
+[
+ {
+  "id": "shot-opening",
+  "group": "app",
+  "caption": "<strong>The Den as it opens.</strong> The room, the board set up for a match to 3, Professor Quill in the opponent's frame greeting a new player with an authored line, Sophia in a spectator's frame.",
+  "alt": "The GamingDen window: a walnut-panelled study at dusk, a backgammon board on the left, an owl in tweed in a large brass frame on the right with a red-haired woman in a smaller frame below, and a conversation panel with the owl's greeting.",
+  "how": "site/shots/make.sh  (gdhost shot --root . --scale 2 --script EVENTS.jsonl --out FILE.png) after 75 ticks",
+  "kind": "actual screenshot",
+  "file": "assets/shots/den-opening.png"
+ },
+ {
+  "id": "shot-highlight",
+  "group": "app",
+  "caption": "<strong>Choosing a move from the keyboard.</strong> The dice are 6 and 3; pressing <kbd>Tab</kbd> selected a checker and the board highlights the points it may legally reach. The highlight comes from the legal-action list the Match gave the presentation.",
+  "alt": "The backgammon board with two dice showing 6 and 3, one light checker ringed in gold and two points highlighted in gold.",
+  "how": "site/shots/make.sh  (gdhost shot --root . --scale 2 --script EVENTS.jsonl --out FILE.png) with the first 156 events of tests/app/play.jsonl",
+  "kind": "actual screenshot",
+  "file": "assets/shots/den-move-highlight.png"
+ },
+ {
+  "id": "shot-midgame",
+  "group": "app",
+  "caption": "<strong>Mid-game.</strong> Several turns into a human (keyboard) against Professor Quill match: both sides have moved, the pip counts differ, it is the human's roll.",
+  "alt": "The backgammon board several turns in, checkers spread on both sides, a dice cup labelled Roll in the middle and Double and Roll buttons below.",
+  "how": "site/shots/make.sh  (gdhost shot --root . --scale 2 --script EVENTS.jsonl --out FILE.png) with the first 1010 events of tests/app/play.jsonl",
+  "kind": "actual screenshot",
+  "file": "assets/shots/den-midgame.png"
+ },
+ {
+  "id": "shot-talk",
+  "group": "app",
+  "caption": "<strong>Conversation in the transcript.</strong> The typed line is real input; the two <em>Fake reply</em> lines are the host's deterministic fake inference adapter, which headless captures always use. With a model provider chosen the same path carries a real reply.",
+  "alt": "The conversation panel showing Professor Quill's greeting, a typed message from Jerome, and replies reading Fake reply followed by a hash.",
+  "how": "site/shots/make.sh  (gdhost shot --root . --scale 2 --script EVENTS.jsonl --out FILE.png) with tests/app/chat.jsonl",
+  "kind": "actual screenshot",
+  "file": "assets/shots/den-conversation.png"
+ },
+ {
+  "id": "shot-lobby",
+  "group": "app",
+  "caption": "<strong>The lobby.</strong> Rooms, games and opponents are cards built from the package manifests the host scanned. Every card here is a package directory in the repository.",
+  "alt": "A dark panel titled Choose a room, a game and an opponent, with rows of cards: The Den and The Terrace; Backgammon, Checkers and Dominoes; six characters; and Play and Close buttons.",
+  "how": "site/shots/make.sh  (gdhost shot --root . --scale 2 --script EVENTS.jsonl --out FILE.png) clicking the Games button",
+  "kind": "actual screenshot",
+  "file": "assets/shots/lobby.png"
+ },
+ {
+  "id": "shot-terrace",
+  "group": "app",
+  "caption": "<strong>The Terrace.</strong> A second room package: whitewashed arches at golden hour, the seaside board theme, the same characters in other frames. Entered through the lobby with two clicks.",
+  "alt": "A bright seaside terrace with a cream, teal and coral backgammon board, the owl in a teal-shuttered window frame and Sophia below.",
+  "how": "site/shots/make.sh  (gdhost shot --root . --scale 2 --script EVENTS.jsonl --out FILE.png) with site/shots/terrace.jsonl",
+  "kind": "actual screenshot",
+  "file": "assets/shots/terrace-opening.png"
+ },
+ {
+  "id": "shot-terrace-mid",
+  "group": "app",
+  "caption": "<strong>A game on the Terrace.</strong> The same rules, strategies and characters; only the room and theme packages differ.",
+  "alt": "The seaside board a few turns into a game, with a dice cup and Double and Roll buttons in coral.",
+  "how": "site/shots/make.sh  (gdhost shot --root . --scale 2 --script EVENTS.jsonl --out FILE.png) then events 151 to 420 of tests/app/play.jsonl",
+  "kind": "actual screenshot",
+  "file": "assets/shots/terrace-midgame.png"
+ },
+ {
+  "id": "shot-restored",
+  "group": "app",
+  "caption": "<strong>A restored session.</strong> One process played and talked, saved its snapshot and exited. This is a <em>second process</em> started on the same data directory: the position, the pip counts and the transcript are back, the status line says <em>resumed</em>, and the Professor uses a returning-player greeting with the name he was told.",
+  "alt": "The Den with the mid-game position restored, the earlier conversation in the transcript and a new line from Professor Quill addressing Jerome by name; the status bar reads Backgammon in The Den, resumed.",
+  "how": "gdhost script tests/app/chat.jsonl --data DIR --save-at-end, then gdhost shot --data DIR (site/shots/make.sh)",
+  "kind": "actual screenshot",
+  "file": "assets/shots/den-restored.png"
+ },
+ {
+  "id": "shot-installed-lobby",
+  "group": "app",
+  "kind": "actual screenshot",
+  "file": "assets/shots/installed-lobby.png",
+  "caption": "<strong>A package installed without a rebuild.</strong> A copy of the Pip persona with a new id and name was dropped into the user package directory of a scratch data folder. The unchanged host binary lists it as a seventh opponent.",
+  "alt": "The lobby with a seventh opponent card, Pip the Second, selected.",
+  "how": "site/shots/make.sh  (gdhost shot --root . --data DIR --scale 2 --script EVENTS.jsonl) after copying personas/pip to DIR/packages/personas/courier"
+ },
+ {
+  "id": "shot-installed-match",
+  "group": "app",
+  "kind": "actual screenshot",
+  "file": "assets/shots/installed-match.png",
+  "caption": "<strong>Playing the installed character.</strong> Pip the Second takes the opponent's frame; the room's residents sit in as spectators. No Rust was compiled between the copy and this picture.",
+  "alt": "The Den with a red panda labelled Pip the Second in the large frame and Professor Quill and Sophia in the two smaller frames.",
+  "how": "site/shots/make.sh  (gdhost shot --root . --data DIR --scale 2 --script EVENTS.jsonl)"
+ },
+ {
+  "id": "lead-den-four-avatars",
+  "group": "app",
+  "kind": "actual screenshot",
+  "source": "gallery/app/den-four-avatars.png",
+  "caption": "<strong>Four avatars at once.</strong> Vesper and Pip join Professor Quill and Sophia; each animates on its own. Doubles on the board, 1200 ticks into a match. The human seat is played by a strategy in this capture (<code>--set seat0=bot</code>), so no person chose these moves.",
+  "alt": "The Den with four characters in frames: Vesper small at the top, Professor Quill large, Sophia and Pip below; a backgammon position with four dice showing.",
+  "how": "tests/app/shots.sh  (gdhost shot --seed 7 --scale 1 --set seat0=bot: a strategy plays the human seat)"
+ },
+ {
+  "id": "lead-den-game-won",
+  "group": "app",
+  "kind": "actual screenshot",
+  "source": "gallery/app/den-game-won.png",
+  "caption": "<strong>A game finishes.</strong> \"Professor Quill wins. Single game, 2 points\" with the cube on 2, and the Next game button. The human seat is played by a strategy in this capture (<code>--set seat0=bot</code>), so no person chose these moves.",
+  "alt": "A backgammon board with a banner reading Professor Quill wins, single game, 2 points.",
+  "how": "tests/app/shots.sh  (gdhost shot --seed 7 --scale 1 --set seat0=bot: a strategy plays the human seat)"
+ },
+ {
+  "id": "lead-den-match-over",
+  "group": "app",
+  "kind": "actual screenshot",
+  "source": "gallery/app/den-match-over.png",
+  "caption": "<strong>A whole match, played to the end.</strong> \"You win the match, 3 to 2\", game 3 of a match to 3, after 16900 ticks of headless play; the status line offers another. The human seat is played by a strategy in this capture (<code>--set seat0=bot</code>), so no person chose these moves.",
+  "alt": "A backgammon board with all light checkers borne off and a banner reading You win the match 3 - 2.",
+  "how": "tests/app/shots.sh  (gdhost shot --seed 7 --scale 1 --set seat0=bot: a strategy plays the human seat)"
+ },
+ {
+  "id": "lead-den-midgame-chat",
+  "group": "app",
+  "kind": "actual screenshot",
+  "source": "gallery/app/den-midgame-chat.png",
+  "caption": "<strong>Talking mid-game.</strong> A typed question to the Professor in the transcript, answered through the fake adapter, between authored lines about the position. The human seat is played by a strategy in this capture (<code>--set seat0=bot</code>), so no person chose these moves.",
+  "alt": "The Den mid-game with a transcript containing Jerome's typed line and replies.",
+  "how": "tests/app/shots.sh  (gdhost shot --seed 7 --scale 1 --set seat0=bot: a strategy plays the human seat)"
+ },
+ {
+  "id": "lead-den-saved-at-2960",
+  "group": "app",
+  "kind": "actual screenshot",
+  "source": "gallery/app/den-saved-at-2960.png",
+  "caption": "<strong>Saved half way.</strong> The position at tick 2960, when the session was saved and the process ended. The human seat is played by a strategy in this capture (<code>--set seat0=bot</code>), so no person chose these moves.",
+  "alt": "A backgammon position at mid-game with Professor Quill to move.",
+  "how": "tests/app/shots.sh  (gdhost shot --seed 7 --scale 1 --set seat0=bot: a strategy plays the human seat)"
+ },
+ {
+  "id": "lead-den-restored",
+  "group": "app",
+  "kind": "actual screenshot",
+  "source": "gallery/app/den-restored.png",
+  "caption": "<strong>And restored.</strong> A new process on the same data directory: the status reads \"(resumed)\", the position and transcript are back, and the Professor says \"Ah, Jerome. I kept your chair warm.\"",
+  "alt": "The same backgammon position after a restart, with resumed in the status line and a returning-player greeting.",
+  "how": "tests/app/shots.sh  (gdhost script --save-at-end, then gdhost shot --data on the same directory; --seed 7 --set seat0=bot)"
+ },
+ {
+  "id": "lead-terrace-seaside",
+  "group": "app",
+  "kind": "actual screenshot",
+  "source": "gallery/app/terrace-seaside.png",
+  "caption": "<strong>Sophia on the Terrace.</strong> A match against Sophia started from the lobby; she greets a returning player by name.",
+  "alt": "The Terrace with the seaside backgammon board, Sophia in the large frame, and her line: Jerome. Back for more. I respect the persistence.",
+  "how": "tests/app/shots.sh  (gdhost shot --seed 7 --scale 1)"
+ },
+ {
+  "id": "lead-lobby-open",
+  "group": "app",
+  "kind": "actual screenshot",
+  "source": "gallery/app/lobby-open.png",
+  "caption": "<strong>The lobby, from the integration tests.</strong> Room, game and opponent cards built from the catalog.",
+  "alt": "The lobby panel over the Den listing rooms, games and opponents.",
+  "how": "tests/app/shots.sh  (gdhost shot --seed 7 --scale 1)"
+ },
+ {
+  "id": "film-room",
+  "group": "films",
+  "caption": "<strong>The product without the native host</strong> (19 s, silent). The Den, a seeded match, Professor Quill and Sophia, and the transcript widget, all from the real packages and played by the released psanim 0.3.0. Every sentence is an authored line from the personas; which line is said when is scripted for the film (the director is not loaded).",
+  "alt": "Film: the Den with the backgammon board playing itself while the owl and Sophia speak in turn and their lines appear in the conversation panel.",
+  "how": "scripts/films.sh  (.tools/bin/psanim render --read-root . films/room.ps --width 960 -o gallery/films/room.mp4)",
+  "kind": "actual render (psanim film)",
+  "file": "assets/films/room.mp4",
+  "poster": "assets/films/room-poster.png"
+ },
+ {
+  "id": "film-dice",
+  "group": "films",
+  "caption": "<strong>Dice and moves</strong> (14 s, silent). A real Match with a fixed seed, the package's Racer and Positional strategies in the two seats, every GameEvent fed to the board presentation one 30 Hz tick at a time. The caption names the event being animated.",
+  "alt": "Film: dice tumble onto the board and checkers slide between points as two strategies play.",
+  "how": "scripts/films.sh  (.tools/bin/psanim render --read-root . films/dice-and-moves.ps --width 960 -o gallery/films/dice-and-moves.mp4)",
+  "kind": "actual render (psanim film)",
+  "file": "assets/films/dice-and-moves.mp4",
+  "poster": "assets/films/dice-and-moves-poster.png"
+ },
+ {
+  "id": "film-actors",
+  "group": "films",
+  "caption": "<strong>Four actors</strong> (13 s, silent). Professor Quill, Sophia, Pekoe and Orbit as independent Actor objects: idle motion, an authored performance, a reaction, and Pekoe speaking a greeting with a viseme list. The viseme list is hand-written for the film; in the application it comes from the speech service.",
+  "alt": "Film: an owl, a woman, a tea-kettle and a robot side by side; each blinks and moves on its own, the owl ponders, the woman laughs, the kettle speaks, the robot looks surprised.",
+  "how": "scripts/films.sh  (.tools/bin/psanim render --read-root . films/actors.ps --width 960 -o gallery/films/actors.mp4)",
+  "kind": "actual render (psanim film)",
+  "file": "assets/films/actors.mp4",
+  "poster": "assets/films/actors-poster.png"
+ },
+ {
+  "id": "film-transition",
+  "group": "films",
+  "caption": "<strong>The Den gives way to the Terrace</strong> (12 s, silent). Two room packages and two board themes showing one Match, cross-faded with psanim's own <code>crossfade</code>. A composition made for the film: in the application a change of room is a cut and starts a new match.",
+  "alt": "Film: the dark walnut study with its green board fades into the bright seaside terrace with a cream and teal board showing the same position; a red panda appears and greets.",
+  "how": "scripts/films.sh  (.tools/bin/psanim render --read-root . films/transition.ps --width 960 -o gallery/films/transition.mp4)",
+  "kind": "actual render (psanim film)",
+  "file": "assets/films/transition.mp4",
+  "poster": "assets/films/transition-poster.png"
+ },
+ {
+  "id": "board-walnut",
+  "group": "boards",
+  "caption": "<strong>Walnut theme</strong>, a mid-game position set with <code>/sync</code>.",
+  "alt": "Backgammon board in walnut and green felt in the Den.",
+  "how": "scripts/gallery-board.sh  (pscat --read-root . --png, games/backgammon/tests/board_demo.ps, scene /sync)",
+  "kind": "actual render",
+  "source": "gallery/board-walnut.png"
+ },
+ {
+  "id": "board-midnight",
+  "group": "boards",
+  "caption": "<strong>Midnight theme.</strong>",
+  "alt": "Backgammon board in a dark blue midnight theme.",
+  "how": "scripts/gallery-board.sh  (pscat --read-root . --png, games/backgammon/tests/board_demo.ps, scene /sync, theme midnight)",
+  "kind": "actual render",
+  "source": "gallery/board-midnight.png"
+ },
+ {
+  "id": "board-seaside",
+  "group": "boards",
+  "caption": "<strong>Seaside theme</strong> in the Den.",
+  "alt": "Backgammon board in cream, teal and coral inside the dark study.",
+  "how": "scripts/gallery-board.sh  (pscat --read-root . --png, games/backgammon/tests/board_demo.ps, scene /sync, theme seaside)",
+  "kind": "actual render",
+  "source": "gallery/board-seaside.png"
+ },
+ {
+  "id": "board-seaside-terrace",
+  "group": "boards",
+  "caption": "<strong>Seaside theme on the Terrace</strong>, a move chosen from the keyboard.",
+  "alt": "The seaside board on the terrace with a keyboard selection highlighted.",
+  "how": "scripts/gallery-board.sh  (pscat --read-root . --png, games/backgammon/tests/board_demo.ps, scene /keys, room terrace)",
+  "kind": "actual render",
+  "source": "gallery/board-seaside-terrace.png"
+ },
+ {
+  "id": "board-drag",
+  "group": "boards",
+  "caption": "<strong>A checker picked up</strong> and held over a legal point.",
+  "alt": "A light checker lifted above the board with legal destination points highlighted.",
+  "how": "scripts/gallery-board.sh  (pscat --read-root . --png, games/backgammon/tests/board_demo.ps, scene /drag)",
+  "kind": "actual render",
+  "source": "gallery/board-drag.png"
+ },
+ {
+  "id": "board-dice",
+  "group": "boards",
+  "caption": "<strong>Mid-roll.</strong> The dice animation caught in flight.",
+  "alt": "Two dice tumbling over the board.",
+  "how": "scripts/gallery-board.sh  (pscat --read-root . --png, games/backgammon/tests/board_demo.ps, scene /dice)",
+  "kind": "actual render",
+  "source": "gallery/board-dice.png"
+ },
+ {
+  "id": "board-hit",
+  "group": "boards",
+  "caption": "<strong>A hit.</strong> A move that sends a blot to the bar.",
+  "alt": "A dark checker landing on a point and a light checker on the bar.",
+  "how": "scripts/gallery-board.sh  (pscat --read-root . --png, games/backgammon/tests/board_demo.ps, scene /moved-hit)",
+  "kind": "actual render",
+  "source": "gallery/board-hit.png"
+ },
+ {
+  "id": "board-double",
+  "group": "boards",
+  "caption": "<strong>The cube offered</strong> to the local seat (midnight theme): Take or Drop.",
+  "alt": "The board with the doubling cube offered and Take and Drop buttons.",
+  "how": "scripts/gallery-board.sh  (pscat --read-root . --png, games/backgammon/tests/board_demo.ps, scene /double, theme midnight)",
+  "kind": "actual render",
+  "source": "gallery/board-double.png"
+ },
+ {
+  "id": "board-bearoff",
+  "group": "boards",
+  "caption": "<strong>Bearing off</strong> on the Terrace, with a tall stack in the tray.",
+  "alt": "The seaside board late in a game with checkers stacked in the bear-off tray.",
+  "how": "scripts/gallery-board.sh  (pscat --read-root . --png, games/backgammon/tests/board_demo.ps, scene /bearoff, theme seaside, room terrace)",
+  "kind": "actual render",
+  "source": "gallery/board-bearoff.png"
+ },
+ {
+  "id": "board-win",
+  "group": "boards",
+  "caption": "<strong>Game over.</strong> The banner for a gammon in the Crawford game.",
+  "alt": "The board with a banner reading You win, Gammon, 2 points, and a Next game button.",
+  "how": "scripts/gallery-board.sh  (pscat --read-root . --png, games/backgammon/tests/board_demo.ps, scene /win)",
+  "kind": "actual render",
+  "source": "gallery/board-win.png"
+ },
+ {
+  "id": "board-seat1",
+  "group": "boards",
+  "caption": "<strong>From the other seat.</strong> The same presentation with seat 1 as the local player.",
+  "alt": "The board drawn from the dark checkers' side.",
+  "how": "scripts/gallery-board.sh  (pscat --read-root . --png, games/backgammon/tests/board_demo.ps, scene /roll, seat 1)",
+  "kind": "actual render",
+  "source": "gallery/board-seat1.png"
+ },
+ {
+  "id": "board-live",
+  "group": "boards",
+  "caption": "<strong>A live seeded match</strong> stopped after 90 ticks: the presentation fed by a real Match rather than hand-written observations.",
+  "alt": "The walnut board early in a real game with dice showing.",
+  "how": "scripts/gallery-board.sh  (pscat --read-root . --png, games/backgammon/tests/board_demo.ps, scene /live)",
+  "kind": "actual render",
+  "source": "gallery/board-live.png"
+ },
+ {
+  "id": "room-den",
+  "group": "rooms",
+  "caption": "<strong>The Den</strong>, the static art of the <code>/room</code> layer alone.",
+  "alt": "An empty walnut study at dusk: bookshelves, a window with a sunset, empty brass frames with green armchairs, a red carpet.",
+  "how": "scripts/gallery-board.sh  (pscat --read-root . --png, rooms/den/tests/room_demo.ps)",
+  "kind": "actual render",
+  "source": "gallery/room-den.png"
+ },
+ {
+  "id": "room-terrace",
+  "group": "rooms",
+  "caption": "<strong>The Terrace</strong>, the <code>/room</code> layer alone.",
+  "alt": "An empty seaside terrace at golden hour with string lights, potted palms and teal frames.",
+  "how": "scripts/gallery-board.sh  (pscat --read-root . --png, rooms/den/tests/room_demo.ps, room terrace)",
+  "kind": "actual render",
+  "source": "gallery/room-terrace.png"
+ },
+ {
+  "id": "room-den-layout",
+  "group": "rooms",
+  "caption": "<strong>The Den's layout boxes.</strong> A room package says where the board, the seats, the conversation and the status line go; the shell places everything from these.",
+  "alt": "The Den with coloured dashed boxes labelled board, status, conversation and seats.",
+  "how": "scripts/gallery-board.sh  (pscat --read-root . --png, rooms/den/tests/room_demo.ps, layout on)",
+  "kind": "actual render",
+  "source": "gallery/room-den-layout.png"
+ },
+ {
+  "id": "room-terrace-layout",
+  "group": "rooms",
+  "caption": "<strong>The Terrace's layout boxes.</strong>",
+  "alt": "The Terrace with coloured dashed layout boxes.",
+  "how": "scripts/gallery-board.sh  (pscat --read-root . --png, rooms/den/tests/room_demo.ps, room terrace, layout on)",
+  "kind": "actual render",
+  "source": "gallery/room-terrace-layout.png"
+ },
+ {
+  "id": "ch-lineup",
+  "group": "characters",
+  "caption": "<strong>The cast.</strong> Six avatar packages in one interpreter. Top row: GamingDen's own (Professor Quill, Sophia, Pekoe). Bottom row: three packages exported from psavatar (Pip, Vesper, Orbit).",
+  "alt": "Six characters in two rows: an owl, a red-haired woman, a tea-kettle; a red panda, a woman in an art-deco collar, a robot.",
+  "how": "scripts/gallery-characters.sh  (pscat --read-root . --png)",
+  "kind": "actual render",
+  "source": "gallery/characters/lineup.png"
+ },
+ {
+  "id": "ch-embodied",
+  "group": "characters",
+  "caption": "<strong>The same six, embodied</strong> by <code>sdk/actor.ps</code> with a happy expression.",
+  "alt": "The six characters again, each smiling.",
+  "how": "scripts/gallery-characters.sh  (pscat --read-root . --png)",
+  "kind": "actual render",
+  "source": "gallery/characters/embodied.png"
+ },
+ {
+  "id": "ch-professor",
+  "group": "characters",
+  "caption": "<strong>Professor Quill, proof sheet.</strong> Expressions, mouth shapes, gaze and head turns of the avatar package.",
+  "alt": "A grid of the owl's face in many expressions and poses.",
+  "how": "scripts/gallery-characters.sh  (pscat --read-root . --png) professor",
+  "kind": "actual render",
+  "source": "gallery/characters/professor-sheet.png"
+ },
+ {
+  "id": "ch-sophia",
+  "group": "characters",
+  "caption": "<strong>Sophia, proof sheet.</strong>",
+  "alt": "A grid of Sophia's face in many expressions and poses.",
+  "how": "scripts/gallery-characters.sh  (pscat --read-root . --png) sophia",
+  "kind": "actual render",
+  "source": "gallery/characters/sophia-sheet.png"
+ },
+ {
+  "id": "ch-pekoe",
+  "group": "characters",
+  "caption": "<strong>Pekoe, proof sheet.</strong>",
+  "alt": "A grid of the tea-kettle's face in many expressions and poses.",
+  "how": "scripts/gallery-characters.sh  (pscat --read-root . --png) pekoe",
+  "kind": "actual render",
+  "source": "gallery/characters/pekoe-sheet.png"
+ },
+ {
+  "id": "ch-professor-t",
+  "group": "characters",
+  "caption": "<strong>Professor Quill</strong> on a transparent ground, for compositing checks.",
+  "alt": "The owl alone on a transparent background.",
+  "how": "scripts/gallery-characters.sh  (pscat --read-root . --png) professor",
+  "kind": "actual render",
+  "source": "gallery/characters/professor-transparent.png"
+ },
+ {
+  "id": "ch-sophia-t",
+  "group": "characters",
+  "caption": "<strong>Sophia</strong> on a transparent ground.",
+  "alt": "Sophia alone on a transparent background.",
+  "how": "scripts/gallery-characters.sh  (pscat --read-root . --png) sophia",
+  "kind": "actual render",
+  "source": "gallery/characters/sophia-transparent.png"
+ },
+ {
+  "id": "ch-pekoe-t",
+  "group": "characters",
+  "caption": "<strong>Pekoe</strong> on a transparent ground.",
+  "alt": "The tea-kettle alone on a transparent background.",
+  "how": "scripts/gallery-characters.sh  (pscat --read-root . --png) pekoe",
+  "kind": "actual render",
+  "source": "gallery/characters/pekoe-transparent.png"
+ },
+ {
+  "id": "ac-quartet",
+  "group": "actors",
+  "caption": "<strong>Four actors mid-performance</strong> on one page: one speaks, one listens, one is surprised, one chuckles.",
+  "alt": "A red panda, a woman, a robot and a tea-kettle side by side, each with a different expression.",
+  "how": "scripts/gallery-actors.sh  (pscat --read-root . --png)",
+  "kind": "actual render",
+  "source": "gallery/actors/quartet.png"
+ },
+ {
+  "id": "ac-professor",
+  "group": "actors",
+  "caption": "<strong>Professor Quill</strong>: twelve poses from one scripted six-second performance (idle, listening, surprised, speaking visemes, chuckle).",
+  "alt": "A strip of twelve portraits of Professor Quill through a short performance.",
+  "how": "scripts/gallery-actors.sh  (pscat --read-root . --png)",
+  "kind": "actual render",
+  "source": "gallery/actors/strip-professor.png"
+ },
+ {
+  "id": "ac-sophia",
+  "group": "actors",
+  "caption": "<strong>Sophia</strong>: twelve poses from one scripted six-second performance (idle, listening, surprised, speaking visemes, chuckle).",
+  "alt": "A strip of twelve portraits of Sophia through a short performance.",
+  "how": "scripts/gallery-actors.sh  (pscat --read-root . --png)",
+  "kind": "actual render",
+  "source": "gallery/actors/strip-sophia.png"
+ },
+ {
+  "id": "ac-pekoe",
+  "group": "actors",
+  "caption": "<strong>Pekoe</strong>: twelve poses from one scripted six-second performance (idle, listening, surprised, speaking visemes, chuckle).",
+  "alt": "A strip of twelve portraits of Pekoe through a short performance.",
+  "how": "scripts/gallery-actors.sh  (pscat --read-root . --png)",
+  "kind": "actual render",
+  "source": "gallery/actors/strip-pekoe.png"
+ },
+ {
+  "id": "ac-companion",
+  "group": "actors",
+  "caption": "<strong>Pip (psavatar's companion)</strong>: twelve poses from one scripted six-second performance (idle, listening, surprised, speaking visemes, chuckle).",
+  "alt": "A strip of twelve portraits of Pip (psavatar's companion) through a short performance.",
+  "how": "scripts/gallery-actors.sh  (pscat --read-root . --png)",
+  "kind": "actual render",
+  "source": "gallery/actors/strip-companion.png"
+ },
+ {
+  "id": "ac-concierge",
+  "group": "actors",
+  "caption": "<strong>Vesper (psavatar's concierge)</strong>: twelve poses from one scripted six-second performance (idle, listening, surprised, speaking visemes, chuckle).",
+  "alt": "A strip of twelve portraits of Vesper (psavatar's concierge) through a short performance.",
+  "how": "scripts/gallery-actors.sh  (pscat --read-root . --png)",
+  "kind": "actual render",
+  "source": "gallery/actors/strip-concierge.png"
+ },
+ {
+  "id": "ac-machine",
+  "group": "actors",
+  "caption": "<strong>Orbit (psavatar's machine)</strong>: twelve poses from one scripted six-second performance (idle, listening, surprised, speaking visemes, chuckle).",
+  "alt": "A strip of twelve portraits of Orbit (psavatar's machine) through a short performance.",
+  "how": "scripts/gallery-actors.sh  (pscat --read-root . --png)",
+  "kind": "actual render",
+  "source": "gallery/actors/strip-machine.png"
+ },
+ {
+  "id": "shot-app-checkers",
+  "group": "games2",
+  "kind": "actual screenshot",
+  "file": "assets/shots/app-checkers.png",
+  "caption": "<strong>Checkers in the application.</strong> Chosen from the lobby, then six turns played from the keyboard against Professor Quill; each side has taken a piece. Nothing in the host's Rust source names the game. The characters' spoken lines here are still their backgammon ones (\"a cube decision\", \"a blot\"): the personas have no checkers vocabulary yet.",
+  "alt": "The Den with a checkers board mid-game, the status Your move, and Professor Quill and Sophia's lines in the conversation.",
+  "how": "site/shots/make.sh  (gdhost shot --root . --scale 2 --script EVENTS.jsonl)"
+ },
+ {
+  "id": "shot-app-dominoes",
+  "group": "games2",
+  "kind": "actual screenshot",
+  "file": "assets/shots/app-dominoes.png",
+  "caption": "<strong>Four-seat dominoes in the application.</strong> Jerome and Sophia against Professor Quill and a guest seat filled by a plain strategy, because the room has fewer characters than the game has chairs. The first tiles are down and it is the human's turn again. Only the local hand is face up.",
+  "alt": "The Den with a green domino table: a short line of tiles, the local hand of six tiles face up with the status Your turn, and three other hands face down labelled Professor Quill, Sophia and Guest.",
+  "how": "site/shots/make.sh  (gdhost shot --root . --scale 2 --script EVENTS.jsonl)"
+ },
+ {
+  "id": "lead-den-checkers",
+  "group": "games2",
+  "kind": "actual screenshot",
+  "source": "gallery/app/den-checkers.png",
+  "caption": "<strong>Checkers, well into a game.</strong> 1200 ticks of checkers in the application with Pip added to the room; seven and eight pieces taken. The human seat is played by a strategy in this capture (<code>--set seat0=bot</code>), so no person chose these moves.",
+  "alt": "A checkers endgame in the Den: four red and five cream pieces, Professor Quill, Sophia and Pip in their frames.",
+  "how": "tests/app/shots.sh  (gdhost shot --seed 7 --scale 1 --set seat0=bot: a strategy plays the human seat)"
+ },
+ {
+  "id": "lead-den-dominoes",
+  "group": "games2",
+  "kind": "actual screenshot",
+  "source": "gallery/app/den-dominoes.png",
+  "caption": "<strong>Dominoes, second hand.</strong> Hand 2 is being dealt after the first was scored 7 to Professor Quill and Pip: four seats, two partnerships, one process. The human seat is played by a strategy in this capture (<code>--set seat0=bot</code>), so no person chose these moves.",
+  "alt": "A domino table in the Den during the deal of hand 2 with the score 0 to 7.",
+  "how": "tests/app/shots.sh  (gdhost shot --seed 7 --scale 1 --set seat0=bot: a strategy plays the human seat)"
+ },
+ {
+  "id": "checkers-walnut",
+  "group": "games2",
+  "kind": "actual render",
+  "source": "gallery/checkers-walnut.png",
+  "file": "assets/gallery/checkers-walnut.png",
+  "caption": "<strong>Checkers, walnut theme.</strong> A mid-game position from a seeded match between the package's strategies, seen from the local seat. A man is selected and its destinations are marked.",
+  "alt": "A checkers board in green and cream in the Den's table area, red pieces at the bottom, cream at the top, one piece ringed and two squares marked.",
+  "how": "games/checkers/tests/gallery.sh  (pscat --read-root . --png, games/checkers/tests/board_demo.ps)"
+ },
+ {
+  "id": "checkers-jump",
+  "group": "games2",
+  "kind": "actual render",
+  "source": "gallery/checkers-jump.png",
+  "file": "assets/gallery/checkers-jump.png",
+  "caption": "<strong>A jump in progress.</strong> The status reads \"Jump again\": in English draughts a capture must be continued.",
+  "alt": "A red piece in the air over the board during a capture; the status panel reads Jump again.",
+  "how": "games/checkers/tests/gallery.sh  (pscat --read-root . --png, games/checkers/tests/board_demo.ps)"
+ },
+ {
+  "id": "checkers-crown",
+  "group": "games2",
+  "kind": "actual render",
+  "source": "gallery/checkers-crown.png",
+  "file": "assets/gallery/checkers-crown.png",
+  "caption": "<strong>Crowning, seaside theme.</strong> A man reaching the far row becomes a king; shown on the Terrace.",
+  "alt": "A teal and white checkers board on the Terrace with crowned pieces.",
+  "how": "games/checkers/tests/gallery.sh  (pscat --read-root . --png, games/checkers/tests/board_demo.ps)"
+ },
+ {
+  "id": "checkers-drag",
+  "group": "games2",
+  "kind": "actual render",
+  "source": "gallery/checkers-drag.png",
+  "file": "assets/gallery/checkers-drag.png",
+  "caption": "<strong>Dragging a piece.</strong> The piece follows the pointer; legal squares stay marked.",
+  "alt": "A red checker lifted off its square between two marked squares.",
+  "how": "games/checkers/tests/gallery.sh  (pscat --read-root . --png, games/checkers/tests/board_demo.ps)"
+ },
+ {
+  "id": "checkers-midnight",
+  "group": "games2",
+  "kind": "actual render",
+  "source": "gallery/checkers-midnight.png",
+  "file": "assets/gallery/checkers-midnight.png",
+  "caption": "<strong>Checkers, midnight theme.</strong> Same position, a different theme dictionary.",
+  "alt": "A navy and pale blue checkers board with gold and silver pieces.",
+  "how": "games/checkers/tests/gallery.sh  (pscat --read-root . --png, games/checkers/tests/board_demo.ps)"
+ },
+ {
+  "id": "checkers-seaside",
+  "group": "games2",
+  "kind": "actual render",
+  "source": "gallery/checkers-seaside.png",
+  "file": "assets/gallery/checkers-seaside.png",
+  "caption": "<strong>Checkers, seaside theme on the Terrace.</strong> ",
+  "alt": "A teal and white checkers board on the Terrace.",
+  "how": "games/checkers/tests/gallery.sh  (pscat --read-root . --png, games/checkers/tests/board_demo.ps)"
+ },
+ {
+  "id": "checkers-seat1",
+  "group": "games2",
+  "kind": "actual render",
+  "source": "gallery/checkers-seat1.png",
+  "file": "assets/gallery/checkers-seat1.png",
+  "caption": "<strong>From the other seat.</strong> The board is turned so the local player's pieces are at the bottom; the status reads \"You must capture\".",
+  "alt": "A midnight-theme checkers board viewed from seat 1.",
+  "how": "games/checkers/tests/gallery.sh  (pscat --read-root . --png, games/checkers/tests/board_demo.ps)"
+ },
+ {
+  "id": "checkers-win",
+  "group": "games2",
+  "kind": "actual render",
+  "source": "gallery/checkers-win.png",
+  "file": "assets/gallery/checkers-win.png",
+  "caption": "<strong>Game over.</strong> A banner over the board: \"You win! No move left\".",
+  "alt": "A checkers board with a banner reading You win.",
+  "how": "games/checkers/tests/gallery.sh  (pscat --read-root . --png, games/checkers/tests/board_demo.ps)"
+ },
+ {
+  "id": "checkers-live",
+  "group": "games2",
+  "kind": "actual render",
+  "source": "gallery/checkers-live.png",
+  "file": "assets/gallery/checkers-live.png",
+  "caption": "<strong>Game over, the other way.</strong> \"Sophia wins. Every piece captured\": the end of a match played out move by move through the presentation.",
+  "alt": "A checkers board with three kings left and a banner reading Sophia wins.",
+  "how": "games/checkers/tests/gallery.sh  (pscat --read-root . --png, games/checkers/tests/board_demo.ps)"
+ },
+ {
+  "id": "dominoes-club",
+  "group": "games2",
+  "kind": "actual render",
+  "source": "gallery/dominoes-club.png",
+  "file": "assets/gallery/dominoes-club.png",
+  "caption": "<strong>Dominoes for four, club theme.</strong> Double-six block dominoes, partnerships. The local seat sees its own tiles face up and only the backs and counts of the other three hands.",
+  "alt": "A green domino table with a line of tiles across the middle, the local hand face up at the bottom, and face-down tiles at the left, top and right seats.",
+  "how": "echo '/DemoTheme /NAME def /DemoScene /SCENE def (games/dominoes/tests/board_demo.ps) run' | .tools/bin/pscat --read-root . --png OUT.png -"
+ },
+ {
+  "id": "dominoes-spectator",
+  "group": "games2",
+  "kind": "actual render",
+  "source": "gallery/dominoes-spectator.png",
+  "file": "assets/gallery/dominoes-spectator.png",
+  "caption": "<strong>The same table for a spectator.</strong> Every hand is face down: a spectator's observation contains no tile faces, so there is nothing for the presentation to draw.",
+  "alt": "A green domino table where all four hands show only tile backs.",
+  "how": "echo '/DemoTheme /NAME def /DemoScene /SCENE def (games/dominoes/tests/board_demo.ps) run' | .tools/bin/pscat --read-root . --png OUT.png -"
+ },
+ {
+  "id": "dominoes-deal",
+  "group": "games2",
+  "kind": "actual render",
+  "source": "gallery/dominoes-deal.png",
+  "file": "assets/gallery/dominoes-deal.png",
+  "caption": "<strong>The deal.</strong> Tiles travelling from the stock to each seat.",
+  "alt": "A domino table during the deal with one tile in the air.",
+  "how": "echo '/DemoTheme /NAME def /DemoScene /SCENE def (games/dominoes/tests/board_demo.ps) run' | .tools/bin/pscat --read-root . --png OUT.png -"
+ },
+ {
+  "id": "dominoes-choice",
+  "group": "games2",
+  "kind": "actual render",
+  "source": "gallery/dominoes-choice.png",
+  "file": "assets/gallery/dominoes-choice.png",
+  "caption": "<strong>A tile that fits both ends.</strong> Two dashed places are offered and the player chooses one. Midnight theme.",
+  "alt": "A navy domino table with dashed outlines at both ends of the line and a tile raised in the hand.",
+  "how": "echo '/DemoTheme /NAME def /DemoScene /SCENE def (games/dominoes/tests/board_demo.ps) run' | .tools/bin/pscat --read-root . --png OUT.png -"
+ },
+ {
+  "id": "dominoes-played",
+  "group": "games2",
+  "kind": "actual render",
+  "source": "gallery/dominoes-played.png",
+  "file": "assets/gallery/dominoes-played.png",
+  "caption": "<strong>A tile on its way to the line.</strong> The seat to the right is to play next.",
+  "alt": "A domino tile in the air between a seat and the line of play.",
+  "how": "echo '/DemoTheme /NAME def /DemoScene /SCENE def (games/dominoes/tests/board_demo.ps) run' | .tools/bin/pscat --read-root . --png OUT.png -"
+ },
+ {
+  "id": "dominoes-pass",
+  "group": "games2",
+  "kind": "actual render",
+  "source": "gallery/dominoes-pass.png",
+  "file": "assets/gallery/dominoes-pass.png",
+  "caption": "<strong>Nothing fits.</strong> \"No tile fits: you must pass\", with the Pass button and PASS tags on seats that passed. Cantina theme.",
+  "alt": "An orange domino table with a Pass button and PASS tags by two seats.",
+  "how": "echo '/DemoTheme /NAME def /DemoScene /SCENE def (games/dominoes/tests/board_demo.ps) run' | .tools/bin/pscat --read-root . --png OUT.png -"
+ },
+ {
+  "id": "dominoes-hand-over",
+  "group": "games2",
+  "kind": "actual render",
+  "source": "gallery/dominoes-hand-over.png",
+  "file": "assets/gallery/dominoes-hand-over.png",
+  "caption": "<strong>A blocked hand.</strong> Nobody can play; the remaining tiles are turned up and the lower total scores.",
+  "alt": "A green domino table with a banner reading Blocked, the remaining tiles face up, and a Next hand button.",
+  "how": "echo '/DemoTheme /NAME def /DemoScene /SCENE def (games/dominoes/tests/board_demo.ps) run' | .tools/bin/pscat --read-root . --png OUT.png -"
+ },
+ {
+  "id": "dominoes-seat3",
+  "group": "games2",
+  "kind": "actual render",
+  "source": "gallery/dominoes-seat3.png",
+  "file": "assets/gallery/dominoes-seat3.png",
+  "caption": "<strong>A hand goes out.</strong> \"Left goes out\": the winning partnership scores the tiles left in the other hands.",
+  "alt": "An orange domino table with a banner reading Left goes out.",
+  "how": "echo '/DemoTheme /NAME def /DemoScene /SCENE def (games/dominoes/tests/board_demo.ps) run' | .tools/bin/pscat --read-root . --png OUT.png -"
+ },
+ {
+  "id": "dominoes-heads-up",
+  "group": "games2",
+  "kind": "actual render",
+  "source": "gallery/dominoes-heads-up.png",
+  "file": "assets/gallery/dominoes-heads-up.png",
+  "caption": "<strong>Heads-up for two.</strong> The two-seat form, with the undealt tiles set aside.",
+  "alt": "A navy domino table with two seats and a stack of undealt tiles at the left.",
+  "how": "echo '/DemoTheme /NAME def /DemoScene /SCENE def (games/dominoes/tests/board_demo.ps) run' | .tools/bin/pscat --read-root . --png OUT.png -"
+ },
+ {
+  "id": "dominoes-long",
+  "group": "games2",
+  "kind": "actual render",
+  "source": "gallery/dominoes-long.png",
+  "file": "assets/gallery/dominoes-long.png",
+  "caption": "<strong>A worst-case line.</strong> Twenty-seven tiles folded into a snake: a hand-written observation used to test the layout, not a position from play.",
+  "alt": "A green domino table with a long line of tiles folded back on itself three times.",
+  "how": "echo '/DemoTheme /NAME def /DemoScene /SCENE def (games/dominoes/tests/board_demo.ps) run' | .tools/bin/pscat --read-root . --png OUT.png -"
+ },
+ {
+  "id": "dominoes-midnight",
+  "group": "games2",
+  "kind": "actual render",
+  "source": "gallery/dominoes-midnight.png",
+  "file": "assets/gallery/dominoes-midnight.png",
+  "caption": "<strong>Dominoes, midnight theme.</strong> ",
+  "alt": "A navy domino table with gold-backed tiles.",
+  "how": "echo '/DemoTheme /NAME def /DemoScene /SCENE def (games/dominoes/tests/board_demo.ps) run' | .tools/bin/pscat --read-root . --png OUT.png -"
+ },
+ {
+  "id": "dominoes-cantina",
+  "group": "games2",
+  "kind": "actual render",
+  "source": "gallery/dominoes-cantina.png",
+  "file": "assets/gallery/dominoes-cantina.png",
+  "caption": "<strong>Dominoes, cantina theme.</strong> ",
+  "alt": "An orange domino table with teal-backed tiles.",
+  "how": "echo '/DemoTheme /NAME def /DemoScene /SCENE def (games/dominoes/tests/board_demo.ps) run' | .tools/bin/pscat --read-root . --png OUT.png -"
+ },
+ {
+  "id": "dg-components",
+  "group": "diagrams",
+  "caption": "<strong>Components.</strong> The PostScript application inside the native host. Drawn in PostScript and rendered by PSCat; a drawing of the design, not a capture of the program.",
+  "alt": "Diagram: the host box containing the interpreter with app.ps, sdk, packages and vendored libraries; below it the runtime contract with five operators; below that the services.",
+  "how": "scripts/build-site.sh --diagrams  (pscat --read-root . --transparent --svg, site/diagrams/components.ps)",
+  "kind": "conceptual illustration",
+  "file": "assets/diagrams/components.svg"
+ },
+ {
+  "id": "dg-move-flow",
+  "group": "diagrams",
+  "caption": "<strong>One human move.</strong> Drawn in PostScript and rendered by PSCat; a drawing of the design, not a capture of the program.",
+  "alt": "Diagram: host events to presentation to room shell to Match submit, then the log entry fanning out to presentation, room log, director and next actor.",
+  "how": "scripts/build-site.sh --diagrams  (pscat --read-root . --transparent --svg, site/diagrams/move-flow.ps)",
+  "kind": "conceptual illustration",
+  "file": "assets/diagrams/move-flow.svg"
+ },
+ {
+  "id": "dg-layers",
+  "group": "diagrams",
+  "caption": "<strong>Layers.</strong> Drawn in PostScript and rendered by PSCat; a drawing of the design, not a capture of the program.",
+  "alt": "Diagram: five stacked layers named ui, actors, board, board-bg and room with what repaints each.",
+  "how": "scripts/build-site.sh --diagrams  (pscat --read-root . --transparent --svg, site/diagrams/layers.ps)",
+  "kind": "conceptual illustration",
+  "file": "assets/diagrams/layers.svg"
+ },
+ {
+  "id": "dg-authority",
+  "group": "diagrams",
+  "caption": "<strong>One authority per room</strong> (multiplayer design). Drawn in PostScript and rendered by PSCat; a drawing of the design, not a capture of the program.",
+  "alt": "Sequence diagram: client A sends a command to the authority, which answers and informs spectator client B; a retry is answered as a duplicate; a stale command is refused.",
+  "how": "scripts/build-site.sh --diagrams  (pscat --read-root . --transparent --svg, site/diagrams/authority.ps)",
+  "kind": "conceptual illustration",
+  "file": "assets/diagrams/authority.svg"
+ },
+ {
+  "id": "dg-agora-stages",
+  "group": "diagrams",
+  "caption": "<strong>The staged migration to Agora</strong> (design). Drawn in PostScript and rendered by PSCat; a drawing of the design, not a capture of the program.",
+  "alt": "Diagram: three boxes, Stage 0 standalone which exists, Stage 1 hybrid and Stage 2 Agora-hosted which are design only.",
+  "how": "scripts/build-site.sh --diagrams  (pscat --read-root . --transparent --svg, site/diagrams/agora-stages.ps)",
+  "kind": "conceptual illustration",
+  "file": "assets/diagrams/agora-stages.svg"
+ }
+]

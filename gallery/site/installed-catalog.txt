@@ -1,0 +1,14 @@
+backgammon	game	0.1.0	Backgammon	The classic race game with the doubling cube.
+checkers	game	0.1.0	Checkers	English draughts: jump, capture and crown on the 8x8 board.
+dominoes	game	0.1.0	Dominoes	Double-six block dominoes: partnerships for four, or heads-up for two.
+orbit	persona	0.1.0	Orbit	A curious, analytical satellite that counts every pip and finds all of it interesting.
+pekoe	persona	0.1.0	Pekoe	A tiny, cheerful tea-kettle spirit who runs first and thinks later.
+pip	persona	0.1.0	Pip	A mischievous, kind red panda courier who plays fast and apologises later.
+professor	persona	0.1.0	Professor Quill	An elderly owl scholar: warm, patient, and a quietly ruthless positional player.
+sophia	persona	0.1.0	Sophia	A sharp, witty mathematician and tournament player who teases gently and loves the numbers.
+vesper	persona	0.1.0	Vesper	An observant night concierge with dry wit who notices every loose checker.
+den	room	0.1.0	The Den	An evening study: panelled walls, a dusk window, lamplight and a leather-topped games table.
+terrace	room	0.1.0	The Terrace	A seaside terrace at golden hour: whitewashed arches, the sun low over the water, a bleached wooden table.
+default	policy	0.1.0	Default room policy	The standard social budgets: one speaker at a time, short cooldowns, bounded character-to-character replies and inference.
+quiet	policy	0.1.0	Quiet room policy	A reserved room: long cooldowns, no idle chatter, no character-to-character replies, inference only when a character is addressed by name.
+courier	persona	0.1.0	Pip the Second	A mischievous, kind red panda courier who plays fast and apologises later.

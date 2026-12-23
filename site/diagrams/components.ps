@@ -1,0 +1,53 @@
+%!PS
+% Components: the PostScript application inside the native host, and the one boundary
+% between them. Conceptual diagram; names are those of docs/architecture/OVERVIEW.md.
+(site/diagrams/kit.ps) run
+1000 640 DkPage
+
+% the host
+24 24 952 592 [ 0.20 0.11 0.10 ] DkBox
+(gdhost) 44 584 17 DkBold  (the native host: Rust, host/) 118 584 13 DkDim
+(window + input) 560 580 122 DkDusk DkChip  (layer compositor) 692 580 132 DkDusk DkChip  (budgets) 834 580 122 DkDusk DkChip
+
+% the interpreter
+44 232 912 334 DkFelt DkBox
+(One persistent PSCat 0.8.0 interpreter) 62 538 16 DkBold
+(everything in here is PostScript; state lives here between events) 372 538 12.5 DkDim
+
+62 462 876 60 DkFeltHi DkBox
+(app.ps) 78 496 14 DkMono  (the shell: stage, layers, lobby, room, cast, match pump, save and restore) 150 496 12.5 DkText
+(defines  gd-init  gd-dispatch  gd-paint  gd-save  gd-unload  gd-layers) 150 476 11.5 DkDim
+
+62 372 876 80 DkFeltHi DkBox
+(sdk/) 78 426 14 DkMono
+(kernel.ps) 150 418 110 DkLeather DkChip (ui.ps) 268 418 80 DkLeather DkChip (pkboardgame.ps) 356 418 140 DkLeather DkChip
+(actor.ps) 504 418 96 DkLeather DkChip (director.ps) 608 418 110 DkLeather DkChip (memory.ps) 726 418 104 DkLeather DkChip (characters.ps) 838 418 92 DkLeather DkChip
+(service calls and topics, widgets, Match \(the authority\), live actors, who speaks and when, memory records, character instances) 150 388 11.5 DkDim
+
+62 300 876 62 DkFeltHi DkBox
+(packages) 78 336 14 DkMono
+(games/) 170 326 92 DkWine DkChip (personas/) 270 326 104 DkWine DkChip (rooms/) 382 326 88 DkWine DkChip (policies/) 478 326 100 DkWine DkChip (cast/) 586 326 76 DkWine DkChip
+(a directory with manifest.toml: no host rebuild) 678 334 11.5 DkDim
+
+62 244 876 46 [ 0.10 0.24 0.19 ] DkBox
+(vendored) 78 262 14 DkMono
+(lib/ oop canvas events timeline \(PSCat main\)  .  lib/ core, styles and three cast packages \(psavatar\)  .  temporary development pins) 170 262 11.5 DkDim
+
+% the boundary
+44 176 912 44 [ 0.30 0.20 0.08 ] DkBox
+(runtime contract v1) 62 193 14 DkBold
+(five native operators:) 222 193 12 DkText (gd.request  gd.cancel  gd.damage  gd.log  gd.quit) 352 193 12 DkMono
+(events in: gd-dispatch) 790 193 12 DkText
+250 232 250 222 DkArrow  620 232 620 222 DkArrow  860 222 860 232 DkArrow
+
+% services
+44 44 912 118 DkPanel DkBox
+(services on host worker threads) 62 136 14 DkBold (results come back as /Service events before the next tick) 300 136 12 DkDim
+(storage) 62 96 104 DkDusk DkChip (memory) 174 96 104 DkDusk DkChip (inference) 286 96 110 DkDusk DkChip (speech) 404 96 100 DkDusk DkChip
+(audio) 512 96 86 DkDusk DkChip (catalog) 606 96 100 DkDusk DkChip (clock) 714 96 86 DkDusk DkChip
+(SQLite: snapshots, logs, memories, full text) 62 62 11.5 DkDim
+(inference: fake | local endpoint | cloud \(opt-in\)) 322 62 11.5 DkDim
+(speech: flite | say | silent) 608 62 11.5 DkDim
+(catalog: manifest scanner) 790 62 11.5 DkDim
+500 176 500 164 DkArrow  700 164 700 176 DkArrow
+showpage

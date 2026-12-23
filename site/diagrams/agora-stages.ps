@@ -1,0 +1,47 @@
+%!PS
+% The staged migration to Agora. Conceptual diagram of
+% docs/architecture/AGORA-MIGRATION.md section 3. Only Stage 0 exists.
+(site/diagrams/kit.ps) run
+1000 430 DkPage
+(Three stages) 32 390 18 DkBold
+(the PostScript application stays the same; adapters behind gd.request change) 170 390 13 DkDim
+
+32 60 296 300 DkFelt DkBox
+(Stage 0  Standalone) 48 332 15 DkBold
+(exists) 48 300 70 DkFeltHi DkChip
+(gdhost: interpreter + window) 48 270 12 DkText
+(storage, memory: local SQLite) 48 250 12 DkText
+(inference: fake, local, opt-in cloud) 48 230 12 DkText
+(speech: flite, say, silent) 48 210 12 DkText
+(catalog: manifest scanner) 48 190 12 DkText
+(room authority: in process) 48 170 12 DkText
+(no Agora dependency) 48 86 11.5 DkDim
+
+352 60 296 300 DkPanel DkBox
+(Stage 1  Hybrid) 368 332 15 DkBold
+(design only) 368 300 100 DkWine DkChip
+(gdhost keeps interpreter + window) 368 270 12 DkText
+(1a  inference  to  Oracle) 368 246 12 DkMono
+(1b  storage  to  Vault) 368 226 12 DkMono
+(1c  catalog  to  Registry) 368 206 12 DkMono
+(1d  room authority out of process,) 368 186 12 DkMono
+(     Commons for pairing and grants) 368 170 12 DkMono
+(1e  compute  to  Kiln \(optional\)) 368 150 12 DkMono
+(memory stays local: Agora has) 368 104 11.5 DkDim
+(no memory service in its design) 368 88 11.5 DkDim
+
+672 60 296 300 DkPanel DkBox
+(Stage 2  Agora-hosted) 688 332 15 DkBold
+(design only) 688 300 100 DkWine DkChip
+(bundles from Registry) 688 270 12 DkText
+(presented by Stage or a Muse) 688 250 12 DkText
+(state in Vault) 688 230 12 DkText
+(room authority registered as a) 688 210 12 DkText
+(provider in Commons) 688 194 12 DkText
+(needs the application contract and) 688 150 11.5 DkDim
+(the service bridge inside Stage,) 688 134 11.5 DkDim
+(and isolation between packages) 688 118 11.5 DkDim
+(Agora has no running service today) 688 86 11.5 DkDim
+328 210 350 210 DkArrow  648 210 670 210 DkArrow
+(Every move is reversible by configuration until the next stage is declared.) 32 28 12 DkDim
+showpage

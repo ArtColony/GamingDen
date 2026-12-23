@@ -1,0 +1,38 @@
+%!PS
+% films/dice-and-moves.ps: the real backgammon package played as a psanim film.
+%
+%   .tools/bin/psanim check  --read-root . films/dice-and-moves.ps
+%   scripts/films.sh                      # renders every film into gallery/films/
+%
+% Nothing is drawn for the film except the caption bar. films/common.ps loads the same
+% PostScript the native host loads (sdk/, lib/, games/backgammon/, rooms/den/), makes a
+% real Match with a fixed seed, seats two of the package's own strategies (Racer and
+% Positional) and lets them play. One psanim `step` is one 30 Hz tick: the Surface
+% advances its Timeline, and when the presentation is not busy the next GameEvent goes to
+% its /on-event, as `pump` in app.ps does. The picture is BackgammonBoard's own paint
+% over the Den's own /draw.
+
+(films/common.ps) run
+
+/FmDen (den) FmTable def
+FmDen [ (Racer) (Positional) ] FmSeatBoard
+20261222 1 FmMatchNew
+FmSync
+
+/FmEventText { % -- string      the last GameEvent, in words, from the event itself
+  FmState /last get dup null eq { pop (A seeded match: two strategies, real rules, real dice) } {
+    dup /type get 24 string cvs (GameEvent /) exch gd-concat
+    exch /dice known { FmState /last get /dice get aload pop exch gd-str ( ) gd-concat exch gd-str gd-concat ( dice ) exch gd-concat gd-concat } if
+    (   \(action ) gd-concat /version FmMatch send gd-str gd-concat (\)) gd-concat
+  } ifelse
+} def
+
+<< /Size [1280 800] /Duration 14 /FPS 30 /StepRate 30 /Background [0.07 0.05 0.05] /TypeFloor 7 >> animation
+
+/step { /advance FmDen /screen get send  FmPump } def
+
+/scene {
+  gsave FmDen /room get /draw get exec grestore
+  /paint FmDen /screen get send
+  FmEventText FmCaption
+} def
