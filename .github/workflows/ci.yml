@@ -69,7 +69,7 @@ jobs:
       - name: Run
         env:
           GD_TEST_TMP: ${{ runner.temp }}/gd
-        run: bash tests/run-all.sh rules oracle kernel ui actor social personas rooms
+        run: bash tests/run-all.sh rules oracle kernel ui actor social personas rooms contracts
       - name: Print the logs of a failed run
         if: failure()
         run: tail -n 60 "$RUNNER_TEMP"/gd/run-all/*.log

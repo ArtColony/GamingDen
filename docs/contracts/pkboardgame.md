@@ -37,8 +37,20 @@ rectangular board.
 | `/describe` | `observation -- string` | A few lines of text for a log or a language model. Never includes hidden data (it takes an observation). |
 | `/evaluate` | `observation seat -- dict` | Optional. Cheap heuristic facts for coaching: game-specific keys, always `/summary` string. |
 
-A definition registers itself: `def-object gd-register-game` (kernel) or, headless,
-it is simply the value the entry file leaves in `/GameDefinition` of the package dict.
+A definition is the value the entry file leaves in `/GameDefinition` of its package dict;
+the application gets that dict from `gd-package`. There is no registration call.
+
+`manifest.toml` of a game adds the table below. It reaches the application with the rest
+of the manifest, but the host does not check it and nothing reads it today: the
+application and `Match` use `/meta`.
+
+```toml
+[game]
+seats = [2, 2]                # [min, max]
+variants = ["standard"]
+capabilities = ["chance"]     # as in /meta
+strategies = ["random"]       # ids of the strategies the package registers
+```
 
 ## 3. Match (authority): class `Match`
 

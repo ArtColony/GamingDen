@@ -1,7 +1,9 @@
 # Runtime contract v1: application, host and services
 
 Status: normative for GamingDen 0.1. Owner: integration lead. Change it by PR that updates
-host, `sdk/kernel.ps` and this file together.
+host, `sdk/kernel.ps` and this file together. `python3 tests/contracts.py` compares the
+operators, services and ops, commands and options, and manifest fields named here (and in
+the other two contracts) with the code, both ways.
 
 GamingDen is a PostScript application (`app.ps` plus packages) run by a native host
 (`host/`, binary `gdhost`). The host owns one persistent PSCat interpreter, the window,
@@ -73,8 +75,9 @@ A request dict: `<< /service /inference /op /chat /payload << ... >> /timeout 20
 plain data (section 6). Errors: `/timeout /cancelled /unavailable /denied /invalid /failed`.
 
 When the app runs under a host without these operators (plain `pscat` for tests, psanim
-for films) `sdk/kernel.ps` supplies PostScript stand-ins: requests answer
-`/error /unavailable` on the next tick, damage and log do nothing.
+for films) `sdk/base.ps` supplies PostScript stand-ins: a request is queued and
+`sdk/kernel.ps` answers it with `/error /unavailable` on the next tick; cancel, damage, log
+and quit do nothing.
 
 ### Services
 
@@ -92,9 +95,15 @@ for films) `sdk/kernel.ps` supplies PostScript stand-ins: requests answer
 | `speech` | `speak` | `/text /voice /rate /actor` | first part `<< /started now /duration ms /visemes [[t-ms name] ...] /envelope [..] >>`, final `<< /done true >>` |
 | | `stop` | `/actor` optional | `true` |
 | | `listen` | `/max-ms` | `<< /text (...) >>` (push-to-talk; `/unavailable` without a recogniser) |
+| | `stop-listen` | | `true`; ends the capture, and the `listen` request then answers with its text |
 | `audio` | `play` | `/sound` name, `/gain` | `true` |
 | `catalog` | `rescan` | | new `/catalog` array |
 | `clock` | `wall` | | `<< /iso (2026-12-22T14:00:00) /epoch int >>` |
+| `debug` (test only) | `sleep` | `/ms` | the number of ms, after that time |
+| | `echo` | anything | the payload |
+
+`debug` exists to test timeout, cancel and backpressure. It is refused, and is not in
+`config /services`, unless the host is started with `--grant debug`.
 
 Gameplay never waits for `inference` or `speech`: both may answer `/unavailable`.
 
@@ -104,8 +113,8 @@ Integers, reals, booleans, `null`, strings, literal names, arrays and dictionari
 name or string keys, nested to depth 16, at most 4 MiB encoded. No procedures, files,
 objects of `lib/oop.ps` or marks. The host stores snapshots as JSON:
 names are `{"$n":"x"}`, strings are JSON strings, dicts are objects. Persisted data is
-never executed. Snapshots carry `/schema` (int) and the app migrates old ones in
-PostScript (`sdk/kernel.ps`, `gd-migrate`).
+never executed. Snapshots carry `/schema` (int). There is no migration of old snapshots
+yet: `app.ps` starts fresh when `/schema` is not its own.
 
 ## 7. Packages and manifests
 
@@ -120,7 +129,7 @@ version = "0.1.0"
 name = "Backgammon"
 summary = "The classic race game with the doubling cube."
 tags = ["board", "dice", "two-player"]
-license = "MIT OR Apache-2.0"
+license = "MIT OR Apache-2.0"  # for people; the host does not check it
 entry = "game.ps"            # relative, no "..", must exist
 
 [requires]
@@ -134,15 +143,17 @@ services = []                # services its code may request
 schema = 1
 ```
 
-Kind-specific tables (`[game]`, `[persona]`, `[room]`) are in the other contracts. The host
+Kind-specific tables are in the other contracts: `[game]` in pkboardgame section 2,
+`[persona]` and `[room]` in social sections 1 and 6. The host does not check them. The host
 validates ids, paths (inside the package, no symlink out), versions and required fields,
 and hands each manifest to the app as a dict with name keys and an added `/root`
 (`(games/backgammon/)`). Package roots: `games/`, `personas/`, `rooms/`, `themes/`,
 `policies/` under the application root, then the user package directory
 (`~/Library/Application Support/GamingDen/packages/<kind>s/`), mounted read-only.
 
-Entry files are loaded with `run` inside a kernel wrapper that gives the package a
-dictionary of its own and records what it registers (`sdk/base.ps`: `gd-load-package`).
+Entry files are loaded with `run` inside a wrapper that gives the package a dictionary of
+its own (`gd-load-package` in `sdk/base.ps`); `gd-package` in `sdk/kernel.ps` finds the
+manifest, loads the package once and keeps that dictionary.
 
 ## 8. Layers
 
@@ -164,12 +175,44 @@ docs/security.md.
 ## 10. Headless and test modes of `gdhost`
 
 ```sh
-gdhost run [--root DIR] [--data DIR] [--set k=v]...       # the window
-gdhost shot --out a.png [--script events.jsonl] [--ticks N]  # no window: feed events, save the composite
-gdhost script events.jsonl [--save-at-end]                # no window, print log lines; exit 0/1
-gdhost catalog [query...]                                 # list or search manifests
-gdhost memory list|export|forget ...                      # inspect and edit memories
+gdhost run                              # the window
+gdhost shot --out a.png                 # no window: feed events, save the composite
+gdhost script events.jsonl              # no window, print log lines; exit 0/1
+gdhost bench --ticks N                  # no window: paint after every tick, report the times
+gdhost catalog [query...]               # list or search manifests
+gdhost memory list|export|forget|edit   # inspect, correct, export and delete memories
+gdhost help                             # the synopsis
 ```
+
+| Option | Commands | Meaning |
+|---|---|---|
+| `--root DIR` | all but `memory` | Application root, default `.` |
+| `--data DIR` | all | Data directory. Without it `run`, `catalog` and `memory` use the user's, and `shot`, `script` and `bench` persist nothing |
+| `--set k=v` | `run shot script bench` | An entry of `config /args`; repeatable |
+| `--fresh` | `run shot script bench` | Ignore a stored snapshot |
+| `--seed N` | `run shot script bench` | `config /seed` |
+| `--scale S` | `run shot script bench` | Pixels per stage unit |
+| `--deny SERVICE` | `run shot script bench` | Withhold a service; repeatable |
+| `--grant debug` | `run shot script bench` | Add the test-only service |
+| `--live-services` | `shot script bench` | Real providers instead of the deterministic fakes |
+| `--script FILE` | `shot script bench` | The events to feed |
+| `--ticks N` | `shot bench` | Ticks to run after the script |
+| `--out FILE` | `shot`, `memory export` | Where to write |
+| `--probe X,Y` | `shot` | Print the composite's colour at a stage point; repeatable |
+| `--save-at-end` | `script` | Store the snapshot when the script ends |
+| `--paint` | `script` | Repaint damaged layers after each tick, print paint statistics |
+| `--full` | `bench` | Repaint every layer every tick |
+| `--print-fps` | `run` | Log frame statistics |
+| `--quit-after N` | `run` | For tests, and not in `--help`: leave after N ms |
+| `--invalid` | `catalog` | List the rejected packages with the reason |
+| `--owner O` | `memory list`, `export`, `forget` | Only this owner's memories |
+| `--kind K` | `memory list`, `export`, `edit` | Filter by kind; for `edit`, the new kind |
+| `--id N` | `memory forget`, `edit` | The memory (also accepted without `--id`) |
+| `--text T` `--importance X` `--subject S` | `memory edit` | The new values |
+| `--help` `-h` | in place of a command | The same as `help` |
+| `--version` `-V` | in place of a command | Host, contract and pscat versions |
+
+`host/README.md` describes the output of each command.
 
 `events.jsonl`: one JSON event per line in the shape of section 4 (`{"Name":"Down","X":10,"Y":20}`),
 plus `{"Name":"Tick","ticks":30}`; time advances only by ticks, so scripts are deterministic.
@@ -178,16 +221,11 @@ unless `--live-services` is given.
 
 ## 11. Corrections recorded after integration (2026-12-22)
 
-Found when the contract was checked against the code. The code is the behaviour; a
-drift check is ledger issue GD-2.
+Found when the contract was checked against the code. The code is the behaviour.
 
 - Layers in use: `/room /board-bg /board /actors /ui`. A presentation that answers
   `/paint-static`, `/paint-dynamic` and `/root-canvas` has its static art painted once on
   `/board-bg`; otherwise the whole board paints on `/board`.
-- The host also provides a test-only `debug` service and `speech stop-listen`.
-- `gdhost` has more than section 10 lists: `bench`, `memory edit`, and the options
-  `--deny`, `--grant`, `--fresh`, `--seed`, `--scale`, `--probe`, `--paint`. See
-  `host/README.md`, which is the reference for the command line.
 - A manifest reaches PostScript as a dictionary with the `[package]` fields at the top
   level and each other table under its own name; values are strings, not names.
 - Inference is off unless chosen: `GAMINGDEN_LLM` defaults to `none`.
