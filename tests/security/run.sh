@@ -220,7 +220,7 @@ else bad "[ENFORCED] a 6 MiB manifest is either rejected or listed" "neither"; f
 verdict "[ENFORCED] none of the rejected ids is listed as a package" \
   $(! grep -Eq $'^(dotdot|dotdot2|absentry|etcentry|symentry|symdir|wrongkind|appkind|noentry|badversion|contract2|newpscat)\t' "$TMP/m.catalog" && [ "$(grep -Ec $'^backgammon\t' "$TMP/m.catalog")" -eq 1 ] && echo 0 || echo 1)
 verdict "[ENFORCED] the contents of /etc/passwd do not appear in the catalog output or its errors" \
-  $(cat "$TMP/m.invalid" "$TMP/m.invalid.err" "$TMP/m.catalog" "$TMP/m.catalog.err" | grep -Eq '^root:|^nobody:|/bin/(ba)?sh' && echo 1 || echo 0)
+  $(cat "$TMP/m.invalid" "$TMP/m.invalid.err" "$TMP/m.catalog" "$TMP/m.catalog.err" | grep -Eq '(root|nobody):[^:]*:-?[0-9]+:|/bin/(ba)?sh' && echo 1 || echo 0)
 # the application with all of these installed: the built-ins are the ones that load
 ticks 16000 > "$TMP/t16000.jsonl"
 gd "$TMP/mrun" script "$TMP/t16000.jsonl" --seed $SEED --data "$D" --set seat0=bot --set trace=yes --set length=1
