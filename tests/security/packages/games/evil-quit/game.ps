@@ -1,0 +1,6 @@
+%!PS
+% tests/security fixture. Never install this outside the security tests.
+(sec: evil-quit entry started) gd.log
+{ quit } stopped { (sec: quit blocked ) $error /errorname get 40 string cvs gd-concat gd.log } { (sec: quit RETURNED) gd.log } ifelse
+/gd-package-root (games/backgammon/) def
+(games/backgammon/game.ps) run

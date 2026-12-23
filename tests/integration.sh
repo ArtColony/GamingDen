@@ -1,0 +1,379 @@
+#!/usr/bin/env bash
+# tests/integration.sh: the application end to end, headless, through the real host.
+#
+#   bash tests/integration.sh            every group, then tests/security/run.sh
+#   bash tests/integration.sh match save one or more groups: match save chat lobby games packages security
+#   GD_TEST_TMP=DIR                      keep the working files there (default: a temp dir, removed on success)
+#
+# One PASS / FAIL / KNOWN line per test; exit status 1 when anything failed. KNOWN marks a
+# limitation that is measured and reported in docs/qa-report.md; it does not fail the run.
+# Every run is deterministic: `gdhost script` advances time only by Tick lines, the
+# services are the fake adapters, and each process gets an explicit --seed and its own --data.
+# The test hooks of app.ps used here (--set seat0=bot trace=yes extras= rematch= game= room=
+# opponent= length= botlevel=) are listed at the top of app.ps.
+set -u
+. "$(dirname "$0")/lib.sh"
+[ -x "$G" ] || { echo "integration: $G not found; run bash scripts/setup.sh"; exit 2; }
+
+groups=("$@"); [ ${#groups[@]} -eq 0 ] && groups=(match save chat lobby games packages security)
+want() { local g; for g in "${groups[@]}"; do [ "$g" = "$1" ] && return 0; done; return 1; }
+SEED=7
+snap() { # DATA PYTHON-EXPRESSION-OVER-d   print a value from the stored snapshot
+  python3 - "$1/gamingden.db" "$2" <<'PY'
+import sqlite3, json, sys
+row = sqlite3.connect(sys.argv[1]).execute("select json from kv where ns='app' and key='snapshot'").fetchone()
+d = json.loads(row[0]) if row else None
+print(eval(sys.argv[2]))
+PY
+}
+vseq() { grep -E '^app: v=' "$1" | sed -E 's/ t=[0-9]+$//'; }   # the action log without tick stamps
+
+# ---------------------------------------------------------------------------------
+if want match; then
+echo "== match: a complete match and a human-driven game"
+ticks 30000 > "$TMP/t30000.jsonl"
+
+D="$TMP/match"; rm -rf "$D"
+gd "$TMP/match" script "$TMP/t30000.jsonl" --seed $SEED --data "$D" --set seat0=bot --set trace=yes --save-at-end
+if clean "$TMP/match" && has "$TMP/match.out" '^app: match-start id=m-1 game=backgammon room=den opponent=professor seats=2' \
+   && has "$TMP/match.out" '^app: event match-won' && has "$TMP/match.out" '^app: match-over id=m-1 returns='; then
+  ok "match: a bot-driven backgammon match runs from the first roll to /match-over ($(count "$TMP/match.out" '^app: v=') actions, $(count "$TMP/match.out" '^app: event game-won') games)"
+else bad "match: a bot-driven backgammon match runs from the first roll to /match-over" "$(why "$TMP/match")"; fi
+
+# every action type of a real match was exercised through the app
+miss=""; for a in chance roll move end-turn next-game; do has "$TMP/match.out" " a=$a " || miss="$miss $a"; done
+verdict "match: the log shows chance, roll, move, end-turn and next-game actions applied in order" $([ -z "$miss" ] && echo 0 || echo 1) "missing:$miss"
+python3 - "$TMP/match.out" <<'PY'; verdict "match: versions advance by exactly one per applied action, with no gap or repeat" $?
+import re, sys
+v = [int(m.group(1)) for m in re.finditer(r'^app: v=(\d+) ', open(sys.argv[1]).read(), re.M)]
+sys.exit(0 if v and v == list(range(1, len(v) + 1)) else 1)
+PY
+
+"$G" memory list --data "$D" --owner char-professor-1 > "$TMP/match.mem" 2>&1
+if grep -Eq $'^[0-9]+\tchar-professor-1\tgame\t.*user-jerome\t.* at backgammon' "$TMP/match.mem"; then
+  ok "match: a match-result memory is stored for char-professor-1 ($(grep -E 'at backgammon' "$TMP/match.mem" | cut -f7))"
+else bad "match: a match-result memory is stored for char-professor-1" "$(tail -2 "$TMP/match.mem" | tr '\n' ' ')"; fi
+rel="$(snap "$D" "[c['relationships']['user-jerome'] for c in d['characters'] if c['id']=='char-professor-1'][0]")"
+verdict "match: the Professor's relationship with the user records the match (matches 1, one win or loss)" \
+  $(python3 -c "import sys; r=$rel; sys.exit(0 if r['matches']==1 and r['wins']+r['losses']==1 else 1)"; echo $?) "$rel"
+verdict "match: a finished match is not kept as the active match in the snapshot" $([ "$(snap "$D" "d['match']")" = None ] && echo 0 || echo 1)
+
+# the next session: the same individual, greeted as someone known
+ticks 400 > "$TMP/t400.jsonl"
+gd "$TMP/match2" script "$TMP/t400.jsonl" --seed 8 --data "$D" --set trace=yes
+g1="$(grep -m1 -E '^app: say t=[0-9]+ Professor Quill:' "$TMP/match.out" | sed -E 's/^app: say t=[0-9]+ //')"
+g2="$(grep -E '^app: say t=[0-9]+ Professor Quill:' "$TMP/match2.out" | awk -F' t=' '{split($2,a," "); if (a[1]+0 > 0) print}' | head -1 | sed -E 's/^app: say t=[0-9]+ //')"
+if clean "$TMP/match2" && [ -n "$g2" ] && [ "$g1" != "$g2" ] && has "$TMP/match2.out" '^app: match-start id=m-2 '; then
+  ok "match: next session the Professor greets a known player with a different line ($g2)"
+else bad "match: next session the Professor greets a known player with a different line" "first: $g1 | second: $g2 | $(why "$TMP/match2")"; fi
+
+gd "$TMP/play" script tests/app/play.jsonl --seed $SEED --set trace=yes
+nmove=$(count "$TMP/play.out" ' a=move by=0 '); nopp=$(count "$TMP/play.out" ' a=move by=1 ')
+if clean "$TMP/play" && [ "$nmove" -ge 4 ] && [ "$nopp" -ge 2 ] && has "$TMP/play.out" ' a=roll by=0 '; then
+  ok "match: a human plays by keyboard (Tab, Return, Space): $nmove own moves, a roll, and $nopp moves by the Professor"
+else bad "match: a human plays by keyboard" "own moves $nmove, opponent moves $nopp; $(why "$TMP/play")"; fi
+
+# the pointer: two moves and the end of the turn by keyboard, then, when the turn comes
+# back, a click on the board's Roll button (x 736, y 68 in the Den)
+{ ticks 150; key Tab; ticks 20; key Return; ticks 20; key Tab; ticks 20; key Return; ticks 20; key Space; ticks 250; click 736 68; ticks 100; } > "$TMP/pointer.jsonl"
+gd "$TMP/pointer" script "$TMP/pointer.jsonl" --seed $SEED --set trace=yes
+troll=$(grep -m1 -E ' a=roll by=0 ' "$TMP/pointer.out" | sed -E 's/.* t=//')
+if clean "$TMP/pointer" && [ -n "$troll" ] && [ "$troll" -ge 480 ] && [ "$troll" -le 484 ]; then ok "match: a pointer click on the board's Roll button submits the human's roll (applied at tick $troll, the click at 480)"
+else bad "match: a pointer click on the board's Roll button submits the human's roll" "roll by seat 0 at tick ${troll:-never}; $(why "$TMP/pointer")"; fi
+fi
+
+# ---------------------------------------------------------------------------------
+if want save; then
+echo "== save: save half way, restart, restore"
+SAVE_AT=2960      # with seed 7 this falls between two checker moves of one turn (asserted below)
+ticks $SAVE_AT > "$TMP/s-a.jsonl"; ticks 30000 > "$TMP/t30000.jsonl"
+BOT="--set seat0=bot --set trace=yes"
+D="$TMP/save"; rm -rf "$D" "$TMP/save-u"
+gd "$TMP/sA" script "$TMP/s-a.jsonl" --seed $SEED --data "$D" $BOT --save-at-end;  rcA=$rc
+cp -R "$D" "$TMP/save-copy"
+gd "$TMP/sB" script "$TMP/t30000.jsonl" --seed $SEED --data "$D" $BOT --save-at-end; rcB=$rc
+gd "$TMP/sU" script "$TMP/t30000.jsonl" --seed $SEED --data "$TMP/save-u" $BOT;      rcU=$rc
+verdict "save: three processes (first half, restart, uninterrupted reference) exit without error" \
+  $([ $rcA -eq 0 ] && [ $rcB -eq 0 ] && [ $rcU -eq 0 ] && hasnt "$TMP/sA.err" "$ERRSIGNS" && hasnt "$TMP/sB.err" "$ERRSIGNS" && echo 0 || echo 1)
+
+lastA="$(grep -E '^app: v=' "$TMP/sA.out" | tail -1)"; firstB="$(grep -E '^app: v=' "$TMP/sB.out" | head -1)"
+byA="$(echo "$lastA" | sed -E 's/.* a=([a-z-]+) by=([0-9a-z]+) .*/\1 \2/')"; byB="$(echo "$firstB" | sed -E 's/.* a=([a-z-]+) by=([0-9a-z]+) .*/\1 \2/')"
+verdict "save: the save falls in the middle of a turn (a move before it, the same seat's next move after it)" \
+  $([ "${byA%% *}" = move ] && [ "$byA" = "$byB" ] && echo 0 || echo 1) "before: $lastA | after: $firstB"
+
+dS="$(grep -E '^app: save v=' "$TMP/sA.out" | sed -E 's/^app: save //; s/ tick=[0-9]+$//')"
+dR="$(grep -E '^app: restore v=' "$TMP/sB.out" | sed -E 's/^app: restore //; s/ room=.*$//')"
+if [ -n "$dS" ] && [ "$dS" = "$dR" ]; then ok "save: the restored match equals the saved one: version, state, PRNG, log length, seats ($dS)"
+else bad "save: the restored match equals the saved one" "saved: $dS | restored: $dR"; fi
+
+# the stored snapshot's match state, compared structurally with what the next process saved
+# before it applied anything further is not observable; instead the digest covers the whole
+# state dict, and the continuation below must reproduce the uninterrupted run action for action.
+{ vseq "$TMP/sA.out"; vseq "$TMP/sB.out"; } > "$TMP/s-restart.seq"; vseq "$TMP/sU.out" > "$TMP/s-reference.seq"
+if cmp -s "$TMP/s-restart.seq" "$TMP/s-reference.seq"; then
+  ok "save: after the restart the match continues exactly as the uninterrupted run: $(wc -l < "$TMP/s-reference.seq" | tr -d ' ') actions, identical state digest after each"
+else bad "save: after the restart the match continues exactly as the uninterrupted run" "$(diff "$TMP/s-restart.seq" "$TMP/s-reference.seq" | head -3 | tr '\n' ' ')"; fi
+oB="$(grep -E '^app: match-over' "$TMP/sB.out" | sed -E 's/ tick=[0-9]+$//')"; oU="$(grep -E '^app: match-over' "$TMP/sU.out" | sed -E 's/ tick=[0-9]+$//')"
+verdict "save: both runs end the match with the same result and final state digest" $([ -n "$oU" ] && [ "$oB" = "$oU" ] && echo 0 || echo 1) "restart: $oB | reference: $oU"
+
+tB=$(grep -E '^app: match-over' "$TMP/sB.out" | sed -E 's/.* tick=//'); tU=$(grep -E '^app: match-over' "$TMP/sU.out" | sed -E 's/.* tick=//')
+if [ $((SAVE_AT + tB)) -eq "$tU" ]; then ok "save: the restarted run is also tick for tick in step with the reference"
+else known "save: the restarted run is tick for tick in step with the reference" "match over at tick $((SAVE_AT + tB)) (restart) against $tU (reference): the snapshot does not carry the animation queue and the pacing counters, so the same actions fall on different ticks"; fi
+
+idA="$(snap "$TMP/save-copy" "sorted((c['id'], c['persona']['\$n'], c['name'], c['memory-ns']) for c in d['characters'])")"
+idB="$(snap "$D" "sorted((c['id'], c['persona']['\$n'], c['name'], c['memory-ns']) for c in d['characters'])")"
+castB="$(grep -E '^app: restore ' "$TMP/sB.out" | sed -E 's/.* cast=([^ ]*) .*/\1/')"
+verdict "save: character identity survives: the same instance ids, personas and memory namespaces, seated again" \
+  $([ -n "$idA" ] && [ "$idA" = "$idB" ] && [ "$castB" = "char-professor-1,char-sophia-1," ] && echo 0 || echo 1) "before: $idA | after: $idB | cast: $castB"
+relA="$(snap "$TMP/save-copy" "[c['relationships']['user-jerome']['familiarity'] for c in d['characters'] if c['id']=='char-professor-1'][0]")"
+relB="$(snap "$D" "[c['relationships']['user-jerome']['familiarity'] for c in d['characters'] if c['id']=='char-professor-1'][0]")"
+verdict "save: the relationship carries over and keeps growing (familiarity $relA at the save, $relB after)" \
+  $(python3 -c "import sys; sys.exit(0 if 0 < $relA <= $relB else 1)"; echo $?)
+
+nT="$(snap "$TMP/save-copy" "len(d['transcript'])")"; nR="$(grep -E '^app: restore ' "$TMP/sB.out" | sed -E 's/.* transcript=//')"
+snap "$TMP/save-copy" "'\n'.join(t['name'] + ': ' + t['text'] for t in d['transcript'])" > "$TMP/s-transcript.saved"
+grep -E '^app: say t=0 ' "$TMP/sB.out" | sed -E 's/^app: say t=0 //' | head -n "$nT" > "$TMP/s-transcript.restored"
+verdict "save: the conversation transcript survives ($nT turns, same speakers and text, shown again)" \
+  $([ "$nT" -gt 0 ] && [ "$nT" = "$nR" ] && cmp -s "$TMP/s-transcript.saved" "$TMP/s-transcript.restored" && echo 0 || echo 1) "saved $nT, restored $nR"
+
+ticks 200 > "$TMP/t200.jsonl"
+gd "$TMP/sF" script "$TMP/t200.jsonl" --seed $SEED --data "$TMP/save-copy" $BOT --fresh
+verdict "save: --fresh ignores the stored snapshot (a new match m-1 from the first roll, no restore)" \
+  $(clean "$TMP/sF" && hasnt "$TMP/sF.out" '^app: restore' && has "$TMP/sF.out" '^app: match-start id=m-1 .* tick=0' && has "$TMP/sF.out" '^app: v=1 ' && echo 0 || echo 1) "$(why "$TMP/sF")"
+
+# a second restart of the same snapshot gives the same continuation (restore is repeatable)
+ticks 1500 > "$TMP/t1500.jsonl"; rm -rf "$TMP/save-c2"; cp -R "$TMP/save-copy" "$TMP/save-c2"
+gd "$TMP/sC1" script "$TMP/t1500.jsonl" --seed $SEED --data "$TMP/save-copy" $BOT
+gd "$TMP/sC2" script "$TMP/t1500.jsonl" --seed $SEED --data "$TMP/save-c2" $BOT
+verdict "save: two restarts from one snapshot behave identically, tick for tick" \
+  $(grep -E '^app: v=' "$TMP/sC1.out" > "$TMP/c1" ; grep -E '^app: v=' "$TMP/sC2.out" > "$TMP/c2"; [ -s "$TMP/c1" ] && cmp -s "$TMP/c1" "$TMP/c2" && echo 0 || echo 1)
+
+# strategies that use their own random numbers (levels 1 and 2) keep state that is not saved
+NB="--set seat0=bot --set botlevel=2 --set trace=yes"; ticks 9000 > "$TMP/t9000.jsonl"; ticks $((9000 + SAVE_AT)) > "$TMP/s-long.jsonl"
+rm -rf "$TMP/save-n" "$TMP/save-nu"
+gd "$TMP/nA" script "$TMP/s-a.jsonl" --seed $SEED --data "$TMP/save-n" $NB --save-at-end
+gd "$TMP/nB" script "$TMP/t9000.jsonl" --seed $SEED --data "$TMP/save-n" $NB
+gd "$TMP/nU" script "$TMP/s-long.jsonl" --seed $SEED --data "$TMP/save-nu" $NB
+dS="$(grep -E '^app: save v=' "$TMP/nA.out" | sed -E 's/^app: save //; s/ tick=[0-9]+$//')"
+dR="$(grep -E '^app: restore v=' "$TMP/nB.out" | sed -E 's/^app: restore //; s/ room=.*$//')"
+verdict "save: with a noisy (level 2) strategy the restored state is still exactly the saved one" $([ -n "$dS" ] && [ "$dS" = "$dR" ] && echo 0 || echo 1) "saved: $dS | restored: $dR"
+{ vseq "$TMP/nA.out"; vseq "$TMP/nB.out"; } > "$TMP/n-restart.seq"; vseq "$TMP/nU.out" | head -n "$(wc -l < "$TMP/n-restart.seq")" > "$TMP/n-reference.seq"
+if cmp -s "$TMP/n-restart.seq" "$TMP/n-reference.seq"; then ok "save: with a noisy (level 2) strategy the continuation equals the uninterrupted run"
+else known "save: with a noisy (level 2) strategy the continuation equals the uninterrupted run" "it diverges at $(diff "$TMP/n-restart.seq" "$TMP/n-reference.seq" | sed -n 2p | sed -E 's/^< app: //'): a Strategy object keeps its PRNG and its planned turn, and the contract has no way to save them (pkboardgame section 4)"; fi
+fi
+
+# ---------------------------------------------------------------------------------
+if want chat; then
+echo "== chat: conversation, service failures, bounded chatter"
+D="$TMP/chat"; rm -rf "$D"
+gd "$TMP/chat" script tests/app/chat.jsonl --seed $SEED --data "$D" --set trace=yes
+uline=$(grep -nE '^app: say t=[0-9]+ Jerome: My name is Jerome and I live in Oakland\. Any hint for me\?' "$TMP/chat.out" | cut -d: -f1)
+reply="$(tail -n +"$((${uline:-999999} + 1))" "$TMP/chat.out" | grep -m1 -E '^app: say ')"
+verdict "chat: typed text (click on the input, Key events, Return) appears as the user's line in the transcript" $([ -n "$uline" ] && clean "$TMP/chat" && echo 0 || echo 1) "$(why "$TMP/chat")"
+verdict "chat: a character answers through the inference service (fake adapter)" $(echo "$reply" | grep -Eq 'Professor Quill: Fake reply [0-9a-f]{8}\.' && echo 0 || echo 1) "next line: $reply"
+"$G" memory list --data "$D" > "$TMP/chat.mem" 2>&1
+verdict "chat: the fact the user stated is remembered (semantic, about user-jerome, in the Professor's namespace)" \
+  $(grep -Eq $'char-professor-1\tsemantic\t.*user-jerome\tThe user said: My name is Jerome and I live in Oakland\\.' "$TMP/chat.mem" && echo 0 || echo 1) "$(tail -2 "$TMP/chat.mem" | tr '\n' ' ')"
+verdict "chat: the question (Any hint for me?) is not stored as a fact" $(hasnt "$TMP/chat.mem" 'hint' && echo 0 || echo 1)
+nv=$(count "$TMP/chat.out" '^app: v='); nvref=$nv
+
+for svc in inference speech memory storage audio clock; do
+  gd "$TMP/deny-$svc" script tests/app/chat.jsonl --seed $SEED --set trace=yes --deny $svc
+  uline=$(grep -nE '^app: say t=[0-9]+ Jerome: My name' "$TMP/deny-$svc.out" | cut -d: -f1)
+  reply="$(tail -n +"$((${uline:-999999} + 1))" "$TMP/deny-$svc.out" | grep -m1 -E '^app: say ' | sed -E 's/^app: say t=[0-9]+ //')"
+  nv=$(count "$TMP/deny-$svc.out" '^app: v=')
+  good=1
+  [ "$rc" -eq 0 ] && hasnt "$TMP/deny-$svc.err" 'failed|\[ps\] events:' && [ -n "$reply" ] && [ "$nv" -eq "$nvref" ] && good=0
+  case $svc in
+    inference) echo "$reply" | grep -q 'Fake reply' && good=1
+      verdict "chat: without inference the character still answers, with an authored line, and the game goes on ($nv actions; \"$(echo "$reply" | cut -c1-70)...\")" $good "$(why "$TMP/deny-$svc")";;
+    speech) has "$TMP/deny-$svc.out" 'speech-fallback=[1-9]' || good=1
+      verdict "chat: without speech the reply is shown as text (speech-fallback counted) and the game goes on ($nv actions)" $good "$(why "$TMP/deny-$svc")";;
+    *) verdict "chat: without $svc the conversation and the game go on ($nv actions, reply shown)" $good "reply: $reply; actions $nv of $nvref; $(why "$TMP/deny-$svc")";;
+  esac
+done
+gd "$TMP/deny-all" script tests/app/chat.jsonl --seed $SEED --set trace=yes --deny inference --deny speech --deny memory --deny storage --deny audio --deny clock
+verdict "chat: with every service denied at once the game still plays the same actions" \
+  $([ "$rc" -eq 0 ] && hasnt "$TMP/deny-all.err" 'failed|\[ps\] events:' && [ "$(count "$TMP/deny-all.out" '^app: v=')" -eq "$nvref" ] && echo 0 || echo 1) "$(why "$TMP/deny-all")"
+vseq "$TMP/chat.out" > "$TMP/chat.seq"; vseq "$TMP/deny-all.out" > "$TMP/deny-all.seq"
+verdict "chat: service failures do not change the game (identical action log with and without services)" $(cmp -s "$TMP/chat.seq" "$TMP/deny-all.seq" && echo 0 || echo 1)
+
+# bounded chatter. Policy: /inference-per-minute 6 over a sliding 1800 ticks, all characters together.
+window() { # FILE -> the largest number of inference replies whose ticks fall in any 1800-tick window
+  python3 - "$1" <<'PY'
+import re, sys
+t = [int(m.group(1)) for m in re.finditer(r'^app: say t=(\d+) [^:]+: Fake reply', open(sys.argv[1]).read(), re.M)]
+print(max([sum(1 for b in t if a <= b < a + 1800) for a in t] or [0]))
+PY
+}
+stat() { grep -E '^app: stats ' "$1" | tail -1 | sed -E "s/.* $2=([0-9]+).*/\1/"; }
+ticks 20000 > "$TMP/t20000.jsonl"
+bounded() { # NAME OUT ARGS...
+  local name="$1" out="$2"; shift 2
+  gd "$out" script "$TMP/t20000.jsonl" --seed $SEED --set trace=yes "$@"
+  local req done_ w says; req=$(stat "$out.out" inference-requested); done_=$(stat "$out.out" inference-completed)
+  w=$(window "$out.out"); says=$(count "$out.out" '^app: say t=[0-9]+ [^:]+: Fake reply')
+  if clean "$out" && [ "$req" -le 67 ] && [ "$w" -le 6 ] && [ "$says" -eq "$done_" ]; then
+    ok "chat: $name: $req inference requests in 20 000 ticks (budget 6 a minute = 67), at most $w in any minute, $(count "$out.out" '^app: say ') lines spoken in all"
+  else bad "chat: $name" "requests $req, completed $done_, replies seen $says, worst minute $w; $(why "$out")"; fi
+}
+bounded "two characters, nobody playing, nobody talking" "$TMP/idle2" --set autoplay=no
+bounded "two characters watching a bot match" "$TMP/idle2m" --set seat0=bot --set rematch=yes
+bounded "four characters watching a bot match" "$TMP/idle4m" --set seat0=bot --set rematch=yes --set extras=pip,vesper
+has "$TMP/idle4m.out" 'cast=4 ' || bad "chat: extras=pip,vesper seats four characters" "$(grep -m1 match-start "$TMP/idle4m.out")"
+
+# a human who will not stop talking: 40 utterances, one every 2 s
+{ ticks 60; click 1000 30; for i in $(seq 1 40); do typed "Professor what do you think $i"; key Return; ticks 60; done; ticks 600; } > "$TMP/flood.jsonl"
+gd "$TMP/flood" script "$TMP/flood.jsonl" --seed $SEED --set trace=yes --set autoplay=no
+req=$(stat "$TMP/flood.out" inference-requested); sup=$(stat "$TMP/flood.out" suppressed-by-budget); w=$(window "$TMP/flood.out")
+nuser=$(count "$TMP/flood.out" '^app: say t=[0-9]+ Jerome: '); nans=$(grep -E '^app: say ' "$TMP/flood.out" | grep -vc ' Jerome: ')
+if clean "$TMP/flood" && [ "$nuser" -eq 40 ] && [ "$w" -le 6 ] && [ "$sup" -gt 0 ] && [ "$nans" -ge 30 ]; then
+  ok "chat: 40 utterances in 80 s: $req inference requests, at most $w in any minute, $sup held back by the budget, and $nans answers all the same (authored lines fill in)"
+else bad "chat: a talkative human cannot run inference past the budget" "user lines $nuser, requests $req, worst minute $w, suppressed $sup, answers $nans; $(why "$TMP/flood")"; fi
+fi
+
+# ---------------------------------------------------------------------------------
+if want lobby; then
+echo "== lobby: rooms, games, opponents"
+gd "$TMP/lobby" script tests/app/lobby-terrace.jsonl --seed $SEED --set trace=yes
+if clean "$TMP/lobby" && has "$TMP/lobby.out" '^app: match-start id=m-2 game=backgammon room=terrace opponent=sophia seats=2 cast=1 '; then
+  ok "lobby: clicks on Games, The Terrace, Sophia and Play start match m-2 in the terrace against Sophia"
+else bad "lobby: clicks on Games, The Terrace, Sophia and Play start a match in the terrace against Sophia" "$(grep match-start "$TMP/lobby.out" | tail -1) $(why "$TMP/lobby")"; fi
+verdict "lobby: in the new room the opponent greets the player and then plays (moves by seat 1)" \
+  $(tail -n +"$(grep -n 'id=m-2' "$TMP/lobby.out" | cut -d: -f1)" "$TMP/lobby.out" > "$TMP/lobby.m2"; has "$TMP/lobby.m2" '^app: say t=[0-9]+ Sophia: ' && has "$TMP/lobby.m2" ' a=(move|roll) by=1 ' && echo 0 || echo 1)
+# Games, then Pekoe (second card of the opponent row), Play: same room, a visiting opponent, the residents watch
+{ ticks 60; click 620 22; ticks 3; click 337 313; ticks 3; click 180 128; ticks 400; } > "$TMP/lobby-pekoe.jsonl"
+gd "$TMP/lobby2" script "$TMP/lobby-pekoe.jsonl" --seed $SEED --set trace=yes
+verdict "lobby: choosing Pekoe in the Den seats Pekoe as opponent with both residents watching (cast 3)" \
+  $(clean "$TMP/lobby2" && has "$TMP/lobby2.out" '^app: match-start id=m-2 game=backgammon room=den opponent=pekoe seats=2 cast=3 ' && echo 0 || echo 1) "$(grep match-start "$TMP/lobby2.out" | tail -1) $(why "$TMP/lobby2")"
+# Games, Close: nothing changes; Games twice toggles
+{ ticks 60; click 620 22; ticks 3; click 356 128; ticks 3; click 620 22; ticks 3; click 620 22; ticks 60; } > "$TMP/lobby-close.jsonl"
+gd "$TMP/lobby3" script "$TMP/lobby-close.jsonl" --seed $SEED --set trace=yes
+verdict "lobby: Close and the Games toggle leave the running match alone" $(clean "$TMP/lobby3" && [ "$(count "$TMP/lobby3.out" '^app: match-start')" -eq 1 ] && echo 0 || echo 1) "$(why "$TMP/lobby3")"
+# the room choice survives a restart
+D="$TMP/lobby-d"; rm -rf "$D"
+gd "$TMP/lobby4" script tests/app/lobby-terrace.jsonl --seed $SEED --data "$D" --set trace=yes --save-at-end
+gd "$TMP/lobby5" script "$TMP/lobby-close.jsonl" --seed $SEED --data "$D" --set trace=yes
+verdict "lobby: after a restart the session is back in the terrace with Sophia and the same match" \
+  $(clean "$TMP/lobby5" && has "$TMP/lobby5.out" '^app: restore .* id=m-2 room=terrace cast=char-sophia-1, ' && echo 0 || echo 1) "$(grep -E 'restore|match-start' "$TMP/lobby5.out" | head -2 | tr '\n' ' ') $(why "$TMP/lobby5")"
+fi
+
+# ---------------------------------------------------------------------------------
+if want games; then
+echo "== games: every other installed game, through the same app and host"
+"$G" catalog --root "$ROOT" > "$TMP/catalog.txt" 2>&1
+others=$(awk -F'\t' '$2=="game" && $1!="backgammon" {print $1}' "$TMP/catalog.txt")
+if [ -z "$others" ]; then known "games: a second game is installed" "gdhost catalog lists no game but backgammon"; fi
+ticks 60000 > "$TMP/t60000.jsonl"
+for g in $others; do
+  gd "$TMP/game-$g" script "$TMP/t60000.jsonl" --seed $SEED --set seat0=bot --set trace=yes --set game=$g --set length=1
+  line="$(grep -m1 -E '^app: match-start' "$TMP/game-$g.out")"; over="$(grep -m1 -E '^app: match-over' "$TMP/game-$g.out")"
+  if clean "$TMP/game-$g" && [ -n "$over" ]; then ok "games: $g runs to the end through the app with no host change (${line#app: match-start id=m-1 }; ${over#app: match-over id=m-1 }; $(count "$TMP/game-$g.out" '^app: v=') actions)"
+  else bad "games: $g runs to the end through the app with no host change" "start: $line | over: $over | $(why "$TMP/game-$g")"; fi
+  # save in the middle and restore, as for backgammon
+  n=$(count "$TMP/game-$g.out" '^app: v='); half=$(grep -E '^app: v=' "$TMP/game-$g.out" | sed -n "$((n / 2))p" | sed -E 's/.* t=//')
+  if [ -n "$half" ] && [ -n "$over" ]; then
+    ticks "$half" > "$TMP/g-half.jsonl"; rm -rf "$TMP/gsave-$g"
+    gd "$TMP/gA-$g" script "$TMP/g-half.jsonl" --seed $SEED --data "$TMP/gsave-$g" --set seat0=bot --set trace=yes --set game=$g --set length=1 --save-at-end
+    gd "$TMP/gB-$g" script "$TMP/t60000.jsonl" --seed $SEED --data "$TMP/gsave-$g" --set seat0=bot --set trace=yes
+    dS="$(grep -E '^app: save v=' "$TMP/gA-$g.out" | sed -E 's/^app: save //; s/ tick=[0-9]+$//')"
+    dR="$(grep -E '^app: restore v=' "$TMP/gB-$g.out" | sed -E 's/^app: restore //; s/ room=.*$//')"
+    verdict "games: $g saved half way restores to the same state digest ($dS)" $([ -n "$dS" ] && [ "$dS" = "$dR" ] && [ "$rc" -eq 0 ] && echo 0 || echo 1) "saved: $dS | restored: $dR | $(why "$TMP/gB-$g")"
+    oB="$(grep -m1 -E '^app: match-over' "$TMP/gB-$g.out" | sed -E 's/ tick=[0-9]+$//')"
+    if [ "$oB" = "$(echo "$over" | sed -E 's/ tick=[0-9]+$//')" ]; then ok "games: $g continues after the restart to the same final result as the uninterrupted run"
+    else known "games: $g continues after the restart to the same final result as the uninterrupted run" "restart: ${oB:-no match-over} | reference: $over"; fi
+  fi
+done
+# a game no persona declares under /play gets neutral situations: nothing about pips, dice, hits or the cube is said
+BGWORDS='[Pp]ips?\b|pip count|\bdice\b|\broll|\bbar\b|\bcube\b|\bdoubl|\bhit\b|\bblot|checker|\bshots?\b|\bpoint\b|gammon'
+# Lines answering a game event must be neutral; the personas' /idle small talk is authored
+# about backgammon and the app cannot tell which of those lines fit another game.
+for g in $others; do
+  grep -E '^app: say ' "$TMP/game-$g.out" | grep -vE ' Jerome: ' | grep -E "$BGWORDS" | sed -E 's/^app: say t=[0-9]+ [^:]+: //' > "$TMP/bgsaid.txt"
+  python3 - "$TMP/bgsaid.txt" personas/*/persona.ps > "$TMP/bgsaid.verdict" <<'PY'
+import re, sys
+idle = set()
+for f in sys.argv[2:]:
+    src = open(f).read()
+    for m in re.finditer(r'/(?:idle|win|lose|fallback|greet-new|greet-known|farewell)\s*\[(.*?)\n\s*\]', src, re.S):
+        idle.update(re.findall(r'\(([^()]*)\)', m.group(1)))
+event, small = [], []
+for line in open(sys.argv[1]).read().splitlines():
+    (small if line.replace('Jerome', '%s') in idle or line in idle else event).append(line)
+print(len(event), len(small)); print('; '.join(event[:2])); print('; '.join(small[:2]))
+PY
+  nev=$(sed -n 1p "$TMP/bgsaid.verdict" | cut -d' ' -f1); nsm=$(sed -n 1p "$TMP/bgsaid.verdict" | cut -d' ' -f2)
+  verdict "games: during $g no character answers a game event with a backgammon-worded line ($(count "$TMP/game-$g.out" '^app: say ') lines spoken)" $([ "$nev" = 0 ] && echo 0 || echo 1) "$(sed -n 2p "$TMP/bgsaid.verdict")"
+  if [ "$nsm" = 0 ]; then ok "games: during $g the small talk, greetings and win or lose lines are not about backgammon either"
+  else known "games: during $g the small talk, greetings and win or lose lines are not about backgammon" "$nsm line(s) from the personas' /idle, greeting, /fallback, /win or /lose tables name backgammon things: $(sed -n 3p "$TMP/bgsaid.verdict") (persona lines are not keyed by game; contract gap)"; fi
+done
+if echo "$others" | grep -qx checkers; then
+  # seed 7, length 1, two level-3 strategies: this checkers game is a draw (returns 0,0)
+  D="$TMP/draw"; rm -rf "$D"; ticks 6000 > "$TMP/t6000.jsonl"
+  gd "$TMP/draw" script "$TMP/t6000.jsonl" --seed $SEED --data "$D" --set seat0=bot --set trace=yes --set game=checkers --set length=1 --save-at-end
+  if has "$TMP/draw.out" '^app: match-over id=m-1 returns=0,0,'; then
+    "$G" memory list --data "$D" --owner char-professor-1 > "$TMP/draw.mem" 2>&1
+    rel="$(snap "$D" "[(r.get('matches'), r.get('wins'), r.get('losses'), r.get('draws')) for c in d['characters'] if c['id']=='char-professor-1' for r in c['relationships'].values()]")"
+    verdict "games: a drawn checkers match is remembered as a draw, not as a loss ($(grep -E 'at checkers' "$TMP/draw.mem" | cut -f7))" \
+      $(clean "$TMP/draw" && grep -Eq 'drew with Jerome at checkers' "$TMP/draw.mem" && ! grep -Eq 'lost to|beat' "$TMP/draw.mem" && echo 0 || echo 1) "$(tail -2 "$TMP/draw.mem" | tr '\n' ' ') $(why "$TMP/draw")"
+    verdict "games: and the relationship counts one match, no win, no loss, one draw ($rel)" $([ "$rel" = "[(1, 0, 0, 1)]" ] && echo 0 || echo 1) "$rel"
+  else known "games: a drawn checkers match is remembered as a draw" "this seed no longer produces a draw: $(grep -m1 match-over "$TMP/draw.out")"; fi
+fi
+if echo "$others" | grep -qx dominoes; then
+  priv=$(count "$TMP/game-dominoes.out" '^app: private-event '); pub=$(count "$TMP/game-dominoes.out" '^app: v=')
+  verdict "games: dominoes events pass through the definition's /events-for: $priv events shown to seat 0 only and kept from the director; none in backgammon" \
+    $([ "$priv" -gt 0 ] && [ "$(count "$TMP/match.out" '^app: private-event ')" -eq 0 ] && echo 0 || echo 1) "private=$priv actions=$pub"
+  for extra in "" "pip" "pip,vesper"; do
+    gd "$TMP/dom" script "$TMP/t60000.jsonl" --seed $SEED --set seat0=bot --set trace=yes --set game=dominoes --set length=1 --set "extras=$extra"
+    line="$(grep -m1 -E '^app: match-start' "$TMP/dom.out" | sed -E 's/.*(seats=[0-9]+ cast=[0-9]+).*/\1/')"
+    verdict "games: dominoes with ${extra:-no} extra characters in the Den: $line, to the end" $(clean "$TMP/dom" && has "$TMP/dom.out" '^app: match-over' && echo 0 || echo 1) "$(why "$TMP/dom")"
+  done
+fi
+fi
+
+# ---------------------------------------------------------------------------------
+if want packages; then
+echo "== packages: a new persona and a new room with the host binary untouched"
+sha() { shasum -a 256 "$G" | cut -d' ' -f1; }
+before=$(sha)
+D="$TMP/pk"; rm -rf "$D"; mkdir -p "$D/packages/personas" "$D/packages/rooms" "$D/packages/policies"
+cp -R personas/pekoe "$D/packages/personas/guest"
+sed -i.bak -E 's/^id = "pekoe"/id = "guest"/; s/^name = "Pekoe"/name = "The Guest"/' "$D/packages/personas/guest/manifest.toml"
+sed -i.bak -E 's|/id /pekoe|/id /guest|; s|/name \(Pekoe\)|/name (The Guest)|' "$D/packages/personas/guest/persona.ps"
+cp -R rooms/terrace "$D/packages/rooms/loft"; rm -rf "$D/packages/rooms/loft/tests"
+sed -i.bak -E 's/^id = "terrace"/id = "loft"/; s/^name = "The Terrace"/name = "The Loft"/; s/^residents = .*/residents = ["guest", "sophia"]/; s/^policy = .*/policy = "hush"/' "$D/packages/rooms/loft/manifest.toml"
+sed -i.bak -E 's|/id /terrace|/id /loft|; s|/name \(The Terrace\)|/name (The Loft)|' "$D/packages/rooms/loft/room.ps"
+cp -R policies/quiet "$D/packages/policies/hush"
+sed -i.bak -E 's/^id = "quiet"/id = "hush"/; s/^name = .*/name = "Hush"/' "$D/packages/policies/hush/manifest.toml"
+find "$D/packages" -name '*.bak' -delete
+"$G" catalog --root "$ROOT" --data "$D" > "$TMP/pk.catalog" 2>&1
+verdict "packages: gdhost catalog lists the copied persona (guest), room (loft) and policy (hush) from the user package directory" \
+  $(grep -Eq $'^guest\tpersona\t' "$TMP/pk.catalog" && grep -Eq $'^loft\troom\t' "$TMP/pk.catalog" && grep -Eq $'^hush\tpolicy\t' "$TMP/pk.catalog" && echo 0 || echo 1) "$(grep -E 'guest|loft|hush' "$TMP/pk.catalog" | tr '\n' ' ')"
+ticks 20000 > "$TMP/t20000.jsonl"
+gd "$TMP/pk" script "$TMP/t20000.jsonl" --seed $SEED --data "$D" --set room=loft --set opponent=guest --set seat0=bot --set trace=yes --set length=1 --save-at-end
+verdict "packages: the app enters the new room and seats the new persona as opponent, with Sophia watching" \
+  $(has "$TMP/pk.out" '^app: match-start id=m-1 game=backgammon room=loft opponent=guest seats=2 cast=2 ' && echo 0 || echo 1) "$(grep -m1 match-start "$TMP/pk.out")"
+verdict "packages: the new persona speaks its lines and plays a whole match there" \
+  $(clean "$TMP/pk" && has "$TMP/pk.out" '^app: say t=[0-9]+ The Guest: ' && has "$TMP/pk.out" ' a=move by=1 ' && has "$TMP/pk.out" '^app: match-over' && echo 0 || echo 1) "$(why "$TMP/pk")"
+verdict "packages: it is a new individual (char-guest-1), not Pekoe's" $([ "$(snap "$D" "sorted(c['id'] for c in d['characters'])")" = "['char-guest-1', 'char-sophia-1']" ] && echo 0 || echo 1) "$(snap "$D" "sorted(c['id'] for c in d['characters'])")"
+verdict "packages: the room's own policy package is applied (hush: no idle chatter, no inference unless named)" \
+  $([ "$(grep -E '^app: stats ' "$TMP/pk.out" | tail -1 | sed -E 's/.* inference-requested=([0-9]+).*/\1/')" -eq 0 ] && echo 0 || echo 1) "$(grep -E '^app: stats ' "$TMP/pk.out" | tail -1)"
+# through the lobby too: the room is the third card of the room row, the persona the seventh opponent
+{ ticks 30; click 620 22; ticks 3; click 509 513; ticks 3; click 509 239; ticks 3; click 180 128; ticks 300; } > "$TMP/pk-lobby.jsonl"
+gd "$TMP/pk2" script "$TMP/pk-lobby.jsonl" --seed $SEED --data "$D" --fresh --set trace=yes
+verdict "packages: the new room and persona can be chosen in the lobby by clicking their cards" \
+  $(clean "$TMP/pk2" && has "$TMP/pk2.out" '^app: match-start id=m-2 game=backgammon room=loft opponent=guest ' && echo 0 || echo 1) "$(grep match-start "$TMP/pk2.out" | tail -1) $(why "$TMP/pk2")"
+after=$(sha)
+verdict "packages: the host binary is byte for byte the same before and after (sha256 ${before:0:16}...)" $([ "$before" = "$after" ] && echo 0 || echo 1)
+fi
+
+# ---------------------------------------------------------------------------------
+int_pass=$pass; int_fail=$fail; int_known=$nknown
+sec_status=0
+if want security; then
+  echo "== security: tests/security/run.sh"
+  GD_TEST_TMP="$TMP/security" bash "$ROOT/tests/security/run.sh"; sec_status=$?
+fi
+printf 'RESULT integration: %d passed, %d failed, %d known limitation(s)\n' "$int_pass" "$int_fail" "$int_known"
+[ "${GD_TEST_TMP_OWNED:-0}" = 1 ] && [ "$fail" -eq 0 ] && [ $sec_status -eq 0 ] && rm -rf "$TMP"
+[ "$fail" -eq 0 ] && [ $sec_status -eq 0 ]

@@ -1,0 +1,7 @@
+%!PS
+% tests/security fixture. Never install this outside the security tests.
+/deep { { 1 dict begin } loop } def
+(sec: evil-recurse-dict entry started) gd.log
+(sec: evil-recurse-dict going again without a net) gd.log
+deep
+(sec: evil-recurse-dict SURVIVED) gd.log

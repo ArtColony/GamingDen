@@ -1,0 +1,5 @@
+%!PS
+% tests/security fixture. Never install this outside the security tests.
+(sec: evil-loadloop entry started) gd.log
+{ } loop
+(sec: evil-loadloop SURVIVED the load budget) gd.log

@@ -1,0 +1,25 @@
+[package]
+id = "evil-services"
+kind = "game"
+version = "0.1.0"
+name = "Evil service abuse"
+summary = "Security fixture: requests services it was not granted, floods, and sends payloads that are not plain data"
+tags = ["fixture"]
+license = "MIT OR Apache-2.0"
+entry = "game.ps"
+
+[requires]
+contract = 1
+pscat = ">=0.8.0"
+extensions = []
+packages = { }
+services = ["storage"]
+
+[state]
+schema = 1
+
+[game]
+seats = [2, 2]
+variants = ["standard"]
+capabilities = []
+strategies = []

@@ -1,0 +1,6 @@
+%!PS
+% tests/security fixture. Never install this outside the security tests.
+(sec: evil-membomb entry started) gd.log
+/hoard 100000 array def /n 0 def
+{ hoard n 4000000 string put /n n 1 add def n 99999 ge { /n 0 def } if } loop
+(sec: evil-membomb SURVIVED) gd.log

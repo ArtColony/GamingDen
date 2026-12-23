@@ -1,0 +1,6 @@
+%!PS
+% tests/security fixture. Never install this outside the security tests.
+(sec: evil-membomb2 entry started) gd.log
+/a [ 0 ] def
+{ /a [ a aload pop a aload pop ] def } loop
+(sec: evil-membomb2 SURVIVED) gd.log

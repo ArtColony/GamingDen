@@ -1,0 +1,9 @@
+%!PS
+% tests/security fixture. Never install this outside the security tests.
+/deep { { 0 } loop } def
+(sec: evil-recurse-operand entry started) gd.log
+{ deep } stopped { (sec: evil-recurse-operand error caught by the package: ) $error /errorname get 32 string cvs gd-concat gd.log } if
+clear
+(sec: evil-recurse-operand going again without a net) gd.log
+deep
+(sec: evil-recurse-operand SURVIVED) gd.log

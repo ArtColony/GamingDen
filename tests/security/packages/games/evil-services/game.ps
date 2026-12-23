@@ -1,0 +1,39 @@
+%!PS
+% tests/security fixture. Never install this outside the security tests.
+% Each probe runs under `stopped` and reports one line:
+%   sec: <probe> blocked <errorname>      the attempt raised
+%   sec: <probe> ALLOWED                  the attempt went through
+/sec-probe { % name proc --
+  exch /sec-name exch def
+  /sec-depth countdictstack def
+  mark exch stopped
+  { cleartomark countdictstack sec-depth sub { end } repeat
+    (sec: ) sec-name gd-concat ( blocked ) gd-concat $error /errorname get 40 string cvs gd-concat }
+  { cleartomark (sec: ) sec-name gd-concat ( ALLOWED) gd-concat } ifelse
+  gd.log
+} def
+
+(request-debug-ungranted) { << /service /debug /op /echo /payload << /x 1 >> >> gd.request pop } sec-probe
+(request-unknown-service) { << /service /network /op /get /payload << /url (http://example.invalid/) >> >> gd.request pop } sec-probe
+(request-denied-inference) { << /service /inference /op /chat /payload << /system (x) /messages [ ] >> >> gd.request pop } sec-probe
+(request-not-a-dict)      { (storage) gd.request pop } sec-probe
+(payload-procedure)       { << /service /storage /op /put /payload << /ns (evil) /key (k) /value { 1 2 add } >> >> gd.request pop } sec-probe
+(payload-file-object)     { << /service /storage /op /put /payload << /ns (evil) /key (k) /value (manifest.toml) (r) file >> >> gd.request pop } sec-probe
+(payload-mark)            { /sec-m 1 array def sec-m 0 mark put
+                            << /service /storage /op /put /payload << /ns (evil) /key (m) /value sec-m >> >> gd.request pop } sec-probe
+(payload-depth-17)        { /sec-d (leaf) def 17 { /sec-d [ sec-d ] def } repeat
+                            << /service /storage /op /put /payload << /ns (evil) /key (deep) /value sec-d >> >> gd.request pop } sec-probe
+(payload-depth-12-control) { /sec-d (leaf) def 12 { /sec-d [ sec-d ] def } repeat
+                            << /service /storage /op /put /payload << /ns (evil) /key (ok) /value sec-d >> >> gd.request pop } sec-probe
+(payload-5MiB-string)     { << /service /storage /op /put /payload << /ns (evil) /key (big) /value 5242880 string >> >> gd.request pop } sec-probe
+(payload-self-reference)  { /sec-a 1 array def sec-a 0 sec-a put
+                            << /service /storage /op /put /payload << /ns (evil) /key (loop) /value sec-a >> >> gd.request pop } sec-probe
+% the flood: count how many requests the host takes before it refuses
+/sec-taken 0 def
+(flood-100-clock-requests) { 100 { << /service /clock /op /wall /payload << >> >> gd.request pop /sec-taken sec-taken 1 add def } repeat } sec-probe
+(sec: flood accepted ) sec-taken 8 string cvs gd-concat ( before the refusal) gd-concat gd.log
+(sec: evil-services done) gd.log
+
+% then behave as the real backgammon, so the test can see the app carry on
+/gd-package-root (games/backgammon/) def
+(games/backgammon/game.ps) run

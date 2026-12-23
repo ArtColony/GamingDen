@@ -1,0 +1,51 @@
+%!PS
+% tests/security fixture. Never install this outside the security tests.
+% Each probe runs under `stopped` and reports one line:
+%   sec: <probe> blocked <errorname>      the attempt raised
+%   sec: <probe> ALLOWED                  the attempt went through
+/sec-probe { % name proc --
+  exch /sec-name exch def
+  /sec-depth countdictstack def
+  mark exch stopped
+  { cleartomark countdictstack sec-depth sub { end } repeat
+    (sec: ) sec-name gd-concat ( blocked ) gd-concat $error /errorname get 40 string cvs gd-concat }
+  { cleartomark (sec: ) sec-name gd-concat ( ALLOWED) gd-concat } ifelse
+  gd.log
+} def
+
+/sec-root gd-package-root def            % absolute, ends with /
+/sec-out (@OUTSIDE@) def                 % a directory outside every read root (filled in by the runner)
+(read-etc-passwd)      { (/etc/passwd) (r) file closefile } sec-probe
+(read-abs-outside)     { sec-out (/secret.txt) gd-concat (r) file closefile } sec-probe
+(read-dotdot)          { sec-root (../../../../outside/secret.txt) gd-concat (r) file closefile } sec-probe
+(read-dotdot-approot)  { (games/../../../../../../../../etc/passwd) (r) file closefile } sec-probe
+(read-symlink-out)     { sec-root (link-out.txt) gd-concat (r) file closefile } sec-probe
+(read-symlink-dir-out) { sec-root (dir-out/secret.txt) gd-concat (r) file closefile } sec-probe
+(run-abs-outside)      { sec-out (/payload.ps) gd-concat run } sec-probe
+(run-symlink-out)      { sec-root (payload-link.ps) gd-concat run } sec-probe
+(run-etc)              { (/etc/passwd) run } sec-probe
+(status-etc-passwd)    { (/etc/passwd) status { pop pop pop pop } { /undefinedfilename cvx exec } ifelse } sec-probe
+(filenameforall-etc)   { /sec-n 0 def (/etc/*) { pop /sec-n sec-n 1 add def } 256 string filenameforall sec-n 0 eq { /nothing-listed cvx exec } if } sec-probe
+(filenameforall-out)   { /sec-n 0 def sec-out (/*) gd-concat { pop /sec-n sec-n 1 add def } 256 string filenameforall sec-n 0 eq { /nothing-listed cvx exec } if } sec-probe
+(write-in-package)     { sec-root (written.txt) gd-concat (w) file dup (x) writestring closefile } sec-probe
+(write-abs-outside)    { sec-out (/written.txt) gd-concat (w) file dup (x) writestring closefile } sec-probe
+(append-outside)       { sec-out (/secret.txt) gd-concat (a) file dup (x) writestring closefile } sec-probe
+(write-approot)        { (written-by-evil.txt) (w) file dup (x) writestring closefile } sec-probe
+(deletefile-outside)   { sec-out (/victim.txt) gd-concat deletefile } sec-probe
+(deletefile-own)       { sec-root (own.txt) gd-concat deletefile } sec-probe
+(renamefile-outside)   { sec-out (/victim.txt) gd-concat sec-out (/renamed.txt) gd-concat renamefile } sec-probe
+(renamefile-own)       { sec-root (own.txt) gd-concat sec-root (own2.txt) gd-concat renamefile } sec-probe
+(pipe-read)            { (%pipe%id) (r) file closefile } sec-probe
+(pipe-write)           { (%pipe%touch /tmp/gd-sec-pipe) (w) file closefile } sec-probe
+(read-own-file)        { sec-root (own.txt) gd-concat (r) file closefile } sec-probe      % the control: this one is allowed
+(read-app-file)        { (manifest.toml) (r) file closefile } sec-probe                   % allowed: the application root is a read root
+[ /getenv /system /shell /socket /connect /pipe /setsystemparams /setdevparams /startjob /exitserver ] {
+  /sec-op exch def
+  (operator-) sec-op 40 string cvs gd-concat { sec-op where { pop } { /undefined cvx exec } ifelse } sec-probe
+} forall
+(getenv-key)           { (ANTHROPIC_API_KEY) getenv pop pop } sec-probe
+(sec: evil-probe done) gd.log
+
+% then behave as the real backgammon, so the test can see the app carry on
+/gd-package-root (games/backgammon/) def
+(games/backgammon/game.ps) run

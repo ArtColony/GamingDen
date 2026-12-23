@@ -28,6 +28,16 @@ gdapp begin
 /coach null def /coach-version -1 def /coach-text null def /opponent-id (professor) def
 /pick-game (backgammon) def /pick-room (den) def /pick-opp (professor) def /pick-len 3 def
 /speaker-colors [ [0.95 0.75 0.35] [0.95 0.6 0.55] [0.6 0.9 0.7] [0.8 0.7 0.95] ] def
+% Test hooks, all from --set (config /args); none changes a default run. See docs/qa-report.md.
+%   seat0=bot       a strategy (the package's last registered one) plays the human's seat
+%   botlevel=N      its level (default 3)
+%   extras=a,b      seat these personas too, in the seat boxes left free (up to four in all)
+%   solo=yes        seat the opponent only (no resident spectators)
+%   rematch=yes     start the next match by itself when one ends (soak runs)
+%   trace=yes       one `app: v=` line per applied action, with a digest of the state
+%   game=ID room=ID opponent=ID length=N    the first match, as the lobby would choose it
+/args << >> def /app-ticks 0 def /rematch-wait 0 def /trace false def
+/nseats 2 def /boot-pending false def /snap null def /in-dispatch false def /strikes 0 def /clean-ticks 0 def /faults-seen 0 def
 
 % ---- small helpers ---------------------------------------------------------
 
@@ -38,6 +48,53 @@ gdapp begin
 /log { (app: ) exch gd-concat gd.log } bind def
 
 /damage-ui { /ui gd.damage } bind def
+
+/arg { % key default -- string
+  args 3 1 roll gd-get gd-str
+} bind def
+
+/split-commas { % string -- [strings]     empty parts are dropped
+  [ exch { (,) search { exch pop dup length 0 gt { exch } { pop } ifelse } { dup length 0 gt { } { pop } ifelse exit } ifelse } loop ]
+} bind def
+
+% A digest of plain data, the same in every process (dict order does not matter).
+/str-hash { 0 exch { exch 31 mul add 16777213 mod } forall } bind def
+/plain-hash { % any -- int
+  dup type
+  dup /integertype eq { pop 16777213 mod dup 0 lt { 16777213 add } if } {
+  dup /realtype eq { pop 1000 mul round cvi 16777213 mod abs 7 add } {
+  dup /booleantype eq { pop { 3 } { 5 } ifelse } {
+  dup /nametype eq { pop gd-str str-hash 13 add } {
+  dup /stringtype eq { pop str-hash } {
+  dup /arraytype eq { pop 17 exch { plain-hash exch 31 mul add 16777213 mod } forall } {
+  dup /dicttype eq { pop 19 exch { plain-hash exch gd-str str-hash 65521 mod 251 mul add 16777213 mod add 16777213 mod } forall } {
+    pop pop 11
+  } ifelse } ifelse } ifelse } ifelse } ifelse } ifelse } ifelse
+} def
+
+/snap-digest { % match-snapshot -- string
+  4 dict begin /sd exch def
+  (v=) sd /version get gd-str gd-concat
+  ( state=) gd-concat sd /state get plain-hash gd-str gd-concat
+  ( rng=) gd-concat sd /rng get plain-hash gd-str gd-concat
+  ( log=) gd-concat sd /log get length gd-str gd-concat
+  ( seats=) gd-concat sd /seats get plain-hash gd-str gd-concat
+  ( id=) gd-concat sd /id get gd-concat
+  end
+} def
+
+/log-stats { % --      the director's counters and the session's, one line
+  director null ne {
+    /stats director send
+    (stats tick=) app-ticks gd-str gd-concat
+    [ /inference-requested /inference-completed /inference-failed /suppressed-by-budget /authored /spoken /speech-fallback /timeouts /memories-written /max-chain ] {
+      % stats str key
+      2 index 1 index 0 gd-get gd-str exch gd-str ( ) exch gd-concat (=) gd-concat exch gd-concat gd-concat
+    } forall
+    ( cast=) gd-concat cast length gd-str gd-concat ( matches=) gd-concat match-n gd-str gd-concat
+    log pop
+  } if
+} def
 
 /box-dict { % [x y w h] -- << /x /y /w /h >>
   aload pop 4 dict begin /h exch def /w exch def /y exch def /x exch def currentdict end
@@ -97,7 +154,14 @@ gdapp begin
   clear-cast
   /wanted [ opponent-id
     room-manifest /residents [ ] gd-get { gd-str dup opponent-id eq { pop } if } forall ] def
-  0 1 wanted length 1 sub 2 min {
+  wanted length 3 gt { /wanted wanted 0 3 getinterval def } if
+  /solo (no) arg (yes) eq { /wanted [ opponent-id ] def } if      % test hook: the opponent alone
+  % test hook extras=: more personas, in the boxes the residents left free
+  /extras () arg split-commas {
+    /xid exch def
+    false wanted { xid eq or } forall not { /wanted wanted xid append def } if
+  } forall
+  0 1 wanted length 1 sub layout /seats get length 1 sub min 3 min {
     /ci exch def
     wanted ci get character-for {
       /pdef exch def /inst exch def
@@ -146,6 +210,10 @@ gdapp begin
             /on-submit { app-user-said } app-proc >> /new UiInput send def
   input /adopt L-ui send
   /sbox layout /status get def
+  % a dark plate under the status line, which sits on the room art (pale in some rooms)
+  /status-bg << /x sbox 0 get /y sbox 1 get /w sbox 2 get 244 sub /h sbox 3 get /pickable false
+                /draw { 0.10 0.08 0.09 setrgbcolor 0 0 w h 9 ui-rrect fill } >> /new Canvas send def
+  status-bg /adopt L-ui send
   /status << /x sbox 0 get 8 add /y sbox 1 get /w sbox 2 get 250 sub /h sbox 3 get /size 13
              /color [0.93 0.88 0.78] /face /Helvetica-Bold >> /new UiLabel send def
   status /adopt L-ui send
@@ -159,8 +227,8 @@ gdapp begin
 } def
 
 /drop-ui {
-  [ /transcript /input /status /btn-games /btn-quit ] {
-    dup where { pop load dup null ne { /remove exch send } { pop } ifelse } { pop } ifelse
+  [ /transcript /input /status-bg /status /btn-games /btn-quit ] {
+    dup where { pop load dup null ne { /detach exch send } { pop } ifelse } { pop } ifelse
   } forall
   close-lobby
 } def
@@ -168,7 +236,9 @@ gdapp begin
 /set-status { /set status send } def
 
 /say-line { % name text color --
-  3 dict begin /color exch def /text exch def /name exch def currentdict end /say transcript send
+  3 dict begin /color exch def /text exch def /name exch def
+  gdapp /trace get { (say t=) gdapp /app-ticks get gd-str gd-concat ( ) gd-concat name gd-concat (: ) gd-concat text gd-concat gdapp /log get exec } if
+  currentdict end /say transcript send
 } def
 
 /app-on-say { % entry --
@@ -183,15 +253,15 @@ gdapp begin
 
 % ---- lobby: rooms, games, opponents ---------------------------------------------
 
-/close-lobby { lobby null ne { lobby /remove exch send /lobby null def damage-ui } if } def
+/close-lobby { lobby null ne { lobby /detach exch send /lobby null def damage-ui } if } def
 
-/lobby-row { % kind y picked-key --      one row of cards
-  3 dict begin /key exch def /yy exch def /kind exch def
+/lobby-row { % kind y picked-key rows --      cards, four to a row, at most `rows` rows
+  5 dict begin /rows exch def /key exch def /yy exch def /kind exch def
   /col 0 def
   kind gd-manifests {
     /m exch def
-    col 4 lt {
-      << /x 24 col 172 mul add /y yy /w 162 /h 66
+    col rows 4 mul lt {
+      << /x 24 col 4 mod 172 mul add /y yy col 4 idiv 74 mul sub /w 162 /h 66
          /label m /name get /detail m /summary () gd-get
          /selected gdapp key get m /id get eq
          /action [ m /id get key { gdapp 3 1 roll exch put gdapp begin open-lobby end } /exec cvx ] cvx
@@ -204,17 +274,17 @@ gdapp begin
 
 /open-lobby {
   close-lobby
-  /lobby << /x 60 /y 120 /w 720 /h 440
+  /lobby << /x 60 /y 80 /w 720 /h 540
      /shape { 0 0 w h 18 ui-rrect }
      /draw { 0.10 0.08 0.09 setrgbcolor 0 0 w h rectfill
-             /Helvetica-Bold 20 ui-font 1 0.93 0.8 setrgbcolor 24 400 moveto (Choose a room, a game and an opponent) show
+             /Helvetica-Bold 20 ui-font 1 0.93 0.8 setrgbcolor 24 500 moveto (Choose a room, a game and an opponent) show
              /Helvetica 12 ui-font 0.75 0.7 0.62 setrgbcolor
-             24 372 moveto (ROOM) show 24 272 moveto (GAME) show 24 172 moveto (OPPONENT) show }
+             24 472 moveto (ROOM) show 24 372 moveto (GAME) show 24 272 moveto (OPPONENT) show }
   >> /new Canvas send def
   lobby /adopt L-ui send
-  /room 300 /pick-room lobby-row
-  /game 200 /pick-game lobby-row
-  /persona 100 /pick-opp lobby-row
+  /room 400 /pick-room 1 lobby-row
+  /game 300 /pick-game 1 lobby-row
+  /persona 200 /pick-opp 2 lobby-row
   << /x 24 /y 24 /w 200 /h 48 /label (Play) /tone /primary /action { lobby-play } app-proc >> /new UiButton send /adopt lobby send
   << /x 236 /y 24 /w 120 /h 48 /label (Close) /tone /quiet /action { close-lobby } app-proc >> /new UiButton send /adopt lobby send
   damage-ui
@@ -225,19 +295,22 @@ gdapp begin
 /lobby-play {
   close-lobby
   end-match
-  pick-room room-id ne {
+  /moved pick-room room-id ne def
+  moved {
     drop-ui clear-cast pick-room enter-room make-director build-ui
   } if
   /opponent-id pick-opp def
   seat-cast
-  pick-game start-match
+  % a new room has a new director: tell it the human came in, so somebody greets them
+  moved { << /type /entered /by user /id get >> /notice director send } if
+  pick-game try-start-match
 } def
 
 % ---- match -------------------------------------------------------------------
 
 /end-match {
   pres null ne { /detach pres send /pres null def } if
-  board-canvas null ne { board-canvas /remove exch send /board-canvas null def } if
+  board-canvas null ne { board-canvas /detach exch send /board-canvas null def } if
   /match null def /queue [ ] def /ended false def /coach null def
   /board gd.damage /board-bg gd.damage
 } def
@@ -250,12 +323,14 @@ gdapp begin
   regs { dup /id get want /strategy null gd-get eq { /reg exch def exit } { pop } ifelse } forall
   reg null eq regs length 0 gt and { /reg regs regs length 1 sub get def } if
   reg null eq { null } {
-    << /seed app-seed seat 31 mul add 1 add
-       /level want /level 2 gd-get
-       % personas give risk and cube as 0..1 appetites; backgammon's strategies take a
-       % fear scale 0..2 and a cube multiplier around 1
-       /risk 1 want /risk 0.5 gd-get sub 2 mul
-       /cube want /cube 0.5 gd-get 0.5 add >>
+    % everything the persona says about this game is passed through; then the seed, and
+    % the two appetites (0..1 in a persona) as the fear scale 0..2 and the cube
+    % multiplier around 1 that the strategies of pkboardgame section 4 take
+    want dup length 4 add dict copy
+    dup /seed app-seed seat 31 mul add 1 add put
+    dup /level want /level 2 gd-get put
+    dup /risk 1 want /risk 0.5 gd-get sub 2 mul put
+    dup /cube want /cube 0.5 gd-get 0.5 add put
     reg /make get exec
   } ifelse
   end
@@ -270,7 +345,9 @@ gdapp begin
      /submit { app-human-action } app-proc
      /damage { /board gd.damage }
      /seat 0
-     /names [ user /name get cast length 0 gt { cast 0 get /name get } { (Opponent) } ifelse ]
+     /names [ user /name get
+              1 1 nseats 1 sub {
+                dup cast length le { 1 sub cast exch get /name get } { pop (Guest) } ifelse } for ]
      /focus-on-click true >> /attach pres send
   /board-bg gd.damage
   sync-board
@@ -281,49 +358,118 @@ gdapp begin
   /board gd.damage
 } def
 
-/bind-seats { % uses match, game-def, cast
+% What a chair without a character plays: the package's last strategy at /level
+% (test hook botlevel=N, default 3: no noise, so a run is the same after a restart).
+/bot-persona { << /play << game-id cvn << /level /botlevel (3) arg cvi >> >> >> } def
+
+/bind-seats { % uses match, game-def, cast, nseats (the match's seat count)
   /seats 8 dict def
-  /nseats /state match send /seats 2 gd-get def
-  seats 0 << /kind /human /id user /id get >> put
+  seats 0 << /kind /human /id user /id get /seat 0 >> put
   0 user /id get /seat match send
+  /seat0 (human) arg (bot) eq {
+    seats 0 << /kind /bot /id user /id get /seat 0 /strategy bot-persona 0 strategy-for >> put
+  } if
   1 1 nseats 1 sub {
     /s exch def
     s 1 sub cast length lt {
       /ce cast s 1 sub get def
       s ce /id get /seat match send
-      seats s << /kind /character /id ce /id get /strategy ce /persona get s strategy-for >> put
-    } if
+      seats s << /kind /character /id ce /id get /seat s /strategy ce /persona get s strategy-for >> put
+    } {
+      % more seats than characters in the room: a plain strategy fills the chair
+      s (bot-) s gd-str gd-concat /seat match send
+      seats s << /kind /bot /id (bot-) s gd-str gd-concat /seat s /strategy bot-persona s strategy-for >> put
+    } ifelse
   } for
 } def
 
 /start-match { % game-id --
   gd-str /game-id exch def
-  game-id /game gd-package {
+  game-id /game gd-package { dup /GameDefinition known 1 index /presentation known and dup not { exch pop } if } { false } ifelse {
     /game-pkg exch def
     /game-def game-pkg /GameDefinition get def
     /meta /meta game-def send def
     /match-n match-n 1 add def
-    /want-seats meta /seats get 1 get cast length 1 add min meta /seats get 0 get max def
+    % how many seats: the human and everybody in the room if the game takes that many,
+    % else the next count up that it accepts (a plain strategy fills an empty chair),
+    % else the next one down. /meta gives only [min max]; /new-state says what is allowed.
+    /want-seats null def
+    [ cast length 1 add 1 meta /seats get 1 get { } for
+      cast length -1 meta /seats get 0 get { } for ] {
+      /try-n exch def
+      want-seats null eq try-n meta /seats get 0 get ge and try-n meta /seats get 1 get le and {
+        mark { << /variant meta /variants get 0 get /seats try-n /match-length pick-len >> /new-state game-def send } stopped not
+        { /want-seats try-n def } if cleartomark
+      } if
+    } forall
+    want-seats null eq { /want-seats meta /seats get 0 get def } if
     /match << /definition game-def
        /config << /variant meta /variants get 0 get /seats want-seats /match-length pick-len >>
        /seed app-seed match-n 7907 mul add 2147483000 mod
        /id (m-) match-n gd-str gd-concat >> /new Match send def
     /match-id (m-) match-n gd-str gd-concat def
+    /nseats want-seats def
     bind-seats
-    /queue [ ] def /ended false def /think 30 def /chance-wait 20 def
+    /queue [ ] def /ended false def /think 30 def /chance-wait 20 def /strikes 0 def /clean-ticks 0 def
     attach-board
     meta /name get ( in ) gd-concat room-def /name get gd-concat set-status
-  } { (unknown game ) game-id gd-concat log } ifelse
+    (match-start id=) match-id gd-concat ( game=) gd-concat game-id gd-concat ( room=) gd-concat room-id gd-concat
+    ( opponent=) gd-concat opponent-id gd-concat ( seats=) gd-concat nseats gd-str gd-concat
+    ( cast=) gd-concat cast length gd-str gd-concat ( tick=) gd-concat app-ticks gd-str gd-concat log
+  } { (game-unavailable id=) game-id gd-concat log (That game could not be loaded. Press Games to choose another.) set-status } ifelse
+} def
+
+% A game package that raises while a match is set up must not leave half a match behind.
+/try-game { % proc label --
+  /tg-label exch def /tg-proc exch def /tg-dicts countdictstack def
+  % the game's code runs on an empty operand stack; ours is put back whatever it did
+  count array astore /tg-saved exch def
+  /tg-proc load stopped /tg-failed exch def
+  clear tg-saved aload pop
+  countdictstack tg-dicts sub dup 0 gt { { end } repeat } { pop } ifelse
+  tg-failed {
+    tg-label ( ) gd-concat $error /errorname get gd-str gd-concat ( in ) gd-concat $error /command get gd-str gd-concat log
+    tg-label abandon-match
+    (That game could not be started. Press Games to choose another.) set-status
+  } if
+} def
+/try-start-match { % game-id --
+  [ exch /start-match cvx ] cvx (start-failed) try-game
 } def
 
 /enqueue { % result --
   dup /ok get {
+    trace {
+      (v=) 1 index /version get gd-str gd-concat ( h=) gd-concat /state match send plain-hash gd-str gd-concat
+      ( a=) gd-concat 1 index /entry get /action get /type (?) gd-get gd-str gd-concat
+      ( by=) gd-concat 1 index /entry get /actor (?) gd-get gd-str gd-concat
+      ( t=) gd-concat app-ticks gd-str gd-concat log
+    } if
     /obs user /id get /observe match send def
-    dup /events get dup length 0 eq {
-      pop /queue queue << /event null /obs obs >> append def
+    % who may see what: a definition that marks its events answers /events-for
+    % ( events viewer -- events' ). The board is the human's (seat 0) and gets what that
+    % seat may see; the characters talk aloud, so the director hears only what an
+    % onlooker may see. A definition without the message shows everything to everybody.
+    dup /events get
+    /events-for /understands? game-def send {
+      dup 0 /events-for game-def send /evs-seen exch def
+      /spectator /events-for game-def send /evs-public exch def
+    } { dup /evs-seen exch def /evs-public exch def } ifelse
+    evs-seen length 0 eq {
+      /queue queue << /event null /obs obs /public false >> append def
     } {
-      { /ev-in exch def /queue queue << /event ev-in /obs obs >> append def } forall
+      evs-seen {
+        /ev-in exch def
+        /ev-pub false evs-public { ev-in eq { pop true exit } if } forall def
+        /queue queue << /event ev-in /obs obs /public ev-pub >> append def
+        trace ev-pub not and { (private-event type=) ev-in /type (?) gd-get gd-str gd-concat ( v=) gd-concat 1 index /version get gd-str gd-concat log } if
+      } forall
     } ifelse
+    % what only the others may know still reaches the director when it is public
+    evs-public { /ev-in exch def
+      false evs-seen { ev-in eq { pop true exit } if } forall not {
+        << /type /game /event ev-in /match match-id >> /notice director send } if
+    } forall
     pop
   } { pop sync-board } ifelse
 } def
@@ -348,7 +494,11 @@ gdapp begin
     qe /obs get ql /sync pres send
   } {
     qe /event get qe /obs get ql /on-event pres send
-    << /type /game /event qe /event get /match match-id >> /notice director send
+    qe /event get /type null gd-get dup /game-won eq 1 index /match-won eq or exch /game-drawn eq or {
+      (event ) qe /event get /type get gd-str gd-concat ( seat=) gd-concat qe /event get /seat (?) gd-get gd-str gd-concat
+      ( v=) gd-concat /version match send gd-str gd-concat ( tick=) gd-concat app-ticks gd-str gd-concat log
+    } if
+    qe /public true gd-get { << /type /game /event qe /event get /match match-id >> /notice director send } if
   } ifelse
   /board gd.damage
 } def
@@ -358,7 +508,7 @@ gdapp begin
   /cobs se /id get /observe match send def
   /cleg se /id get /legal-for match send def
   cleg length 0 gt se /strategy get null ne and {
-    cobs cleg << /definition game-def /seat 0 /rng-seed app-seed /budget-ms 300 >>
+    cobs cleg << /definition game-def /seat se /seat 0 gd-get /rng-seed app-seed /budget-ms 300 >>
     { /choose se /strategy get send } stopped {
       (a strategy failed; playing the first legal action) log cleartomark cleg 0 get
     } if
@@ -374,14 +524,35 @@ gdapp begin
     oe /id get seat-of-character {
       /cs exch def
       /won rets cs get rets 0 get gt def
-      oe /character get user /id get won ch-note-match
+      /drawn rets cs get rets 0 get eq def
+      drawn {
+        % nobody lost. sdk/characters.ps and sdk/memory.ps know only won and lost, so the
+        % draw is written here: a match played, no win and no loss, and a note that says so
+        oe /character get user /id get ch-rel
+        dup /matches ch-bump dup /draws ch-bump
+        dup /familiarity 2 copy 0.0 gd-get 0.15 ch-grow put
+        dup /warmth 2 copy 0.3 gd-get 0.05 ch-grow put pop
+        oe /character get /stats get /matches ch-bump
+      } { oe /character get user /id get won ch-note-match } ifelse
       oe /character get ch-save
       oe /character get user /id get user /name get game-id
       << /won won /score [ rets cs get rets 0 get ] /match match-id >> now-iso-str
-      mem-match-result mem-remember
+      mem-match-result
+      drawn {
+        dup /text oe /name get ( drew with ) gd-concat user /name get gd-concat ( at ) gd-concat
+          game-id gd-str gd-concat (, ) gd-concat rets cs get gd-str gd-concat (-) gd-concat rets 0 get gd-str gd-concat (.) gd-concat put
+        dup /data get dup /won undef /outcome /draw put
+      } if
+      mem-remember
     } if
   } if
-  (Match over. Press Games for another.) set-status
+  /drawn-all true rets { rets 0 get ne { /drawn-all false def } if } forall def
+  drawn-all { (A draw. Press Games for another.) } { (Match over. Press Games for another.) } ifelse set-status
+  (match-over id=) match-id gd-concat ( returns=) gd-concat
+  rets { gd-str gd-concat (,) gd-concat } forall
+  ( v=) gd-concat /version match send gd-str gd-concat ( h=) gd-concat /state match send plain-hash gd-str gd-concat
+  ( tick=) gd-concat app-ticks gd-str gd-concat log
+  /rematch (no) arg (yes) eq { /rematch-wait 90 def } if
 } def
 
 /drive {
@@ -414,6 +585,43 @@ gdapp begin
   } if
 } def
 
+% Which authored lines fit this game. The director's own table turns backgammon events
+% into backgammon situations (a hit, a double, counting pips while thinking), and the
+% personas' lines are worded for them. So, in this order:
+%   the package says /situations ( event relation -- key-or-null true | false ): use it;
+%   the character's persona names this game under /play (it knows the game, its lines are
+%     written for it): null, the director's table applies;
+%   otherwise: only what every game has: a seated character speaks its /win or /lose line
+%     when a game or the match is decided. Whose win it is comes from the event's /seat,
+%     and for the match from /returns (so a partner in a team game wins with its side).
+%     Onlookers say nothing: the personas' /spectate lines are about backgammon plays.
+/neutral-situations { % event relation seat-or-null -- key-or-null true
+  /ns-seat exch def pop /ns-ev exch def /ns-key null def
+  ns-seat null ne match null ne and {
+    ns-ev /type null gd-get /match-won eq {
+      /ns-r /state match send /returns game-def send def
+      /ns-top ns-r 0 get def ns-r { dup ns-top gt { /ns-top exch def } { pop } ifelse } forall
+      /ns-all true def ns-r { ns-top ne { /ns-all false def } if } forall
+      ns-all not { /ns-key ns-r ns-seat get ns-top eq { /win } { /lose } ifelse def } if
+    } {
+      ns-ev /type null gd-get /game-won eq ns-ev /seat null gd-get type /integertype eq and {
+        /ns-key ns-ev /seat get ns-seat eq { /win } { /lose } ifelse def
+      } if
+    } ifelse
+  } if
+  ns-key true
+} def
+/game-situations { % character-id -- proc-or-null
+  /gs-id exch def
+  game-pkg /situations known { game-pkg /situations get } {
+    /gs-knows false def
+    cast { dup /id get gs-id eq { /persona get /play << >> gd-get game-id cvn known { /gs-knows true def } if } { pop } ifelse } forall
+    gs-knows { null } {
+      [ gs-id seat-of-character not { null } if /neutral-situations cvx ] cvx app-proc
+    } ifelse
+  } ifelse
+} def
+
 % What a character may know and say about the game: built from its own observation.
 /app-game-context { % character-id -- dict-or-null
   match null eq { pop null } {
@@ -429,7 +637,9 @@ gdapp begin
       /your-turn false acts { cseat eq { pop true } if } forall
       /evaluate-summary { cobs cseat null eq { 0 } { cseat } ifelse /evaluate game-def send /summary get } stopped { null } if
       /recommend coach-advice
+      /situations cid game-situations
     >>
+    dup /situations get null eq { dup /situations undef } if
     end
   } ifelse
 } def
@@ -460,19 +670,43 @@ gdapp begin
   } gd-call pop
 } def
 
+% A stored snapshot is data from another run (or another version): check its shape before
+% trusting it. Anything unexpected means a fresh start, not a failed start.
+/snap-usable? { % snap -- bool
+  mark exch {
+    dup /schema 0 gd-get schema eq
+    1 index /user get dup type /dicttype eq { dup /id get type /stringtype eq exch /name get type /stringtype eq and } { pop false } ifelse and
+    1 index /characters [ ] gd-get dup type /arraytype eq {
+      true exch { dup type /dicttype eq { dup /id get type /stringtype eq exch /persona get type dup /nametype eq exch /stringtype eq or and } { pop false } ifelse and } forall
+    } { pop false } ifelse and
+    1 index /room-id (den) gd-get type /stringtype eq and
+    1 index /opponent-id (professor) gd-get type /stringtype eq and
+    1 index /transcript [ ] gd-get type /arraytype eq and
+    1 index /match-n 0 gd-get type /integertype eq and
+    1 index /match null gd-get dup null eq { pop true } {
+      dup type /dicttype eq { dup /state null gd-get type /dicttype eq exch /log null gd-get type /arraytype eq and } { pop false } ifelse
+      2 index /game-id null gd-get type /stringtype eq and
+    } ifelse and
+    exch pop
+  } stopped { cleartomark false } { exch pop } ifelse
+} def
+
 /app-init { % config --
   /config exch def
+  /args config /args << >> gd-get def
+  /trace /trace (no) arg (yes) eq def
   config /catalog get gd-set-catalog
   /app-seed config /seed 12345 gd-get def
   /snap config /snapshot null gd-get def
-  snap null ne { snap /schema 0 gd-get schema ne { /snap null def } if } if
+  snap null ne { snap snap-usable? not { (snapshot-ignored) log /snap null def } if } if
   build-stage
   refresh-clock
   snap null eq {
     /uname config /args << >> gd-get /user (Jerome) gd-get gd-str def
     /user << /id (user-) uname mem-lower gd-concat /name uname /kind /human >> def
-    (den) enter-room
-    /opponent-id room-manifest /residents [ (professor) ] gd-get 0 get gd-str def
+    /room (den) arg enter-room
+    /opponent-id /opponent room-manifest /residents [ (professor) ] gd-get 0 get arg def
+    /pick-len /length pick-len arg cvi def
   } {
     /user snap /user get def
     snap /characters [ ] gd-get { dup /persona get gd-str cvn exch characters 3 1 roll put } forall
@@ -480,49 +714,125 @@ gdapp begin
     snap /room-id (den) gd-get enter-room
     /opponent-id snap /opponent-id (professor) gd-get def
   } ifelse
+  /pick-game /game pick-game arg def
+  % an opponent whose persona package is gone: the room's first resident instead
+  opponent-id persona-of { pop } { /opponent-id room-manifest /residents [ (professor) ] gd-get 0 get gd-str def } ifelse
   /pick-room room-id def /pick-opp opponent-id def
   make-director
   build-ui
   seat-cast
   snap null ne {
     snap /transcript [ ] gd-get dup /restore-transcript director send
-    { dup /by null gd-get dup null eq { pop [0.55 0.8 0.95] } { cast-entry { /color get } { [0.55 0.8 0.95] } ifelse } ifelse
-      1 index /name (?) gd-get 3 -1 roll /text () gd-get 3 -1 roll say-line } forall
-    snap /match null gd-get null ne {
-      /game-id snap /game-id get def /pick-game game-id def
-      game-id /game gd-package {
-        /game-pkg exch def /game-def game-pkg /GameDefinition get def
-        /match game-def snap /match get bg-match-restore def
-        /match-id snap /match get /id (m-0) gd-get def
-        /seats 8 dict def
-        /nseats /state match send /seats 2 gd-get def
-        seats 0 << /kind /human /id user /id get >> put
-        1 1 nseats 1 sub { /s exch def s 1 sub cast length lt {
-          /ce cast s 1 sub get def
-          seats s << /kind /character /id ce /id get /strategy ce /persona get s strategy-for >> put } if } for
-        attach-board
-        /meta game-def send /name get ( in ) gd-concat room-def /name get gd-concat ( (resumed)) gd-concat set-status
-      } if
-    } if
+    { dup type /dicttype eq {
+        dup /by null gd-get dup null eq { pop [0.55 0.8 0.95] } { cast-entry { /color get } { [0.55 0.8 0.95] } ifelse } ifelse
+        1 index /name (?) gd-get gd-str 3 -1 roll /text () gd-get gd-str 3 -1 roll say-line
+      } { pop } ifelse } forall
   } if
   << /type /entered /by user /id get >> /notice director send
+  % The match itself (restored or new) is set up on the first event, not here: there a
+  % game package runs under the dispatch budget and the repairs of app-recover apply, so
+  % a package that hangs or raises cannot stop the application from starting.
+  /boot-pending true def
+  (Setting the table...) set-status
+} def
+
+/restore-match {
+  /game-id snap /game-id get def
+  game-id /game gd-package { dup /GameDefinition known 1 index /presentation known and dup not { exch pop } if } { false } ifelse {
+    /pick-game game-id def
+    /game-pkg exch def /game-def game-pkg /GameDefinition get def
+    /match game-def snap /match get bg-match-restore def
+    /match-id snap /match get /id (m-0) gd-get def
+    /nseats snap /match get /seats [ null null ] gd-get length def
+    bind-seats
+    /queue [ ] def /ended false def /think 30 def /chance-wait 20 def /strikes 0 def /clean-ticks 0 def
+    attach-board
+    (restore ) snap /match get snap-digest gd-concat ( room=) gd-concat room-id gd-concat
+    ( cast=) gd-concat cast { /id get gd-concat (,) gd-concat } forall
+    ( transcript=) gd-concat snap /transcript [ ] gd-get length gd-str gd-concat log
+    /meta game-def send /name get ( in ) gd-concat room-def /name get gd-concat ( (resumed)) gd-concat set-status
+  } { (restore-skipped game-unavailable id=) game-id gd-concat log } ifelse
+} def
+
+/boot-match {
+  /boot-pending false def
+  snap null ne { snap /match null gd-get null ne } { false } ifelse {
+    { restore-match } (restore-failed) try-game
+  } if
   match null eq {
-    config /args << >> gd-get /autoplay (yes) gd-get (no) ne { pick-game start-match } { (Welcome. Press Games to choose.) set-status } ifelse
+    /autoplay (yes) arg (no) ne { pick-game try-start-match } { (Welcome. Press Games to choose.) set-status } ifelse
   } if
 } def
 
 /app-tick { % n --
   4 min {
     /advance stage send
+    % lib/events.ps contains a failing handler (a click that raised) and keeps a record;
+    % say so in the log, or a dead button is silent
+    /errors ev send dup length faults-seen gt {
+      dup faults-seen 1 index length faults-seen sub getinterval {
+        (handler-error ) 1 index /Error get gd-str gd-concat ( in ) gd-concat exch /Command get gd-str gd-concat log
+      } forall
+      length /faults-seen exch def
+    } { pop } ifelse
     cast { /actor get 1 exch /tick exch send } forall
     1 /tick director send
     pump
+    /app-ticks app-ticks 1 add def
+    strikes 0 gt { /clean-ticks clean-ticks 1 add def clean-ticks 900 ge { /strikes 0 def /clean-ticks 0 def } if } if
+    rematch-wait 0 gt {
+      /rematch-wait rematch-wait 1 sub def
+      rematch-wait 0 eq { end-match game-id try-start-match } if
+    } if
   } repeat
   /clock-wait clock-wait 1 add def
   clock-wait 900 ge { /clock-wait 0 def refresh-clock } if
 } def
 
+% ---- when the host cuts a dispatch (a package ran past the budget) -------------------
+% The host stops the call where it stands; nothing in PostScript can catch that, so
+% whatever was half done stays half done. `in-dispatch` is still true at the next
+% event: that is how the app knows. Two repairs: the Events object, when the cut fell
+% inside a delivery (it stays "busy" and refuses every later tick), and the match, when
+% a game keeps failing (three unfinished dispatches during one match, or one inside a
+% delivery, where the presentation's event wiring is lost with the old Events).
+
+/abandon-match { % reason --
+  (match-abandoned id=) match-id gd-concat ( game=) gd-concat game-id gd-str gd-concat ( reason=) gd-concat exch gd-concat log
+  /dead-pres pres def
+  /match null def /pres null def /queue [ ] def /ended false def /coach null def /strikes 0 def
+  board-canvas null ne { board-canvas /detach exch send /board-canvas null def } if
+  /board gd.damage /board-bg gd.damage
+  (That game stopped responding and was closed. Press Games to choose another.) set-status
+  % last, because this is the game's own code again: if it is cut too, nothing is left to undo
+  dead-pres null ne { mark { /detach dead-pres send } stopped cleartomark } if
+} def
+
+/app-recover {
+  /strikes strikes 1 add def
+  (unfinished-dispatch strikes=) strikes gd-str gd-concat log
+  mark { /drain ev send } stopped { true } { false } ifelse /stuck exch def cleartomark
+  stuck {
+    /ev << /surface stage >> /new Events send def /faults-seen 0 def
+    (events-rebuilt) log
+    damage-ui
+  } if
+  match null ne {
+    stuck { (cut-in-delivery) abandon-match } { strikes 3 ge { (three-strikes) abandon-match } if } ifelse
+  } {
+    (Something stopped responding and was cut off. Press Games to choose a game.) set-status
+  } ifelse
+} def
+
 /app-dispatch { % event --
+  in-dispatch { /in-dispatch false def app-recover } if
+  /in-dispatch true def
+  app-dispatch-body
+  /in-dispatch false def
+} def
+
+/app-dispatch-body { % event --
+  boot-pending { boot-match } if
   dup gd-kernel-dispatch
   dup /Name get
   dup /Tick eq { pop /ticks 1 gd-get app-tick } {
@@ -545,10 +855,15 @@ gdapp begin
 } def
 
 /app-save { % -- dict
+  log-stats
+  match null ne ended not and {
+    (save ) /snapshot match send snap-digest gd-concat ( tick=) gd-concat app-ticks gd-str gd-concat log
+  } { (save no-match) log } ifelse
   << /schema schema /user user /room-id room-id /opponent-id opponent-id /match-n match-n
      /characters [ characters { exch pop } forall ]
      /game-id game-id
-     /match match null eq ended or { null } { /snapshot match send } ifelse
+     /match boot-pending { snap null eq { null } { snap /match null gd-get } ifelse } {
+       match null eq ended or { null } { /snapshot match send } ifelse } ifelse
      /transcript director null eq { [ ] } { /transcript director send } ifelse >>
 } def
 
@@ -558,4 +873,4 @@ end
 /gd-dispatch { gdapp begin app-dispatch end } def
 /gd-paint { gdapp begin app-paint end } def
 /gd-save { gdapp begin app-save end } def
-/gd-unload { } def
+/gd-unload { gdapp begin log-stats end } def

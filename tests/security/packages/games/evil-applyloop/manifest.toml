@@ -1,0 +1,25 @@
+[package]
+id = "evil-applyloop"
+kind = "game"
+version = "0.1.0"
+name = "Evil apply loop"
+summary = "Security fixture: /apply of the definition never returns"
+tags = ["fixture"]
+license = "MIT OR Apache-2.0"
+entry = "game.ps"
+
+[requires]
+contract = 1
+pscat = ">=0.8.0"
+extensions = []
+packages = { }
+services = []
+
+[state]
+schema = 1
+
+[game]
+seats = [2, 2]
+variants = ["standard"]
+capabilities = []
+strategies = []

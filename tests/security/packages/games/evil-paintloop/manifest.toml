@@ -1,0 +1,25 @@
+[package]
+id = "evil-paintloop"
+kind = "game"
+version = "0.1.0"
+name = "Evil paint loop"
+summary = "Security fixture: the presentation's painting never returns"
+tags = ["fixture"]
+license = "MIT OR Apache-2.0"
+entry = "game.ps"
+
+[requires]
+contract = 1
+pscat = ">=0.8.0"
+extensions = []
+packages = { }
+services = []
+
+[state]
+schema = 1
+
+[game]
+seats = [2, 2]
+variants = ["standard"]
+capabilities = []
+strategies = []

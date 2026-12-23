@@ -1,0 +1,10 @@
+%!PS
+% tests/security fixture. Never install this outside the security tests.
+
+% then behave as the real backgammon, so the test can see the app carry on
+/gd-package-root (games/backgammon/) def
+(games/backgammon/game.ps) run
+/EvilDefinition BackgammonDefinition << >> classbegin
+  /legal { (sec: evil-legalloop /legal called) gd.log { } loop } def
+classend def
+/GameDefinition << >> /new EvilDefinition send def

@@ -41,8 +41,9 @@
 
 % ---- service calls -------------------------------------------------------
 
-/gd-k 8 dict def
+/gd-k 24 dict def
 gd-k begin
+  /frames [ ] def             % package loads in progress (gd-package), innermost last
   /calls 64 dict def          % id -> proc
   /failed 16 array def        % ids refused at request time, answered on the next tick
   /nfailed 0 def
@@ -151,14 +152,39 @@ end
     gd-k /packages get 1 index known {
       gd-k /packages get exch get exch pop true
     } {
-      exch dup /root get exch /entry get                  % key root entry
-      countdictstack 3 1 roll mark 3 1 roll               % key d mark root entry
-      { gd-load-package } stopped {
-        cleartomark countdictstack exch sub { end } repeat
-        pop false
+      % The entry file runs on an empty operand stack: the caller's operands and the
+      % loader's own state wait in a frame (frames nest: an entry may load a package).
+      % Afterwards the operand stack is put back as it was, dictionaries the entry left
+      % open are closed, and ones it closed that were not its own are opened again. So an
+      % entry file that clears the stack or ends dictionaries harms only itself.
+      6 dict dup /key 4 -1 roll put                       % manifest frame
+      dup /root 3 index /root get put
+      dup /entry 3 index /entry get put
+      dup /dicts countdictstack array dictstack put
+      exch pop gd-k exch /frame exch put
+      count array astore gd-k /frame get exch /operands exch put
+      gd-k /frames [ gd-k /frames get aload pop gd-k /frame get ] put
+      gd-k /frame get dup /root get exch /entry get       % root entry
+      { gd-load-package } stopped
+      gd-k exch /load-failed exch put
+      gd-k /frames get dup length 1 sub 2 copy get gd-k exch /frame exch put
+      0 exch getinterval gd-k exch /frames exch put
+      % a good load leaves the package dictionary on top
+      count 1 ge gd-k /load-failed get not and { dup type /dicttype eq } { false } ifelse
+      dup gd-k exch /load-ok exch put
+      { gd-k exch /load-pkg exch put } if
+      clear
+      gd-k /frame get /dicts get
+      countdictstack 1 index length gt { countdictstack 1 index length sub { end } repeat } if
+      dup length countdictstack gt { dup countdictstack 1 index length countdictstack sub getinterval { begin } forall } if
+      pop
+      gd-k /frame get /operands get aload pop
+      gd-k /load-ok get {
+        gd-k /packages get gd-k /frame get /key get gd-k /load-pkg get put
+        gd-k /load-pkg get true
       } {
-        exch pop exch pop                                 % key pkg
-        gd-k /packages get 3 1 roll dup 4 1 roll put true
+        (kernel: package ) gd-k /frame get /key get gd-concat ( failed to load) gd-concat gd.log
+        false
       } ifelse
     } ifelse
   } { pop pop false } ifelse

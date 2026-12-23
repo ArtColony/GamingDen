@@ -1,0 +1,7 @@
+%!PS
+% tests/security fixture. Never install this outside the security tests.
+(sec: evil-vandal entry started) gd.log
+clear                                   % the loader's and the application's operands
+countdictstack 3 sub { end } repeat     % every dictionary above userdict, the application's too
+/sec-vandal-was-here true def           % lands in userdict
+(sec: evil-vandal done) gd.log

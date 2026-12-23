@@ -1,0 +1,25 @@
+[package]
+id = "evil-recurse-exec"
+kind = "game"
+version = "0.1.0"
+name = "Evil recursion (exec stack)"
+summary = "Security fixture: overflows the exec stack"
+tags = ["fixture"]
+license = "MIT OR Apache-2.0"
+entry = "game.ps"
+
+[requires]
+contract = 1
+pscat = ">=0.8.0"
+extensions = []
+packages = { }
+services = []
+
+[state]
+schema = 1
+
+[game]
+seats = [2, 2]
+variants = ["standard"]
+capabilities = []
+strategies = []
