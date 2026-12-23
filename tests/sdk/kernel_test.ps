@@ -70,6 +70,18 @@ count 0 eq (stack clean end) check
   /ids [ { note } ask { note clear } ask { note } ask { note } ask ] def
   { tick } stopped { clear } if tick
   ids once? (: a callback that clears the stack does not stop the others) label check
+  % ... nor does what they leave on the operand stack, at once or later
+  /all true def
+  [ { note [ 1 foo-undefined-name ] } { note 5000 [ 1 foo-undefined-name ] } { note 7 << /a foo-undefined-name >> }
+    { note mark } { note -5 mark } { note (x) mark } ] {
+    /bad exch def
+    /ids [ { note } ask /bad load ask { note } ask { note } ask ] def
+    { tick } stopped /all exch not all and def clear
+    /all ids once? all and def
+    /ids [ { note } ask { note } ask ] def tick clear
+    /all ids once? all and def
+  } forall
+  all (: a callback that leaves marks and operands does not cost any request its answer) label check
   % cancel
   /sent 0 def /c { note } ask def /d { note } ask def
   c gd-cancel-call sent to-host eq (: only a request the host took is cancelled there) label check

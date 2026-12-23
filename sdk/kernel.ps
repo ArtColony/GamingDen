@@ -53,6 +53,7 @@ gd-k begin
   % two counts are the whole queue: -(answered + 1) to -refused still wait for an answer.
   /refused 0 def
   /answered 0 def
+  /standin-limit 0 def        % the newest stand-in request this tick answers
   /topics 32 dict def         % topic -> dict key -> proc
   /catalog [ ] def
   /packages 32 dict def       % (kind:id) -> package dict
@@ -87,24 +88,31 @@ end
 
 % Answer the waiting requests up to a limit read before the first answer, so a callback that
 % asks again waits for the next tick. Each is counted as answered before its callback runs:
-% if a callback breaks out of the dispatch, the rest are answered on the next tick.
-/gd-k-answer-refused { % limit --
-  {
-    gd-k /answered get 1 index ge { exit } if
-    gd-k /answered 2 copy get 1 add put
-    << /Name /Service /id gd-k /answered get neg /ok false /error /denied /message (request refused) /final true >>
-    gd-k-deliver
-  } loop pop
+% if a callback breaks out of the dispatch, the rest are answered on the next tick. Nothing
+% is kept on the operand stack meanwhile, where a failed callback may leave marks and
+% operands; an id that is no longer waiting was answered by a tick a callback dispatched.
+/gd-k-answer-refused { % --
+  gd-k /answered get 1 add 1 gd-k /refused get {
+    dup gd-k /answered get gt {
+      gd-k /answered 2 index put
+      << /Name /Service /id 5 -1 roll neg /ok false /error /denied /message (request refused) /final true >>
+      gd-k-deliver
+    } { pop } ifelse
+  } for
 } bind def
 
-/gd-k-answer-standin { % limit --       the same for requests made without a host (sdk/base.ps)
-  {
-    userdict /gd-standin-id get userdict /gd-standin-n get sub    % limit newest-answered
-    2 copy le { pop exit } if
-    userdict /gd-standin-n 2 copy get 1 sub put
-    1 add << /Name /Service /id 5 -1 roll /ok false /error /unavailable /message (no host) /final true >>
-    gd-k-deliver
-  } loop pop
+/gd-k-standin-answered { % -- id       the newest answered stand-in request (sdk/base.ps), or 0
+  userdict /gd-standin-id 0 gd-get userdict /gd-standin-n 0 gd-get sub
+} bind def
+
+/gd-k-answer-standin { % --
+  gd-k-standin-answered 1 add 1 gd-k /standin-limit get {
+    dup gd-k-standin-answered gt {
+      userdict /gd-standin-n 2 copy get 1 sub put
+      << /Name /Service /id 5 -1 roll /ok false /error /unavailable /message (no host) /final true >>
+      gd-k-deliver
+    } { pop } ifelse
+  } for
 } bind def
 
 /gd-kernel-dispatch { % event --
@@ -112,10 +120,9 @@ end
     gd-k-deliver
   } {
     /Name get /Tick eq {
-      % both limits are read before either kind is answered
-      userdict /gd-standin-id 0 gd-get
-      gd-k /refused get gd-k-answer-refused
-      dup 0 gt { gd-k-answer-standin } { pop } ifelse
+      gd-k /standin-limit userdict /gd-standin-id 0 gd-get put    % before any callback runs
+      gd-k-answer-refused
+      gd-k-answer-standin
     } if
   } ifelse
 } bind def
