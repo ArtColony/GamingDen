@@ -28,6 +28,12 @@
 %   bg-match-log     ( match -- [entries] )
 % Strategy (contract section 4)
 %   Strategy                                   protocol: /choose (observation legal context -- action)
+%   A strategy that keeps anything between two calls of /choose (its random stream, a
+%   planned turn) also answers /snapshot ( -- dict ), plain data, and /resume
+%   ( dict -- bool ), which takes such a dict or, answering false, changes nothing.
+%   bg-strategy-save   ( strategy -- dict-or-null )  null when it keeps nothing or fails
+%   bg-strategy-resume ( dict strategy -- bool )     false when the dict was not taken
+%   bg-rng-state?      ( any -- bool )               a valid generator state
 %   bg-play-step    ( match strategies -- result )   one action: chance, or the acting
 %                                                    seat's strategy. strategies: array by seat
 %   bg-play         ( match strategies max -- n )    until terminal or max actions
@@ -137,6 +143,10 @@
 /bg-rng-seed { % int -- state
   dup 0 lt { neg } if 2147483646 mod 1 add
   dup 2147483646 gt { pop 1 } if
+} bind def
+
+/bg-rng-state? { % any -- bool
+  dup type /integertype eq { dup 1 ge exch 2147483646 le and } { pop false } ifelse
 } bind def
 
 /bg-rng-next { % state -- state'
@@ -451,6 +461,28 @@ classend def
 % ---------------------------------------------------------------- Strategy
 
 /Strategy << /choose (observation legal context -- action) >> oop-protocol def
+
+% These two run a package's code while a session is saved or restored: a failure in it is
+% contained, and the save or the restore goes on without that strategy's state.
+/bg-strategy-save { % strategy -- dict-or-null
+  dup null eq { } {
+    mark exch {
+      /snapshot /understands? 2 index send {
+        /snapshot exch send dup type /dicttype eq { dup bg-plain? } { false } ifelse
+        { bg-copy } { pop null } ifelse
+      } { pop null } ifelse
+    } stopped { cleartomark null } { exch pop } ifelse
+  } ifelse
+} bind def
+
+/bg-strategy-resume { % dict strategy -- bool
+  1 index type /dicttype ne 1 index null eq or { pop pop false } {
+    mark 3 1 roll {
+      /resume /understands? 2 index send
+      { exch bg-copy exch /resume exch send } { pop pop false } ifelse
+    } stopped { cleartomark false } { exch pop } ifelse
+  } ifelse
+} bind def
 
 % One action of a match played by strategies: a chance node is drawn from the match's
 % generator; otherwise the first acting seat's strategy chooses. The strategy sees only

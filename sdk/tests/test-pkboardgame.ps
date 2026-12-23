@@ -151,4 +151,34 @@ classend def
   m ss bg-play-step /error get /terminal (terminal) bg-assert-equal
 } bg-test
 
+/Keeper Object << /rs 5 /answer null >> classbegin
+  [ Strategy ] oop-implements
+  /choose { pop exch pop 0 get } def
+  /snapshot { answer null eq { 1 dict dup /rs rs put } { answer /fail eq { 0 1 0 idiv } { answer } ifelse } ifelse } def
+  /resume { /rs get dup bg-rng-state? { /rs exch store true } { pop false } ifelse } def
+  /stream { rs } def
+classend def
+
+(a strategy's state is saved and given back) {
+  /a << /rs 77 >> /new Keeper send def  /b << >> /new Keeper send def
+  a bg-strategy-save << /rs 77 >> (saved) bg-assert-equal
+  a bg-strategy-save b bg-strategy-resume (taken) bg-assert
+  /stream b send 77 (the stream goes on) bg-assert-equal
+  << /rs 0 >> b bg-strategy-resume not (an impossible state is refused) bg-assert
+  << /rs (x) >> b bg-strategy-resume not (a string is refused) bg-assert
+  << >> b bg-strategy-resume not (an error in /resume is contained) bg-assert
+  null b bg-strategy-resume not (nothing to take) bg-assert
+  /stream b send 77 (a refusal changes nothing) bg-assert-equal
+  << /rs 1 >> null bg-strategy-resume not (no strategy) bg-assert
+  null bg-strategy-save null (no strategy, no state) bg-assert-equal
+  /f << >> /new First send def
+  f bg-strategy-save null (a strategy that keeps nothing) bg-assert-equal
+  << /rs 1 >> f bg-strategy-resume not (and takes nothing) bg-assert
+  << /answer /fail >> /new Keeper send bg-strategy-save null (an error in /snapshot is contained) bg-assert-equal
+  << /answer << /p { quit } >> >> /new Keeper send bg-strategy-save null (a procedure is not saved) bg-assert-equal
+  << /answer 3 >> /new Keeper send bg-strategy-save null (only a dictionary is saved) bg-assert-equal
+  [ 1 2147483646 ] { bg-rng-state? (a state) bg-assert } forall
+  [ 0 -1 2147483647 1.0 null ] { bg-rng-state? not (not a state) bg-assert } forall
+} bg-test
+
 bg-test-summary

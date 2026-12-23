@@ -31,12 +31,19 @@ gdapp begin
 % Test hooks, all from --set (config /args); none changes a default run. See docs/qa-report.md.
 %   seat0=bot       a strategy (the package's last registered one) plays the human's seat
 %   botlevel=N      its level (default 3)
+%   botstrategy=ID  a registered strategy by id, instead of the last one
 %   extras=a,b      seat these personas too, in the seat boxes left free (up to four in all)
 %   solo=yes        seat the opponent only (no resident spectators)
 %   rematch=yes     start the next match by itself when one ends (soak runs)
-%   trace=yes       one `app: v=` line per applied action, with a digest of the state
+%   trace=yes       one `app: v=` line per applied action, with a digest of the state, and one
+%                   `app: director v=` line per game event given to the director
 %   game=ID room=ID opponent=ID length=N    the first match, as the lobby would choose it
 /args << >> def /app-ticks 0 def /rematch-wait 0 def /trace false def
+% The table: what a match in progress has outside its Match, saved beside it (app-save
+% /table). shown-obs is the observation the board shows; qe-cur the queue entry whose
+% animation runs (null when none), qe-before what the board showed before it and qe-age
+% the ticks since it began; play-seed the seed the strategies' contexts carry.
+/shown-obs null def /qe-cur null def /qe-before null def /qe-age 0 def /play-seed 0 def
 /nseats 2 def /boot-pending false def /snap null def /in-dispatch false def /strikes 0 def /clean-ticks 0 def /faults-seen 0 def
 
 % ---- small helpers ---------------------------------------------------------
@@ -124,6 +131,9 @@ gdapp begin
   /ev << /surface stage >> /new Events send def
   /tl << /rate 30 >> /new Timeline send def
   stage /attach tl send
+  % the board has a clock of its own, so a restore can take its animation up where it was
+  /board-tl << /rate 30 >> /new Timeline send def
+  stage /attach board-tl send
   /L-room << /w 1280 /h 800 /pickable false /clips false
              /draw { gdapp /room-def get /draw get exec } >> /new Canvas send def
   /L-board << /w 1280 /h 800 /pickable false /clips false >> /new Canvas send def
@@ -311,18 +321,18 @@ gdapp begin
 /end-match {
   pres null ne { /detach pres send /pres null def } if
   board-canvas null ne { board-canvas /detach exch send /board-canvas null def } if
-  /match null def /queue [ ] def /ended false def /coach null def
+  /match null def /queue [ ] def /qe-cur null def /ended false def /coach null def
   /board gd.damage /board-bg gd.damage
 } def
 
-/strategy-for { % persona-def seat -- strategy-or-null
+/strategy-for { % persona-def seat -- strategy-or-null id-or-null
   2 dict begin /seat exch def /pdef exch def
   /want pdef /play << >> gd-get game-id cvn << >> gd-get def
   /regs game-pkg /Strategies [ ] gd-get def
   /reg null def
   regs { dup /id get want /strategy null gd-get eq { /reg exch def exit } { pop } ifelse } forall
   reg null eq regs length 0 gt and { /reg regs regs length 1 sub get def } if
-  reg null eq { null } {
+  reg null eq { null null } {
     % everything the persona says about this game is passed through; then the seed, and
     % the two appetites (0..1 in a persona) as the fear scale 0..2 and the cube
     % multiplier around 1 that the strategies of pkboardgame section 4 take
@@ -331,7 +341,7 @@ gdapp begin
     dup /level want /level 2 gd-get put
     dup /risk 1 want /risk 0.5 gd-get sub 2 mul put
     dup /cube want /cube 0.5 gd-get 0.5 add put
-    reg /make get exec
+    reg /make get exec reg /id get
   } ifelse
   end
 } def
@@ -340,7 +350,7 @@ gdapp begin
   /board-canvas layout /board get box-dict dup /clips false put /new Canvas send def
   board-canvas /adopt L-board send
   /pres game-pkg /presentation get exec def
-  << /parent board-canvas /timeline tl /events ev
+  << /parent board-canvas /timeline board-tl /events ev
      /theme room-def /board-theme null gd-get
      /submit { app-human-action } app-proc
      /damage { /board gd.damage }
@@ -354,31 +364,41 @@ gdapp begin
 } def
 
 /sync-board {
-  user /id get /observe match send user /id get /legal-for match send /sync pres send
+  /shown-obs user /id get /observe match send def /qe-cur null def
+  shown-obs user /id get /legal-for match send /sync pres send
   /board gd.damage
 } def
 
 % What a chair without a character plays: the package's last strategy at /level
-% (test hook botlevel=N, default 3: no noise, so a run is the same after a restart).
-/bot-persona { << /play << game-id cvn << /level /botlevel (3) arg cvi >> >> >> } def
+% (test hooks botlevel=N, default 3, and botstrategy=ID).
+/bot-persona {
+  << /play << game-id cvn << /level /botlevel (3) arg cvi
+     /botstrategy () arg dup length 0 gt { /strategy exch cvn } { pop } ifelse >> >> >>
+} def
+
+/seat-player { % kind id seat persona-def --      a seat that a strategy plays
+  1 index strategy-for /sp-id exch def /sp-strategy exch def
+  /sp-seat exch def /sp-who exch def /sp-kind exch def
+  seats sp-seat << /kind sp-kind /id sp-who /seat sp-seat /strategy sp-strategy /strategy-id sp-id >> put
+} def
 
 /bind-seats { % uses match, game-def, cast, nseats (the match's seat count)
   /seats 8 dict def
   seats 0 << /kind /human /id user /id get /seat 0 >> put
   0 user /id get /seat match send
   /seat0 (human) arg (bot) eq {
-    seats 0 << /kind /bot /id user /id get /seat 0 /strategy bot-persona 0 strategy-for >> put
+    /bot user /id get 0 bot-persona seat-player
   } if
   1 1 nseats 1 sub {
     /s exch def
     s 1 sub cast length lt {
       /ce cast s 1 sub get def
       s ce /id get /seat match send
-      seats s << /kind /character /id ce /id get /seat s /strategy ce /persona get s strategy-for >> put
+      /character ce /id get s ce /persona get seat-player
     } {
       % more seats than characters in the room: a plain strategy fills the chair
       s (bot-) s gd-str gd-concat /seat match send
-      seats s << /kind /bot /id (bot-) s gd-str gd-concat /seat s /strategy bot-persona s strategy-for >> put
+      /bot (bot-) s gd-str gd-concat s bot-persona seat-player
     } ifelse
   } for
 } def
@@ -410,6 +430,7 @@ gdapp begin
     /match-id (m-) match-n gd-str gd-concat def
     /nseats want-seats def
     bind-seats
+    /play-seed app-seed def
     /queue [ ] def /ended false def /think 30 def /chance-wait 20 def /strikes 0 def /clean-ticks 0 def
     attach-board
     meta /name get ( in ) gd-concat room-def /name get gd-concat set-status
@@ -439,6 +460,7 @@ gdapp begin
 
 /enqueue { % result --
   dup /ok get {
+    /res-v 1 index /version get def
     trace {
       (v=) 1 index /version get gd-str gd-concat ( h=) gd-concat /state match send plain-hash gd-str gd-concat
       ( a=) gd-concat 1 index /entry get /action get /type (?) gd-get gd-str gd-concat
@@ -456,22 +478,31 @@ gdapp begin
       /spectator /events-for game-def send /evs-public exch def
     } { dup /evs-seen exch def /evs-public exch def } ifelse
     evs-seen length 0 eq {
-      /queue queue << /event null /obs obs /public false >> append def
+      /queue queue << /event null /obs obs /public false /v res-v >> append def
     } {
       evs-seen {
         /ev-in exch def
         /ev-pub false evs-public { ev-in eq { pop true exit } if } forall def
-        /queue queue << /event ev-in /obs obs /public ev-pub >> append def
+        /queue queue << /event ev-in /obs obs /public ev-pub /v res-v >> append def
         trace ev-pub not and { (private-event type=) ev-in /type (?) gd-get gd-str gd-concat ( v=) gd-concat 1 index /version get gd-str gd-concat log } if
       } forall
     } ifelse
     % what only the others may know still reaches the director when it is public
     evs-public { /ev-in exch def
       false evs-seen { ev-in eq { pop true exit } if } forall not {
-        << /type /game /event ev-in /match match-id >> /notice director send } if
+        ev-in res-v tell-director } if
     } forall
     pop
   } { pop sync-board } ifelse
+} def
+
+/tell-director { % event version --      the one place a game event reaches the director
+  trace {
+    dup (director v=) exch gd-str gd-concat ( type=) gd-concat 2 index /type (?) gd-get gd-str gd-concat
+    ( e=) gd-concat 2 index plain-hash gd-str gd-concat
+    ( t=) gd-concat app-ticks gd-str gd-concat log
+  } if
+  pop /td-ev exch def << /type /game /event td-ev /match match-id >> /notice director send
 } def
 
 /app-human-action { % action --
@@ -490,6 +521,7 @@ gdapp begin
   /qe queue 0 get def
   /queue queue 1 queue length 1 sub getinterval def
   /ql queue length 0 eq { user /id get /legal-for match send } { [ ] } ifelse def
+  /qe-before shown-obs def /shown-obs qe /obs get def /qe-cur qe def /qe-age 0 def
   qe /event get null eq {
     qe /obs get ql /sync pres send
   } {
@@ -498,7 +530,7 @@ gdapp begin
       (event ) qe /event get /type get gd-str gd-concat ( seat=) gd-concat qe /event get /seat (?) gd-get gd-str gd-concat
       ( v=) gd-concat /version match send gd-str gd-concat ( tick=) gd-concat app-ticks gd-str gd-concat log
     } if
-    qe /public true gd-get { << /type /game /event qe /event get /match match-id >> /notice director send } if
+    qe /public true gd-get { qe /event get qe /v get tell-director } if
   } ifelse
   /board gd.damage
 } def
@@ -508,7 +540,7 @@ gdapp begin
   /cobs se /id get /observe match send def
   /cleg se /id get /legal-for match send def
   cleg length 0 gt se /strategy get null ne and {
-    cobs cleg << /definition game-def /seat se /seat 0 gd-get /rng-seed app-seed /budget-ms 300 >>
+    cobs cleg << /definition game-def /seat se /seat 0 gd-get /rng-seed play-seed /budget-ms 300 >>
     { /choose se /strategy get send } stopped {
       (a strategy failed; playing the first legal action) log cleartomark cleg 0 get
     } if
@@ -580,6 +612,7 @@ gdapp begin
 /pump {
   match null ne pres null ne and {
     /busy? pres send not {
+      /qe-cur null def
       queue length 0 gt { next-queued } { drive } ifelse
     } if
   } if
@@ -736,6 +769,93 @@ gdapp begin
   (Setting the table...) set-status
 } def
 
+% ---- the table: saved beside the match -----------------------------------------
+% The Match holds the game. What else decides how play goes on: each strategy's own state
+% (contract section 4), the seed in their context, the events applied but not yet shown
+% (the director hears of an event when the board shows it), the animation that is running
+% and the pacing counters. All of it is optional: a snapshot without a table, or with one
+% that is not usable, restores the match and starts these afresh.
+/save-table { % -- dict      while a match is in progress
+  << /match-id match-id /version /version match send /seed play-seed
+     /strategies [ 0 1 nseats 1 sub {
+       seats exch 2 copy known { get } { pop pop << >> } ifelse
+       dup /strategy null gd-get bg-strategy-save dup null eq { exch pop }
+       { exch /strategy-id get 2 dict dup /id 4 -1 roll put dup /state 4 -1 roll put } ifelse
+     } for ]
+     /queue queue /current qe-cur /age qe-age
+     /before qe-cur null ne { qe-before } { queue length 0 gt { shown-obs } { null } ifelse } ifelse
+     /think think /chance-wait chance-wait >>
+} def
+
+/count-ok? { % any -- bool      a small count: a pacing counter, an age
+  dup type /integertype eq { dup -1000 ge exch 1000 le and } { pop false } ifelse
+} def
+
+/entry-ok? { % any -- bool      a queue entry as enqueue makes it
+  dup type /dicttype eq {
+    dup /obs null gd-get type /dicttype eq
+    1 index /public null gd-get type /booleantype eq and
+    1 index /v null gd-get type /integertype eq and
+    1 index /event known and
+    exch /event null gd-get dup null eq { pop } {
+      dup type /dicttype eq { /type null gd-get type /nametype eq and } { pop pop false } ifelse
+    } ifelse
+  } { pop false } ifelse
+} def
+
+/table-usable? { % table match-snapshot -- bool
+  mark 3 1 roll {
+    1 index type /dicttype eq {
+      1 index /match-id null gd-get 1 index /id get bg-equal
+      2 index /version null gd-get 2 index /version get bg-equal and
+      2 index /seed null gd-get type /integertype eq and
+      2 index /strategies null gd-get type /arraytype eq and
+      2 index /think null gd-get count-ok? and
+      2 index /chance-wait null gd-get count-ok? and
+      2 index /age null gd-get count-ok? and
+      2 index /current null gd-get dup null eq { pop } { entry-ok? and } ifelse
+      2 index /queue null gd-get dup type /arraytype eq
+      { { entry-ok? and } forall } { pop pop false } ifelse
+      % something still to show needs the picture it starts from
+      2 index /current null gd-get null ne 3 index /queue [ ] gd-get length 0 gt or
+      { 2 index /before null gd-get type /dicttype eq and } if
+      exch pop exch pop
+    } { pop pop false } ifelse
+  } stopped { cleartomark false } { exch pop } ifelse
+} def
+
+/restore-table { % table --      after bind-seats and attach-board
+  /rt exch def
+  /play-seed rt /seed get def
+  0 1 nseats 1 sub rt /strategies get length 1 sub 2 copy gt { exch } if pop {
+    /rt-n exch def /rt-s rt /strategies get rt-n get def
+    rt-s type /dicttype eq seats rt-n known and {
+      % only to the strategy that wrote it: a persona may have changed its player
+      rt-s /id null gd-get seats rt-n get /strategy-id null gd-get eq
+      { rt-s /state null gd-get seats rt-n get /strategy null gd-get bg-strategy-resume } { false } ifelse
+      not { (restore: strategy state not taken, seat=) rt-n gd-str gd-concat log } if
+    } if
+  } for
+  /think rt /think get def /chance-wait rt /chance-wait get def
+  /queue rt /queue get def
+  rt /before null gd-get type /dicttype eq {
+    /shown-obs rt /before get def
+    shown-obs [ ] /sync pres send
+  } if
+  rt /current null gd-get null ne {
+    % the animation that was running: begun again and taken on to where it was. The
+    % director heard of its event before the save, so it is not told again.
+    /qe-cur rt /current get def /qe-before shown-obs def /shown-obs qe-cur /obs get def
+    /ql queue length 0 eq { user /id get /legal-for match send } { [ ] } ifelse def
+    qe-cur /event get null eq { shown-obs ql /sync pres send } {
+      qe-cur /event get shown-obs ql /on-event pres send
+    } ifelse
+    /qe-age rt /age get 0 2 copy lt { exch } if pop def
+    qe-age { /busy? pres send { /advance board-tl send } { exit } ifelse } repeat
+  } if
+  /board gd.damage
+} def
+
 /restore-match {
   /game-id snap /game-id get def
   game-id /game gd-package { dup /GameDefinition known 1 index /presentation known and dup not { exch pop } if } { false } ifelse {
@@ -745,8 +865,18 @@ gdapp begin
     /match-id snap /match get /id (m-0) gd-get def
     /nseats snap /match get /seats [ null null ] gd-get length def
     bind-seats
+    /play-seed app-seed def
     /queue [ ] def /ended false def /think 30 def /chance-wait 20 def /strikes 0 def /clean-ticks 0 def
     attach-board
+    snap /table null gd-get dup null eq { pop (restore: no table, strategies start afresh) log } {
+      dup snap /match get table-usable? {
+        % data of the right outline can still make a board raise: keep the match all the same
+        mark exch { restore-table } stopped {
+          (restore: table-ignored) log
+          /queue [ ] def /think 30 def /chance-wait 20 def sync-board
+        } if cleartomark
+      } { pop (restore: table-ignored) log } ifelse
+    } ifelse
     (restore ) snap /match get snap-digest gd-concat ( room=) gd-concat room-id gd-concat
     ( cast=) gd-concat cast { /id get gd-concat (,) gd-concat } forall
     ( transcript=) gd-concat snap /transcript [ ] gd-get length gd-str gd-concat log
@@ -767,6 +897,7 @@ gdapp begin
 /app-tick { % n --
   4 min {
     /advance stage send
+    qe-cur null ne { /qe-age qe-age 1 add def } if
     % lib/events.ps contains a failing handler (a click that raised) and keeps a record;
     % say so in the log, or a dead button is silent
     /errors ev send dup length faults-seen gt {
@@ -800,7 +931,7 @@ gdapp begin
 /abandon-match { % reason --
   (match-abandoned id=) match-id gd-concat ( game=) gd-concat game-id gd-str gd-concat ( reason=) gd-concat exch gd-concat log
   /dead-pres pres def
-  /match null def /pres null def /queue [ ] def /ended false def /coach null def /strikes 0 def
+  /match null def /pres null def /queue [ ] def /qe-cur null def /ended false def /coach null def /strikes 0 def
   board-canvas null ne { board-canvas /detach exch send /board-canvas null def } if
   /board gd.damage /board-bg gd.damage
   (That game stopped responding and was closed. Press Games to choose another.) set-status
@@ -864,6 +995,8 @@ gdapp begin
      /game-id game-id
      /match boot-pending { snap null eq { null } { snap /match null gd-get } ifelse } {
        match null eq ended or { null } { /snapshot match send } ifelse } ifelse
+     /table boot-pending { snap null eq { null } { snap /table null gd-get } ifelse } {
+       match null eq ended or { null } { save-table } ifelse } ifelse
      /transcript director null eq { [ ] } { /transcript director send } ifelse >>
 } def
 

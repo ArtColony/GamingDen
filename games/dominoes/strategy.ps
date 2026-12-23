@@ -107,6 +107,11 @@ end % dms
   [ Strategy ] oop-implements
   /init { /rs seed bg-rng-seed store } def
   /choose { //dms begin k-choose end } def
+  % what is kept between two calls: the random stream
+  /snapshot { 1 dict dup /rs rs put } def
+  /resume { % dict -- bool
+    dup /rs known { /rs get dup bg-rng-state? { /rs exch store true } { pop false } ifelse } { pop false } ifelse
+  } def
 classend def
 
 /dm-make-strategy { % style config -- strategy

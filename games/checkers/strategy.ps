@@ -165,6 +165,14 @@ end % ckr
   [ Strategy ] oop-implements
   /init { /rs seed bg-rng-seed store /plan [ ] store } def
   /choose { //ckr begin k-choose end } def
+  % what is kept between two calls: the random stream and the rest of a planned turn
+  /snapshot { 2 dict dup /rs rs put dup /plan plan bg-copy put } def
+  /resume { % dict -- bool
+    dup /rs known 1 index /plan known and {
+      dup /rs get bg-rng-state? 1 index /plan get type /arraytype eq and
+    } { false } ifelse
+    { dup /rs get /rs exch store /plan get /plan exch store true } { pop false } ifelse
+  } def
   /nodes { //ckr /s-nodes get } def          % positions searched by the last plan
   /deepest { //ckr /s-depth get } def        % and how many turns deep it went
 classend def
