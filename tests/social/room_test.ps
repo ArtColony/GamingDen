@@ -218,6 +218,15 @@ t-restart /r (den) t-enter def 20 { h-pump } repeat
 (room:room-den-1) t-log dup length 1 sub get /type get /entered eq (and before its own events) check
 r rm-save h-pump t-kv (rooms/room-den-1) get /pending get length 0 eq (then nothing is pending) check
 
+% the largest events, as many as may wait: all of them survive the quit
+t-restart /r (den) t-enter def h-pump /n0 (room:room-den-1) t-log length def
+/big 3900 string def 0 1 3899 { big exch 97 put } for
+256 { r << /type /big /text big >> rm-log } repeat r rm-save
+/t-later H /h.q get def H /h.q t-later 0 8 getinterval put h-pump
+t-kv (rooms/room-den-1) r /instance get t-copy put
+t-restart /r (den) t-enter def 40 { h-pump } repeat
+(room:room-den-1) t-seqs dup length n0 257 add eq exch t-rising? and (a full queue of the largest events survives a quit) check
+
 % ---- the limits of one event
 /t-deep { << /type /deep /data 1 6 -1 roll { << /d 3 -1 roll >> } repeat >> } def      % n -- event
 /n0 (room:room-den-1) t-log length def

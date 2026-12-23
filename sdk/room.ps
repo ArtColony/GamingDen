@@ -45,8 +45,8 @@
 % it is found events wait in order. /seq always increases, across restarts too; a failed
 % append leaves a gap. Events still waiting at a save are saved in the instance (/pending)
 % and stored by the next session, unless the end of the log is not found yet or the room is
-% not saved. An event is at most 16 KiB by rm-size, counting 6 bytes a character, and at
-% most 10 levels deep. One process at a time may write a database's room logs.
+% not saved. At most 256 wait; more are dropped, and the first drop is logged. An event is
+% at most 8 KiB, counting 2 bytes a character, and /data in it at most 10 levels deep. One process at a time may write a database's room logs.
 %
 % For app.ps: use one handle per room, and rm-leave before entering another. What must
 % survive a quit has to be requested in gd-save (rm-set-match, rm-save), not in gd-unload,
@@ -68,8 +68,8 @@
 /rm-window 8 def                  % appends in flight (the host allows 32 requests in all)
 /rm-window-save 24 def            % the same during rm-save, which may be the last call
 /rm-queue-max 256 def             % events waiting; more are dropped and counted
-/rm-event-max 16384 def           % largest event, by rm-size
-/rm-pending-max 1048576 def       % largest /pending in a saved instance, by rm-size
+/rm-event-max 8192 def            % largest event, by rm-size. A full queue is then at most
+                                  % 2 MiB, so a save (4 MiB) can always carry all of it
 /rm-history-max 100 def
 /rm-logs 16 dict def              % log name -> log state, for the session
 /rm-characters 16 dict def        % the default /characters
@@ -107,12 +107,13 @@
   end gd-call pop
 } bind def
 
-% At most this many bytes when the host encodes it (runtime contract section 6: 4 MiB). An
-% event over the limit would be refused for ever and hold up the ones behind it.
+% At most this many bytes when the host encodes it (runtime contract section 6): a control
+% character takes 6, a quote or a byte that is not UTF-8 takes 2. An event the host cannot
+% take would be refused for ever and hold up the ones behind it.
 /rm-size { % plain-data -- n
   dup type
-  dup /stringtype eq { pop length 6 mul 10 add } {
-    dup /nametype eq { pop gd-str length 6 mul 10 add } {
+  dup /stringtype eq { pop 10 exch { 32 lt { 6 } { 2 } ifelse add } forall } {
+    dup /nametype eq { pop gd-str rm-size } {
       dup /arraytype eq { pop 2 exch { rm-size add 1 add } forall } {
         /dicttype eq { 2 exch { rm-size exch gd-str rm-size add add } forall } { pop 32 } ifelse
       } ifelse
@@ -412,13 +413,9 @@
 % The waiting events, each with the /seq it will be stored under. Those that do get stored
 % after this save are recognised by that /seq when the room is next loaded.
 /rm-pending { % log-state -- [events]
-  3 dict begin
-    /.l exch def /.s .l /next get def /.z 0 def
-    [ .l /queue get {
-        dup /seq .s put /.s .s 1 add def
-        /.z .z 2 index rm-size add def
-        .z rm-pending-max gt { pop exit } if
-      } forall ]
+  2 dict begin
+    /.l exch def /.s .l /next get def
+    [ .l /queue get { dup /seq .s put /.s .s 1 add def } forall ]
   end
 } bind def
 
@@ -525,7 +522,7 @@
         .n /correlation null rm-default
         .n /deterministic .n /type get /game eq rm-default
         /.l .r /instance get rm-log-state def
-        .l /queue get length rm-queue-max lt {
+        .l /queue get length .l /old get length add rm-queue-max lt {
           .l /queue .l /queue get .n rm-append put
         } {
           .l /dropped .l /dropped get 1 add put
