@@ -4,7 +4,8 @@ GamingDen's own merge items; the policy around them is [SDLC.md](../SDLC.md).
 
 ## Before merge
 
-1. `ci-ok` is green on the head commit, and the independent review is clean.
+1. `ci-ok` is green on the head commit, and the independent review is clean and covers that
+   commit.
 2. The suites that [testing.md](testing.md) ("What a change must run") names for the
    changed paths were run, and the pull request says which and with what result.
 3. A visible change (board, room, character, interface, diagram, film) has a picture in

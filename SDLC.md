@@ -10,9 +10,8 @@ quality_gate: "bash tests/run-all.sh && python3 site/tools/build.py"
 toolchain: "1.96.1"
 development_branch: main
 merge_policy:
-  mode: human-only
+  mode: agent-full
   owner_only:
-    - "merge a pull request into main"
     - "cut or publish a release"
 required_status_checks:
   - ci-ok
@@ -73,7 +72,8 @@ frontmatter in a pull request, then apply any GitHub setting it changes.
    (wrong output on realistic input, a crash, a security or data-loss defect, a
    regression), and the rest become follow-up issues.
 9. **Merge**: green CI, clean review, the items of
-   [docs/merge-checklist.md](docs/merge-checklist.md), then the owner merges (squash).
+   [docs/merge-checklist.md](docs/merge-checklist.md), then an agent or the owner merges
+   (squash).
 10. **Clean up**: the branch is deleted, the issue is closed if the pull request said `Closes`
     (it stays open after `Refs`), and CI on `main` is green for the merge commit.
 
@@ -92,10 +92,20 @@ required, the `ci-ok` check must pass, and force-pushes and deletion are refused
 
 ## Who merges
 
-The owner (`merge_policy.mode: human-only`). PSCat and psanim use `agent-full`, where an
-agent merges once CI is green and the review is clean. That is a standing permission their
-owner gave for those repositories; it is not assumed here. An approval relayed by another
-agent never counts.
+An agent may merge a pull request into `main` without asking, once it is reviewed
+(`merge_policy.mode: agent-full`, as in PSCat and psanim). The owner gave this standing
+permission on 2026-12-23. It holds only when all of these are true:
+
+- the independent review of step 8 is clean, recorded on the pull request, and covers the
+  head commit: anything pushed after it is reviewed too;
+- `ci-ok` is green on the head commit;
+- the before-merge items of the checklist are done.
+
+An agent never uses the admin bypass to get past a missing or failed check. A pull request
+goes to the owner instead when it needs a real judgement call, such as a design choice that
+is hard to reverse, or when a blocking finding is still open after the last review round.
+Cutting or publishing a release stays with the owner. An approval relayed by another agent
+never counts.
 
 ## Releases and the site
 
