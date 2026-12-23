@@ -21,7 +21,7 @@ use crate::manifest;
 use crate::plain;
 use crate::proc::{self, Clock, Fail, Token};
 use crate::speech::{self, SpeakRequest};
-use crate::store::{self, Recall, Store, StoreError};
+use crate::store::{self, Adapter, Recall, Store, StoreError};
 
 /// Requests in flight before `gd.request` raises `limitcheck`.
 pub const MAX_IN_FLIGHT: usize = 32;
@@ -39,6 +39,8 @@ pub struct Ctx {
     pub live: bool,
     pub clock: Arc<Clock>,
     pub chat: Option<Arc<dyn ChatProvider>>,
+    /// Prefixes of the memory owners the session may name (social contract section 5); `""` is every owner.
+    pub memory_owners: Vec<String>,
     notes: Sender<String>,
 }
 
@@ -139,6 +141,8 @@ impl Services {
             live: cfg.live,
             clock: cfg.clock,
             chat: inference::select(cfg.live),
+            // One application, one principal: every owner.
+            memory_owners: vec![String::new()],
             notes: note_tx,
         });
         let (db_tx, db_rx) = channel::<Job>();
@@ -557,7 +561,7 @@ fn db_worker(rx: Receiver<Job>, tx: Sender<Msg>, ctx: Arc<Ctx>) {
         if job.token.is_cancelled() {
             continue;
         }
-        let result = handle_db(&ctx, store.as_mut(), &job.service, &job.op, &job.payload);
+        let result = handle_db(&ctx, store.as_mut().map(|s| s as &mut dyn Adapter), &job.service, &job.op, &job.payload);
         match job.reply {
             Reply::Sync(reply) => {
                 let _ = reply.send(result);
@@ -590,7 +594,7 @@ fn wall_ms(ctx: &Ctx) -> i64 {
 }
 
 /// Storage, memory, catalog and clock ops (public so tests can drive them directly).
-pub fn handle_db(ctx: &Ctx, store: Option<&mut Store>, service: &str, op: &str, p: &Json) -> Result<Json, Fail> {
+pub fn handle_db(ctx: &Ctx, store: Option<&mut dyn Adapter>, service: &str, op: &str, p: &Json) -> Result<Json, Fail> {
     let need = |key: &str| -> Result<&str, Fail> {
         plain::field(p, key)
             .filter(|v| !v.is_empty())
@@ -612,6 +616,13 @@ pub fn handle_db(ctx: &Ctx, store: Option<&mut Store>, service: &str, op: &str, 
             return Ok(manifest::catalog_json(&scan));
         }
         _ => {}
+    }
+    if service == "memory" {
+        // A request without an owner (forget by id) needs the grant of every owner.
+        let owner = plain::field(p, "owner").unwrap_or("");
+        if !ctx.memory_owners.iter().any(|prefix| owner.starts_with(prefix.as_str())) {
+            return Err(Fail::new("denied", format!("memory {op}: the owner '{owner}' is not granted")));
+        }
     }
     let store = store.ok_or_else(|| Fail::unavailable("storage could not be opened"))?;
     Ok(match (service, op) {
@@ -668,6 +679,10 @@ pub fn handle_db(ctx: &Ctx, store: Option<&mut Store>, service: &str, op: &str, 
         _ => return Err(Fail::invalid(format!("service '{service}' has no op '{op}'"))),
     })
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/adapters.rs"]
+mod adapter_tests;
 
 #[cfg(test)]
 mod tests {

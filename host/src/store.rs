@@ -38,6 +38,12 @@ impl From<plain::PlainError> for StoreError {
 
 type Result<T> = std::result::Result<T, StoreError>;
 
+/// Encode a value that can be read back: reading refuses what is nested too deep.
+fn encode(value: &Json) -> Result<String> {
+    plain::check_depth(value, 0)?;
+    Ok(plain::encode_json(value)?)
+}
+
 const SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS kv (
   ns TEXT NOT NULL, key TEXT NOT NULL, json TEXT NOT NULL, at INTEGER NOT NULL,
@@ -92,91 +98,37 @@ pub struct Recall<'a> {
     pub limit: usize,
 }
 
-impl Store {
-    pub fn open(path: &Path) -> Result<Store> {
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)
-                .map_err(|e| StoreError::Failed(format!("{}: {e}", dir.display())))?;
-        }
-        let conn = Connection::open(path)?;
-        let _ = conn.pragma_update(None, "journal_mode", "WAL");
-        Store::init(conn)
-    }
+/// A storage and memory implementation, as the service ops see it. What every
+/// adapter must do is asserted by `host/tests/unit/adapters.rs`
+/// (docs/architecture/AGORA-MIGRATION.md section 5).
+pub trait Adapter {
+    fn put(&self, ns: &str, key: &str, value: &Json) -> Result<()>;
+    fn get(&self, ns: &str, key: &str) -> Result<Option<Json>>;
+    fn append(&mut self, log: &str, record: &Json) -> Result<i64>;
+    fn read(&self, log: &str, from: i64, limit: usize) -> Result<Vec<Json>>;
+    fn remember(&self, record: &Json, now_ms: i64) -> Result<i64>;
+    fn recall(&self, q: &Recall<'_>, now_ms: i64) -> Result<Vec<Json>>;
+    fn list(&self, owner: Option<&str>, kind: Option<&str>) -> Result<Vec<Json>>;
+    fn forget_id(&self, id: i64, owner: Option<&str>) -> Result<usize>;
+    fn forget_owner(&self, owner: &str) -> Result<usize>;
+    /// Take an exported record under its own id; again is a no-op. Test-only
+    /// until there is an import command (work item GD-42).
+    #[cfg(test)]
+    fn import(&self, record: &Json) -> Result<()>;
+}
 
-    pub fn in_memory() -> Result<Store> {
-        Store::init(Connection::open_in_memory()?)
-    }
+/// A checked memory record: the fields adapters index, and the encoded record.
+pub(crate) struct Memory<'a> {
+    pub owner: &'a str,
+    pub kind: &'a str,
+    pub subject: &'a str,
+    pub text: &'a str,
+    pub importance: f64,
+    pub json: String,
+}
 
-    fn init(conn: Connection) -> Result<Store> {
-        conn.busy_timeout(std::time::Duration::from_secs(3))?;
-        conn.execute_batch(SCHEMA)?;
-        Ok(Store { conn })
-    }
-
-    // --- key/value -------------------------------------------------------
-
-    pub fn put(&self, ns: &str, key: &str, value: &Json) -> Result<()> {
-        let text = plain::encode_json(value)?;
-        self.conn.execute(
-            "INSERT INTO kv (ns, key, json, at) VALUES (?1, ?2, ?3, ?4)
-             ON CONFLICT (ns, key) DO UPDATE SET json = excluded.json, at = excluded.at",
-            params![ns, key, text, epoch_ms()],
-        )?;
-        Ok(())
-    }
-
-    pub fn get(&self, ns: &str, key: &str) -> Result<Option<Json>> {
-        let text: Option<String> = self
-            .conn
-            .query_row("SELECT json FROM kv WHERE ns = ?1 AND key = ?2", params![ns, key], |r| r.get(0))
-            .optional()?;
-        match text {
-            None => Ok(None),
-            Some(t) => Ok(Some(plain::decode_json(&t)?)),
-        }
-    }
-
-    pub fn delete(&self, ns: &str, key: &str) -> Result<usize> {
-        Ok(self.conn.execute("DELETE FROM kv WHERE ns = ?1 AND key = ?2", params![ns, key])?)
-    }
-
-    // --- append-only logs --------------------------------------------------
-
-    /// Append a record; returns its sequence number (1-based per log).
-    pub fn append(&mut self, log: &str, record: &Json) -> Result<i64> {
-        let text = plain::encode_json(record)?;
-        let tx = self.conn.transaction()?;
-        let seq: i64 = tx.query_row(
-            "SELECT COALESCE(MAX(seq), 0) + 1 FROM logs WHERE log = ?1",
-            params![log],
-            |r| r.get(0),
-        )?;
-        tx.execute(
-            "INSERT INTO logs (log, seq, json, at) VALUES (?1, ?2, ?3, ?4)",
-            params![log, seq, text, epoch_ms()],
-        )?;
-        tx.commit()?;
-        Ok(seq)
-    }
-
-    /// Records with `seq >= from`, oldest first, at most `limit`.
-    pub fn read(&self, log: &str, from: i64, limit: usize) -> Result<Vec<Json>> {
-        let mut stmt = self
-            .conn
-            .prepare("SELECT json FROM logs WHERE log = ?1 AND seq >= ?2 ORDER BY seq LIMIT ?3")?;
-        let rows = stmt.query_map(params![log, from, limit as i64], |r| r.get::<_, String>(0))?;
-        let mut out = vec![];
-        for row in rows {
-            out.push(plain::decode_json(&row?)?);
-        }
-        Ok(out)
-    }
-
-    // --- memory --------------------------------------------------------------
-
-    /// Store a memory record (docs/contracts/social.md section 5). A record
-    /// whose `/id` names an existing memory of the same owner replaces it.
-    pub fn remember(&self, record: &Json, now_ms: i64) -> Result<i64> {
+impl<'a> Memory<'a> {
+    pub(crate) fn check(record: &'a Json, now_ms: i64) -> Result<Memory<'a>> {
         let obj = record
             .as_object()
             .ok_or_else(|| StoreError::Invalid("a memory record must be a dict".into()))?;
@@ -207,12 +159,120 @@ impl Store {
         if !stored.get("created").is_some_and(Json::is_string) {
             stored.insert("created".into(), Json::String(iso_local(now_ms / 1000)));
         }
-        let text_json = plain::encode_json(&Json::Object(stored))?;
+        let json = encode(&Json::Object(stored))?;
+        Ok(Memory { owner, kind, subject, text, importance, json })
+    }
+}
+
+impl Store {
+    pub fn open(path: &Path) -> Result<Store> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)
+                .map_err(|e| StoreError::Failed(format!("{}: {e}", dir.display())))?;
+        }
+        let conn = Connection::open(path)?;
+        let _ = conn.pragma_update(None, "journal_mode", "WAL");
+        Store::init(conn)
+    }
+
+    pub fn in_memory() -> Result<Store> {
+        Store::init(Connection::open_in_memory()?)
+    }
+
+    fn init(conn: Connection) -> Result<Store> {
+        conn.busy_timeout(std::time::Duration::from_secs(3))?;
+        conn.execute_batch(SCHEMA)?;
+        Ok(Store { conn })
+    }
+
+    pub fn delete(&self, ns: &str, key: &str) -> Result<usize> {
+        Ok(self.conn.execute("DELETE FROM kv WHERE ns = ?1 AND key = ?2", params![ns, key])?)
+    }
+
+    fn finish_record(&self, id: i64, record: &str) -> Result<Json> {
+        let mut j = plain::decode_json(record)?;
+        if let Some(m) = j.as_object_mut() {
+            m.insert("id".into(), Json::from(id));
+        }
+        Ok(j)
+    }
+
+    pub fn get_memory(&self, id: i64) -> Result<Option<Json>> {
+        let record: Option<String> = self
+            .conn
+            .query_row("SELECT record FROM memories WHERE id = ?1", params![id], |r| r.get(0))
+            .optional()?;
+        record.map(|r| self.finish_record(id, &r)).transpose()
+    }
+}
+
+impl Adapter for Store {
+    // --- key/value -------------------------------------------------------
+
+    fn put(&self, ns: &str, key: &str, value: &Json) -> Result<()> {
+        let text = encode(value)?;
+        self.conn.execute(
+            "INSERT INTO kv (ns, key, json, at) VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT (ns, key) DO UPDATE SET json = excluded.json, at = excluded.at",
+            params![ns, key, text, epoch_ms()],
+        )?;
+        Ok(())
+    }
+
+    fn get(&self, ns: &str, key: &str) -> Result<Option<Json>> {
+        let text: Option<String> = self
+            .conn
+            .query_row("SELECT json FROM kv WHERE ns = ?1 AND key = ?2", params![ns, key], |r| r.get(0))
+            .optional()?;
+        match text {
+            None => Ok(None),
+            Some(t) => Ok(Some(plain::decode_json(&t)?)),
+        }
+    }
+
+    // --- append-only logs --------------------------------------------------
+
+    /// Append a record; returns its sequence number (1-based per log).
+    fn append(&mut self, log: &str, record: &Json) -> Result<i64> {
+        let text = encode(record)?;
+        let tx = self.conn.transaction()?;
+        let seq: i64 = tx.query_row(
+            "SELECT COALESCE(MAX(seq), 0) + 1 FROM logs WHERE log = ?1",
+            params![log],
+            |r| r.get(0),
+        )?;
+        tx.execute(
+            "INSERT INTO logs (log, seq, json, at) VALUES (?1, ?2, ?3, ?4)",
+            params![log, seq, text, epoch_ms()],
+        )?;
+        tx.commit()?;
+        Ok(seq)
+    }
+
+    /// Records with `seq >= from`, oldest first, at most `limit`.
+    fn read(&self, log: &str, from: i64, limit: usize) -> Result<Vec<Json>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT json FROM logs WHERE log = ?1 AND seq >= ?2 ORDER BY seq LIMIT ?3")?;
+        let rows = stmt.query_map(params![log, from, limit as i64], |r| r.get::<_, String>(0))?;
+        let mut out = vec![];
+        for row in rows {
+            out.push(plain::decode_json(&row?)?);
+        }
+        Ok(out)
+    }
+
+    // --- memory --------------------------------------------------------------
+
+    /// Store a memory record (docs/contracts/social.md section 5). A record
+    /// whose `/id` names an existing memory of the same owner replaces it.
+    fn remember(&self, record: &Json, now_ms: i64) -> Result<i64> {
+        let Memory { owner, kind, subject, text, importance, json } = Memory::check(record, now_ms)?;
         if let Some(id) = record.get("id").and_then(Json::as_i64) {
             let n = self.conn.execute(
                 "UPDATE memories SET kind = ?1, subject = ?2, text = ?3, importance = ?4, record = ?5
                  WHERE id = ?6 AND owner = ?7",
-                params![kind, subject, text, importance, text_json, id, owner],
+                params![kind, subject, text, importance, json, id, owner],
             )?;
             if n == 1 {
                 return Ok(id);
@@ -221,7 +281,7 @@ impl Store {
         self.conn.execute(
             "INSERT INTO memories (owner, kind, subject, text, importance, created_ms, record)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![owner, kind, subject, text, importance, now_ms, text_json],
+            params![owner, kind, subject, text, importance, now_ms, json],
         )?;
         Ok(self.conn.last_insert_rowid())
     }
@@ -229,7 +289,7 @@ impl Store {
     /// Ranked recall. With a query: full-text match (bm25) combined with
     /// importance and recency. With an empty query: importance and recency.
     /// Always filtered by owner; optionally by kinds and subject.
-    pub fn recall(&self, q: &Recall<'_>, now_ms: i64) -> Result<Vec<Json>> {
+    fn recall(&self, q: &Recall<'_>, now_ms: i64) -> Result<Vec<Json>> {
         if q.owner.is_empty() {
             return Err(StoreError::Invalid("recall needs /owner".into()));
         }
@@ -301,16 +361,8 @@ impl Store {
             .collect()
     }
 
-    fn finish_record(&self, id: i64, record: &str) -> Result<Json> {
-        let mut j = plain::decode_json(record)?;
-        if let Some(m) = j.as_object_mut() {
-            m.insert("id".into(), Json::from(id));
-        }
-        Ok(j)
-    }
-
     /// Every memory of an owner (or of everyone, for the CLI), newest first.
-    pub fn list(&self, owner: Option<&str>, kind: Option<&str>) -> Result<Vec<Json>> {
+    fn list(&self, owner: Option<&str>, kind: Option<&str>) -> Result<Vec<Json>> {
         let mut stmt = self.conn.prepare(
             "SELECT id, record FROM memories
              WHERE (?1 IS NULL OR owner = ?1) AND (?2 IS NULL OR kind = ?2) ORDER BY id DESC",
@@ -324,16 +376,8 @@ impl Store {
         Ok(out)
     }
 
-    pub fn get_memory(&self, id: i64) -> Result<Option<Json>> {
-        let record: Option<String> = self
-            .conn
-            .query_row("SELECT record FROM memories WHERE id = ?1", params![id], |r| r.get(0))
-            .optional()?;
-        record.map(|r| self.finish_record(id, &r)).transpose()
-    }
-
     /// Delete one memory (optionally only if it belongs to `owner`).
-    pub fn forget_id(&self, id: i64, owner: Option<&str>) -> Result<usize> {
+    fn forget_id(&self, id: i64, owner: Option<&str>) -> Result<usize> {
         Ok(self.conn.execute(
             "DELETE FROM memories WHERE id = ?1 AND (?2 IS NULL OR owner = ?2)",
             params![id, owner],
@@ -341,10 +385,27 @@ impl Store {
     }
 
     /// Delete every memory of an owner.
-    pub fn forget_owner(&self, owner: &str) -> Result<usize> {
+    fn forget_owner(&self, owner: &str) -> Result<usize> {
         Ok(self.conn.execute("DELETE FROM memories WHERE owner = ?1", params![owner])?)
     }
 
+    #[cfg(test)]
+    fn import(&self, record: &Json) -> Result<()> {
+        // Claim the id, then let `remember` replace the empty row.
+        self.conn.execute(
+            "INSERT OR IGNORE INTO memories (id, owner, kind, subject, text, importance, created_ms, record)
+             VALUES (?1, ?2, '', '', '', 0, 1000 * COALESCE(strftime('%s', ?3, 'utc'), 0), '')",
+            params![record["id"].as_i64(), plain::field(record, "owner"), plain::field(record, "created")],
+        )?;
+        let owner = self.conn.query_row("SELECT owner FROM memories WHERE id = ?1", params![record["id"].as_i64()], |r| r.get::<_, String>(0))?;
+        if Some(owner.as_str()) != plain::field(record, "owner") {
+            return Err(StoreError::Failed("the id belongs to another owner".into()));
+        }
+        self.remember(record, 0).map(|_| ())
+    }
+}
+
+impl Store {
     /// Correct a memory in place (the user's `gdhost memory edit`).
     pub fn edit(
         &self,
@@ -382,17 +443,21 @@ const STOP: [&str; 28] = [
     "you", "he", "she", "we", "they", "do", "did", "that", "this", "for", "with", "be",
 ];
 
-/// A safe FTS5 query: the query's words, quoted and OR-ed. `None` when it has no usable word.
-fn fts_query(query: &str) -> Option<String> {
+/// The words of a query that recall looks for.
+pub(crate) fn query_words(query: &str) -> Vec<String> {
     let mut seen = std::collections::BTreeSet::new();
-    let words: Vec<String> = query
+    query
         .split(|c: char| !c.is_alphanumeric())
         .map(|w| w.to_lowercase())
         .filter(|w| w.chars().count() >= 2 && !STOP.contains(&w.as_str()))
         .filter(|w| seen.insert(w.clone()))
         .take(24)
-        .map(|w| format!("\"{w}\""))
-        .collect();
+        .collect()
+}
+
+/// A safe FTS5 query: the query's words, quoted and OR-ed. `None` when it has no usable word.
+fn fts_query(query: &str) -> Option<String> {
+    let words: Vec<String> = query_words(query).iter().map(|w| format!("\"{w}\"")).collect();
     (!words.is_empty()).then(|| words.join(" OR "))
 }
 

@@ -227,24 +227,24 @@ responder. The adapter names above were read in `host/src/inference.rs` and
 `host/src/speech.rs` on 2026-12-22; whether each is verified is recorded in
 [../STATUS.md](../STATUS.md).
 
-Not yet present: a second `storage` or `memory` adapter in the host (work item GD-21).
-Until it exists, adapter substitution is demonstrated for inference and speech and for
-the whole boundary (stand-ins, harness), but **not** for durable storage.
+`storage` and `memory` have two adapters behind the `Adapter` trait of
+`host/src/store.rs`: SQLite, which `gdhost` always uses, and a JSON file with a linear-scan
+recall, which exists only in the host's tests. Both are durable. The second one is there to
+prove that the service ops do not depend on SQLite; nothing selects it at run time.
 
 ### What a second storage or memory adapter test must assert
 
-A second `storage` adapter (for example in-memory, or a directory of JSON files) and a
-second `memory` adapter (for example a linear scan without FTS) are the cheapest proof
-that application code does not depend on SQLite. The shared test, run once per adapter,
-asserts:
+The shared test is `host/tests/unit/adapters.rs` (`cd host && cargo test adapter`):
+one body, run once per adapter through the service ops. A new adapter is added to it by
+one more `#[test]` that names how to open it. It asserts:
 
 1. `put` then `get` returns a value that is deeply equal, including the distinction
    between a name and a string (`{"$n":"x"}` encoding, runtime §6), integers versus
    reals, `null`, empty arrays and empty dicts.
 2. `get` of a missing key returns `null`, not an error.
-3. `append` returns strictly increasing sequence numbers per log starting from a
-   documented first value; `read /from /limit` returns records in order and honours both
-   bounds; two logs do not share a counter.
+3. `append` returns strictly increasing sequence numbers per log, starting from 1;
+   `read /from /limit` returns records in order and honours both bounds; two logs do not
+   share a counter.
 4. Values survive a host restart (durable adapters) or are documented as volatile.
 5. A value over 4 MiB encoded or deeper than 16 levels is refused with `/invalid` and
    nothing is stored.
@@ -261,6 +261,18 @@ asserts:
     adapter B, restore, and `Match /replay` equals the stored state.
 
 Items 9 and 10 are the migration test of section 2 in miniature.
+
+What the test does not show:
+
+- **Item 5:** this is the adapter's answer. `gd.request` counts the whole request first, so
+  from PostScript a value that is too deep or too big raises `limitcheck` and never gets
+  there; the request and payload dicts use two of the 16 levels.
+- **Item 6:** the host checks `/owner` against `memory_owners` in `services::Ctx`, but
+  `gdhost` grants every owner, because the application is one principal in v1 (social §5).
+- **Item 7:** SQLite also stems, so "double" finds a record that holds only "doubling"; the
+  JSON file does not. The test uses words whose other forms are not in the records.
+- **Item 9:** import is an adapter function compiled for tests only. The command is work
+  item GD-42.
 
 ## 6. Dependency order across both projects
 

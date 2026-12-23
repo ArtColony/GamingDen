@@ -9,7 +9,7 @@ use crate::headless::{self, Driver};
 use crate::manifest;
 use crate::plain;
 use crate::runtime::{Options, Runtime};
-use crate::store::Store;
+use crate::store::{Adapter, Store};
 
 pub const USAGE: &str = "\
 gdhost: the native host for GamingDen (docs/contracts/runtime.md)
