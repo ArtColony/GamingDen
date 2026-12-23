@@ -148,8 +148,10 @@ RoomInstance (plain data, storage ns `rooms`, key = its id `(room-<definition>-1
 `/schema /id /definition /definition-version /name /members [participant ids] /permissions
 << id [/play /chat /admin] >> /residents [character ids] /installed-games [ids] /theme
 /active-match (what `Match /snapshot` returns, or null) /seating << seat participant-id >>
-/spectators [ids] /history [<< /at /what ... >>] /visits n /last-seq n`. `/last-seq` is a
-hint of where the room log ends; the log itself decides.
+/spectators [ids] /history [<< /at /what ... >>] /visits n /last-seq n /pending [RoomEvents]`. `/last-seq` is a
+hint of where the room log ends; the log itself decides. `/pending` holds the events that
+were waiting to be appended at the save; the next session appends those whose `/seq` is
+past the end of the log.
 
 Entering loads the instance, or creates it from the manifest when none is stored. A stored
 instance of the wrong shape or of a newer `/schema` is refused: the caller gets a working

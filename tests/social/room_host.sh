@@ -50,6 +50,13 @@ last=t; run t data --set room=terrace
 is "host: the Terrace is another room with the same Sophia" "$(line t)" "room room-terrace-1 status=new reason=none visits=1 seat=nobody match=none residents=1 matches=0"
 is "host: and a log of its own" "$(db data 'seqs("terrace")')" "[1, 2]"
 
+last=q; run q quit --set burst=yes; run q quit; run q quit
+is "host: 101 events logged in the quit itself: the next session stores what was left" \
+  "$(db quit '[r["type"]["$n"] for r in log("den")] == ["entered"] + ["late"]*100 + ["said","entered","said","entered","said"] and seqs("den") == list(range(1, 107))')" True
+last=l; run l limits --set limits=yes
+is "host: the deepest and the largest event are stored, a deeper one is refused, nothing is held up" \
+  "$(db limits '[r["type"]["$n"] for r in log("den")]')" "['entered', 'deep', 'large', 'said']"
+
 n=104
 refuse() { # NAME TEXT STATUS REASON-REGEX
   store data "$2"; last=r; run r data

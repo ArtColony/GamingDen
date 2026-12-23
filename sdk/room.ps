@@ -43,7 +43,10 @@
 % The log. /seq is inside the record because storage read returns records only. The end of
 % the log is looked for once per session, from the hint /last-seq in the instance; until
 % it is found events wait in order. /seq always increases, across restarts too; a failed
-% append leaves a gap. One process at a time may write a database's room logs.
+% append leaves a gap. Events still waiting at a save are saved in the instance (/pending)
+% and stored by the next session, unless the end of the log is not found yet or the room is
+% not saved. An event is at most 16 KiB by rm-size, counting 6 bytes a character, and at
+% most 10 levels deep. One process at a time may write a database's room logs.
 %
 % For app.ps: use one handle per room, and rm-leave before entering another. What must
 % survive a quit has to be requested in gd-save (rm-set-match, rm-save), not in gd-unload,
@@ -65,6 +68,8 @@
 /rm-window 8 def                  % appends in flight (the host allows 32 requests in all)
 /rm-window-save 24 def            % the same during rm-save, which may be the last call
 /rm-queue-max 256 def             % events waiting; more are dropped and counted
+/rm-event-max 16384 def           % largest event, by rm-size
+/rm-pending-max 1048576 def       % largest /pending in a saved instance, by rm-size
 /rm-history-max 100 def
 /rm-logs 16 dict def              % log name -> log state, for the session
 /rm-characters 16 dict def        % the default /characters
@@ -100,6 +105,19 @@
     /.pr exch def /.k exch def /.n exch def
     /storage /get << /ns .n /key .k >> rm-timeout /.pr load
   end gd-call pop
+} bind def
+
+% At most this many bytes when the host encodes it (runtime contract section 6: 4 MiB). An
+% event over the limit would be refused for ever and hold up the ones behind it.
+/rm-size { % plain-data -- n
+  dup type
+  dup /stringtype eq { pop length 6 mul 10 add } {
+    dup /nametype eq { pop gd-str length 6 mul 10 add } {
+      dup /arraytype eq { pop 2 exch { rm-size add 1 add } forall } {
+        /dicttype eq { 2 exch { rm-size exch gd-str rm-size add add } forall } { pop 32 } ifelse
+      } ifelse
+    } ifelse
+  } ifelse
 } bind def
 
 % Like gd-call, but says at once when the host refused the request (not granted, or too many
@@ -140,6 +158,7 @@
       /history [ ]
       /visits 0
       /last-seq 0
+      /pending [ ]
     >>
   end
 } bind def
@@ -169,6 +188,7 @@
   1 index /active-match get type dup /dicttype eq exch /nulltype eq or and
   1 index /history get dup type /arraytype eq { true exch { type /dicttype eq and } forall } { pop false } ifelse and
   1 index /visits get rm-count? and
+  1 index /pending [ ] gd-get dup type /arraytype eq { true exch { /seq get rm-count? and } forall } { pop false } ifelse and
   exch /last-seq 0 gd-get rm-count? and
 } bind def
 
@@ -319,6 +339,7 @@
     1 index /persona get type dup /nametype eq exch /stringtype eq or and
     1 index /name get type /stringtype eq and
     1 index /persona-version (0.0.0) gd-get type /stringtype eq and
+    1 index /named false gd-get type /booleantype eq and
     1 index /migrations [ ] gd-get type /arraytype eq and
     1 index /relationships << >> gd-get dup type /dicttype eq { true exch { exch pop type /dicttype eq and } forall } { pop false } ifelse and
     exch /stats << >> gd-get dup type /dicttype eq { /matches 0 gd-get type /integertype eq } { pop false } ifelse and
@@ -343,11 +364,17 @@
       } ifelse
       /.def null def
       .p null ne { .p /persona gd-package { /PersonaDefinition null gd-get /.def exch def } if } if
-      .def null eq { (no persona for resident ) .id gd-concat rm-say } {
-        .x null eq {
-          /.x .def null .n ch-new-n def
-          .keep { .x ch-save } if
-        } { /.x .x .def ch-migrate def } ifelse
+      % the definition is a package's own data and may be anything, so this may raise
+      /.depth countdictstack def
+      mark {
+        .x null eq { .def null .n ch-new-n } { .x .def ch-migrate } ifelse
+        dup /id get .id ne { stop } if
+      } stopped {
+        { countdictstack .depth le { exit } if end } loop
+        cleartomark (no usable persona for resident ) .id gd-concat rm-say
+      } {
+        /.x exch def pop
+        .keep { .x ch-save } if
         .c .x rm-resident-add
       } ifelse
     } ifelse
@@ -368,7 +395,10 @@
       2 dict begin
         /.i exch /instance get def
         /.l .i rm-log-state def
-        .l /next get null ne { .i /last-seq .l /next get 1 sub put } if
+        .l /next get null ne {
+          .i /last-seq .l /next get 1 sub put
+          .i /pending .l rm-pending put
+        } if
         .l                                   % the instance first: it matters more than an event
         /storage /put << /ns rm-ns /key .i /id get /value .i >>
       end
@@ -377,6 +407,19 @@
       rm-window-save rm-pump
     } { /instance get rm-log-state rm-window-save rm-pump } ifelse
   } { pop } ifelse
+} bind def
+
+% The waiting events, each with the /seq it will be stored under. Those that do get stored
+% after this save are recognised by that /seq when the room is next loaded.
+/rm-pending { % log-state -- [events]
+  3 dict begin
+    /.l exch def /.s .l /next get def /.z 0 def
+    [ .l /queue get {
+        dup /seq .s put /.s .s 1 add def
+        /.z .z 2 index rm-size add def
+        .z rm-pending-max gt { pop exit } if
+      } forall ]
+  end
 } bind def
 
 /rm-replace { % room --
@@ -400,8 +443,8 @@
 /rm-match { /instance get /active-match get } bind def
 
 /rm-set-match { % room snapshot-or-null --
-  % it is stored one level down in the instance, so it may be one level less deep
-  dup type dup /dicttype eq exch /nulltype eq or { dup 2 mem-plain-at } { false } ifelse {
+  % 4: how deep it is in the request that stores it (request, payload, instance, match)
+  dup type dup /dicttype eq exch /nulltype eq or { dup 4 mem-plain-at } { false } ifelse {
     exch /instance get exch /active-match exch put
   } { pop pop (rm-set-match: not a plain snapshot, ignored) rm-say } ifelse
 } bind def
@@ -432,7 +475,7 @@
 /rm-history { % room dict --
   4 dict begin
     /.h exch def /.r exch def /.i .r /instance get def
-    .h 3 mem-plain-at {
+    .h 5 mem-plain-at {
       /.n .h length 1 add dict def
       .h { .n 3 1 roll put } forall
       .n /at known not { .n /at .r rm-now put } if
@@ -454,6 +497,7 @@
         /next null                 % the /seq of the next append; null: end not found yet
         /hint .i /last-seq 0 gd-get
         /probing false /from 0 /low 0 /high null /step 1 /last null
+        /old .i /pending [ ] gd-get    % left waiting by the process before
         /queue [ ] /flying 0 /dropped 0
       >> put
     } if
@@ -469,7 +513,9 @@
   1 index (rm-log) rm-open? not { pop pop } {
     4 dict begin
       /.e exch def /.r exch def
-      .e type /dicttype eq { .e /type known { .e 1 mem-plain-at } { false } ifelse } { false } ifelse {
+      .e type /dicttype eq {
+        .e /type known { .e 5 mem-plain-at { .e rm-size rm-event-max le } { false } ifelse } { false } ifelse
+      } { false } ifelse {
         /.n .e length 8 add dict def
         .e { .n 3 1 roll put } forall
         .n /room .r /instance get /id get put
@@ -486,7 +532,7 @@
           .l /dropped get 1 eq { .l /name get (: too many events waiting, dropping) gd-concat rm-say } if
         } ifelse
         .l rm-window rm-pump
-      } { (rm-log: an event is a plain dict with /type; ignored) rm-say } ifelse
+      } { (rm-log: an event is a small plain dict with /type; ignored) rm-say } ifelse
     end
   } ifelse
 } bind def
@@ -551,7 +597,7 @@
 } bind def
 
 /rm-probed { % event log-state --
-  5 dict begin
+  6 dict begin
     /.l exch def /.e exch def /.next null def /.p .l /from get def
     .e /ok get { .e /payload null gd-get type /arraytype eq } { false } ifelse not {
       % the events keep waiting (at most rm-queue-max); the next rm-log looks again
@@ -569,6 +615,9 @@
         .l /low get
         .l /last get dup type /dicttype eq { /seq 0 gd-get } { pop 0 } ifelse
         dup rm-count? not { pop 0 } if max
+        /.end 1 index def
+        .l /queue [ .l /old get { dup /seq get .end le { pop } if } forall .l /queue get aload pop ] put
+        .l /old [ ] put
         .l /hint get max
         1 add .l exch /next exch put
         .l /probing false put

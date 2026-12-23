@@ -207,6 +207,24 @@ calls n1 1 add eq r null ne and { r /status get /unavailable eq r /residents get
 /t-refuse false def r << /type /go >> rm-log h-pump
 (room:room-den-1) t-seqs dup length n0 2 add eq exch t-rising? and (and the log goes on once requests are taken) check
 
+% ---- a quit with events still waiting: the instance carries them
+t-restart /r (den) t-enter def h-pump /n0 (room:room-den-1) t-log length def
+100 { r << /type /burst >> rm-log } repeat r rm-save
+r /instance get /pending get length 92 eq (what is waiting at a save is saved) check
+/t-later H /h.q get def H /h.q t-later 0 8 getinterval put h-pump      % only 8 appends ran
+t-kv (rooms/room-den-1) r /instance get t-copy put                    % and the save
+t-restart /r (den) t-enter def 20 { h-pump } repeat
+(room:room-den-1) t-seqs dup length n0 101 add eq exch t-rising? and (the next session stores them once, in order) check
+(room:room-den-1) t-log dup length 1 sub get /type get /entered eq (and before its own events) check
+r rm-save h-pump t-kv (rooms/room-den-1) get /pending get length 0 eq (then nothing is pending) check
+
+% ---- the limits of one event
+/t-deep { << /type /deep /data 1 6 -1 roll { << /d 3 -1 roll >> } repeat >> } def      % n -- event
+/n0 (room:room-den-1) t-log length def
+r 14 t-deep rm-log r << /type /big /text 5000 string >> rm-log r << /type /ok >> rm-log h-pump
+(room:room-den-1) t-log length n0 1 add eq (an event too deep or too large is refused and holds up nothing) check
+r 12 t-deep rm-set-match r rm-match dup null eq { pop true } { /type known not } ifelse (a match too deep to store is refused) check
+
 % ---- records that cannot be used
 /good t-kv (rooms/room-den-1) get t-copy def
 /t-refused { % stored-value reason label --
@@ -234,7 +252,7 @@ good t-copy dup /members undef /malformed (a missing key is refused) t-refused
 [ [ /schema (1) ] [ /schema 0 ] [ /schema 1.0 ] [ /id (room-terrace-1) ] [ /definition (terrace) ] [ /definition-version 3 ] [ /name null ] [ /members (user-jerome) ]
   [ /members [ 1 ] ] [ /residents [ << >> ] ] [ /permissions [ ] ] [ /permissions << /u /admin >> ]
   [ /seating << /a 1 >> ] [ /theme 4 ] [ /active-match [ ] ] [ /history [ 1 ] ] [ /history null ]
-  [ /visits -1 ] [ /visits (3) ] [ /last-seq (9) ] [ /last-seq 2000000000 ] [ /spectators null ] [ /installed-games << >> ]
+  [ /visits -1 ] [ /visits (3) ] [ /last-seq (9) ] [ /pending 3 ] [ /pending [ << /type /x >> ] ] [ /last-seq 2000000000 ] [ /spectators null ] [ /installed-games << >> ]
 ] { aload pop 1 index exch t-with /malformed 3 -1 roll gd-str (refused: a bad /) exch gd-concat t-refused } forall
 t-restart t-kv (rooms/room-den-1) (text) put
 /r (den) t-enter def r rm-replace h-pump t-restart
@@ -250,6 +268,10 @@ t-kv (rooms/room-den-1) get good eq (and the stored one is untouched) check
 t-restart /bad << /id (char-sophia-1) /persona 12 >> def t-kv (characters/char-sophia-1) bad put
 /r (den) t-enter def
 r /residents get length 2 eq t-kv (characters/char-sophia-1) get bad eq and (a malformed character: one for the session, the record left alone) check
+t-restart t-kv (characters/char-sophia-1)
+  << /id (char-sophia-1) /persona /sophia /persona-version (0.0.1) /name (Sophia) /named null >> put
+/n1 calls def /r (den) t-enter def
+calls n1 1 add eq r /residents get length 2 eq and countdictstack 3 eq and (a character that cannot be migrated does not stop the room) check
 t-restart t-kv (characters/char-sophia-1) undef /r (den) t-enter def
 t-kv (characters/char-sophia-1) known (a resident whose record is gone is made again) check
 [ (char-x) (char--1) (char-a-b) (char-a-0) (a-1) () (char-) ] { rm-persona-of { pop pop false } { true } ifelse } forall and and and and and and (odd character ids name no persona) check
