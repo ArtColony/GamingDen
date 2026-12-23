@@ -99,9 +99,10 @@ end
 
 /gd-k-answer-standin { % limit --       the same for requests made without a host (sdk/base.ps)
   {
-    userdict /gd-standin-answered get 1 index ge { exit } if
-    userdict /gd-standin-answered 2 copy get 1 add put
-    << /Name /Service /id userdict /gd-standin-answered get /ok false /error /unavailable /message (no host) /final true >>
+    userdict /gd-standin-id get userdict /gd-standin-n get sub    % limit newest-answered
+    2 copy le { pop exit } if
+    userdict /gd-standin-n 2 copy get 1 sub put
+    1 add << /Name /Service /id 5 -1 roll /ok false /error /unavailable /message (no host) /final true >>
     gd-k-deliver
   } loop pop
 } bind def

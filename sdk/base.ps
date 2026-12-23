@@ -11,7 +11,7 @@
 % Stand-ins for the native operators of docs/contracts/runtime.md section 5 are defined
 % only when the host has not registered them, so the same code runs under plain pscat
 % and psanim. Their requests get the ids 1, 2, ...; sdk/kernel.ps answers each with
-% /error /unavailable on the next tick, and counts them in gd-standin-answered.
+% /error /unavailable on the next tick. gd-standin-n is how many still wait.
 
 /gd-concat { % s1 s2 -- s
   exch dup length 2 index length add string
@@ -48,11 +48,12 @@
 
 /gd.request where { pop } {
   /gd-standin true def
-  userdict /gd-standin-id 0 put          % the newest request
-  userdict /gd-standin-answered 0 put    % the newest one answered: those between wait for a tick
+  userdict /gd-standin-id 0 put    % the newest request
+  userdict /gd-standin-n 0 put     % how many wait for an answer: the newest ones
   /gd.request { % dict -- id
     pop
     userdict /gd-standin-id 2 copy get 1 add put
+    userdict /gd-standin-n 2 copy get 1 add put
     userdict /gd-standin-id get
   } bind def
   /gd.cancel { pop } bind def
