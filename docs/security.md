@@ -41,7 +41,7 @@ is hostile.
 | T6 | Redefine shared procedures (`gd-call`, a rule function, `Match` methods) to cheat or spy | **Not prevented** | S13 |
 | T7 | Call any granted service: read or delete memories, overwrite saves, spend inference | **Not prevented**: grants are per application (#75 for memory) | S14 |
 | T8 | Flood services | **Bounded by the host**: at most 32 requests in flight; requests time out | S9, S10 |
-| T9 | Put instructions into text that reaches a model (a persona bio, a game `/describe` string, a remembered note) | **Partly mitigated, in PostScript only**: the text of a recalled note is framed as data, and a reply cannot move a piece. Four other strings can forge a rule line (#50, section 4) | S15 |
+| T9 | Put instructions into text that reaches a model (a persona bio, a game `/describe` string, a remembered note) | **Partly mitigated, in PostScript only**: the text of a recalled note is framed as data, and a reply cannot move a piece. Four other strings are not framed (#50, section 4) | S15 |
 | T10 | Persist code that runs on the next start | **Prevented by the host**: only plain data is stored; nothing persisted is executed | S11 |
 | T11 | Draw a deceptive UI (a fake permission prompt) | **Not prevented**: any package can paint anywhere | no test |
 | T12 | Tampered or substituted package files | **Not prevented**: manifests carry no digest or signature (#34) | no test |
@@ -54,7 +54,7 @@ T5, T6, T7, T11 and T12 are why 0.1 is restricted to trusted local packages.
 |---|---|---|
 | Budget per dispatch | 200 M steps, 2 s | S1 |
 | Budget per paint | 400 M steps, 2 s | S3 |
-| Budget for loading `app.ps` and running `gd-init` | 4 000 M steps, 60 s | no test |
+| Budget for loading `app.ps` and running `gd-init` | 4 000 M steps, 60 s (set in the host, not in the contract) | no test |
 | Interpreter memory | 512 MiB | S2 |
 | File reads | The application root and the user package directory only | S4 |
 | File write, delete, rename; network; processes | Refused, or no such operator | S5 |
@@ -108,9 +108,9 @@ counts or the exact 512 MiB, which are constants in `host/src/runtime.rs`.
 - **Output volume.** `gd.log` and `print` are limited only by the step and time budgets. No
   test covers this.
 
-**Prompt framing (#50).** Four strings reach the system prompt without a frame, so a line
-break in them can start a line that reads as a rule: a note's `/source`, the user's name, a
-persona's bio and a game's `/describe` text (S15).
+**Prompt framing (#50).** Four strings reach the system prompt as they are (S15). A line
+break in the user's name, a persona's bio or a game's `/describe` text can forge a line that
+reads as a rule. One in a note's `/source` starts an unframed line inside the notes block.
 
 The operators `setsystemparams`, `setdevparams` and `startjob` exist in the interpreter.
 QA found no use for them in an attack; the test only records that they are there.
@@ -149,9 +149,8 @@ and application with the hostile packages in `tests/security/packages/`. The oth
 are tests of `cd host && cargo test`: `e2e` is `host/tests/e2e.rs`, `adapters` is
 `host/tests/unit/adapters.rs`, the rest are modules in `host/src/`.
 
-In the security suite's output, `[ENFORCED]` means the attack fails and `[EXPECTED-GAP]`
-means **the attack succeeds**. Most `[EXPECTED-GAP]` lines count as passed, because they
-confirm this document; a line marked `KNOWN` is a gap with an open issue.
+In the suite's output, `[EXPECTED-GAP]` means **the attack succeeds**, and most of those
+lines count as passed because they confirm this document.
 
 | # | Attack | What the tests show | Tests |
 |---|---|---|---|
@@ -169,7 +168,7 @@ confirm this document; a line marked `KNOWN` is a gap with an open issue.
 | S12 | Another owner's memories | `recall` returns only the named owner's records. Outside the granted owners the answer is `/denied`, but only the test sets such grants. Gap: #75 | `store`: `recall_is_confined_to_the_owner`; `adapters`: `sqlite_keeps_the_adapter_contract` |
 | S13 | A package reads or replaces what is not its own | **The attack succeeds**: persona prompt, application state, `Match`, `gd-call` | group `gaps` |
 | S14 | A package abuses the application's services | **The attack succeeds**: it deletes a character's memories, overwrites the save and spends inference | group `gaps` |
-| S15 | Instructions in text that reaches a model | Note text stays inside its frame; a reply that claims a move causes no request except speech, memory and inference. **Four strings get round the frame.** Gap: #50 | group `prompt` |
+| S15 | Instructions in text that reaches a model | Note text stays inside its frame; a reply that claims a move causes no request except speech, memory and inference. **Four strings are not framed.** Gap: #50 | group `prompt` |
 
 S13 and S14 must fail as attacks once packages are isolated; the suite's expectation is
 then reversed.

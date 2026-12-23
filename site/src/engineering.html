@@ -121,7 +121,7 @@ bash tests/run-rules.sh           # every rules test of every game package</code
         <h3>What the host does enforce</h3>
         <ul>
           <li><strong>No way out of the interpreter.</strong> PostScript has no operator for writing files, opening sockets or starting processes. File reads are confined to the application root and the user package directory.</li>
-          <li><strong>Budgets.</strong> 200 million steps and 2 seconds per event; 400 million steps and 2 seconds per paint; 512 MiB of memory. A runaway event handler is cut off and the application carries on.</li>
+          <li><strong>Budgets.</strong> 200 million steps and 2 seconds per event; 400 million steps and 2 seconds per paint; 512 MiB of memory. A runaway event handler is cut off and the application carries on; a game that loops while painting leaves an error screen up until you choose another. <code>quit</code> in a package still ends the session.</li>
           <li><strong>Five operators, capability-checked services.</strong> A service that is not granted raises an error; more than 32 requests in flight are refused; every request has a timeout.</li>
           <li><strong>Inert data.</strong> Only plain data crosses the boundary or is stored (at most 16 levels deep and 4 MiB). Procedures are refused. Nothing persisted is ever executed.</li>
           <li><strong>Manifest validation</strong> before any package code runs: ids, versions, entry paths, symlinks out of the package.</li>
@@ -134,7 +134,6 @@ bash tests/run-rules.sh           # every rules test of every game package</code
           <li><strong>Isolation between packages.</strong> A hostile game could read a persona's prompt or another seat's hidden tiles, or redefine a shared procedure to cheat. PSCat does not enforce read-only access on dictionaries, so there is nothing to build a wall from inside one interpreter.</li>
           <li><strong>Per-package service grants and budgets.</strong> <code>requires.services</code> in a manifest is a declaration, not a limit. Any code can ask for any service the application has: read or delete memories, overwrite saves, spend inference.</li>
           <li><strong>Integrity and provenance.</strong> No digest, no signature, no publisher identity on a package.</li>
-          <li><strong>A session that cannot be spoiled.</strong> A package can end the session with <code>quit</code>, and one that loops while painting leaves an error screen up until you choose another game.</li>
           <li><strong>Deceptive drawing.</strong> Any package can paint anywhere, including a fake prompt.</li>
           <li><strong>Authenticated participants.</strong> The local Match trusts who a command says it is from. Fine for one person at one machine; a remote authority must not.</li>
         </ul>
