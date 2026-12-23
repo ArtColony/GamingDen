@@ -175,30 +175,41 @@ def code_commands(root):
 def code_manifest_fields(root):
     """The `table.key` pairs that load_package reads."""
     rust = Rust.read(root / 'host/src/manifest.rs', 'host/src/manifest.rs')
-    body = rust.function('load_package').code
-    tables, current, loop, fields = {}, None, [], set()
+    fn = rust.function('load_package')
+
+    def unreadable(what):
+        return Unreadable(f'{rust.where}: cannot read {what!r} in load_package')
+
+    # The two places where a lookup is by the variable `key`: in the closure req_str, whose
+    # calls name the keys, and in a loop over a literal list. Anywhere else is unreadable.
+    by_name = []  # (start, end, keys)
+    for m in re.finditer(r'\blet req_str = [^{]*|\bfor key in \[([^\]]*)\]\s*', fn.code):
+        by_name.append((m.end(), fn.close(m.end()), quoted(m[1] or '')))
+    tables, current, fields = {}, None, set()
     step = re.compile(
-        r'for key in \[(?P<loop>[^\]]*)\]'
-        r'|let (?:Some\()?(?P<var>\w+)\)? = table\s*\.get\("(?P<table>[^"]+)"\)'
-        r'|\breq_str\("(?P<required>[^"]+)"\)'
-        r'|\b(?P<on>\w+)\s*\.get\((?:"(?P<key>[^"]+)"|(?P<name>\w+))\)')
-    for m in step.finditer(body):
-        if m['loop'] is not None:
-            loop = quoted(m['loop'])
-        elif m['table']:
+        r'let (?:Some\()?(?P<var>\w+)\)? = table\s*\.get\("(?P<table>[^"]+)"\)'
+        r'|\breq_str\((?P<required>[^)]*)\)'
+        r'|\b(?P<on>\w+)\s*(?:\.get\((?P<key>[^)]*)\)|\.contains_key\b|\[)')
+    for m in step.finditer(fn.code):
+        if m['table']:
             current = tables[m['var']] = m['table']
-        elif m['required']:
-            fields.add('package.' + m['required'])
+        elif m['required'] is not None:
+            if not re.fullmatch(r'"[^"]+"', m['required']):
+                raise unreadable(m[0])
+            fields.add('package.' + m['required'].strip('"'))
+        elif m['key'] is None:  # another way to look a key up; other values may be indexed
+            if m['on'] == 'table' or m['on'] in tables:
+                raise unreadable(m[0])
         elif m['on'] == 'table':
-            raise Unreadable(f'{rust.where}: cannot read {m[0]!r} in load_package')
+            raise unreadable(m[0])
         else:
             # A name that is not one of the tables is a closure argument: the table read last.
-            table = tables.get(m['on'], current)
-            if m['key']:
-                fields.add(f"{table}.{m['key']}")
-            elif loop:
-                fields.update(f'{table}.{key}' for key in loop)
-            # else: the body of req_str, whose calls are read above
+            keys = quoted(m['key'])
+            if not re.fullmatch(r'"[^"]+"', m['key']):
+                keys = next((k for start, end, k in by_name if start < m.start() < end), None)
+                if m['key'] != 'key' or keys is None:
+                    raise unreadable(m[0])
+            fields.update(f"{tables.get(m['on'], current)}.{key}" for key in keys)
     return fields
 
 
