@@ -10,7 +10,7 @@
 # Every run is deterministic: `gdhost script` advances time only by Tick lines, the
 # services are the fake adapters, and each process gets an explicit --seed and its own --data.
 # The test hooks of app.ps used here (--set seat0=bot trace=yes extras= rematch= game= room=
-# opponent= length= botlevel=) are listed at the top of app.ps.
+# opponent= length= botlevel= botstrategy=) are listed at the top of app.ps.
 set -u
 . "$(dirname "$0")/lib.sh"
 [ -x "$G" ] || { echo "integration: $G not found; run bash scripts/setup.sh"; exit 2; }

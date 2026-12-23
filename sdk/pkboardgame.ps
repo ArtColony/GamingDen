@@ -463,12 +463,14 @@ classend def
 /Strategy << /choose (observation legal context -- action) >> oop-protocol def
 
 % These two run a package's code while a session is saved or restored: a failure in it is
-% contained, and the save or the restore goes on without that strategy's state.
+% contained, and the save or the restore goes on without that strategy's state. A state
+% may nest 8 deep, not 16: it is saved inside other data, and one level too many there
+% would cost the whole snapshot.
 /bg-strategy-save { % strategy -- dict-or-null
   dup null eq { } {
     mark exch {
       /snapshot /understands? 2 index send {
-        /snapshot exch send dup type /dicttype eq { dup bg-plain? } { false } ifelse
+        /snapshot exch send dup type /dicttype eq { dup 9 bg--plain } { false } ifelse
         { bg-copy } { pop null } ifelse
       } { pop null } ifelse
     } stopped { cleartomark null } { exch pop } ifelse

@@ -97,7 +97,7 @@ would have without the interruption:
 
 | Message | Stack | Meaning |
 |---|---|---|
-| `/snapshot` | `-- dict` | Everything it keeps, as plain data (runtime contract section 6). Not its configuration: `/make` gives that again. |
+| `/snapshot` | `-- dict` | Everything it keeps, as plain data (runtime contract section 6) nested at most 8 deep, because it is saved inside other data; anything else is not saved. Not its configuration: `/make` gives that again. |
 | `/resume` | `dict -- bool` | Take a dict that `/snapshot` answered. It is stored data: check its shape. `false` means it was not usable and nothing changed. |
 
 Both are optional; a strategy without them starts afresh after a restore. The random stream

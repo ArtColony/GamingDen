@@ -177,6 +177,11 @@ classend def
   << /answer /fail >> /new Keeper send bg-strategy-save null (an error in /snapshot is contained) bg-assert-equal
   << /answer << /p { quit } >> >> /new Keeper send bg-strategy-save null (a procedure is not saved) bg-assert-equal
   << /answer 3 >> /new Keeper send bg-strategy-save null (only a dictionary is saved) bg-assert-equal
+  /nested { << >> exch 1 sub { 1 dict dup /in 4 -1 roll put } repeat } def        % n -- n dictionaries, one in another
+  8 nested dup bg-plain? (plain) bg-assert
+  1 dict dup /answer 4 -1 roll put /new Keeper send bg-strategy-save null ne (8 deep is saved) bg-assert
+  9 nested dup bg-plain? (still plain data by itself) bg-assert
+  1 dict dup /answer 4 -1 roll put /new Keeper send bg-strategy-save null (9 deep is not: the snapshot around it must fit in 16) bg-assert-equal
   [ 1 2147483646 ] { bg-rng-state? (a state) bg-assert } forall
   [ 0 -1 2147483647 1.0 null ] { bg-rng-state? not (not a state) bg-assert } forall
 } bg-test
