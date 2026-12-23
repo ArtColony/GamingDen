@@ -8,8 +8,8 @@ Compares, in both directions:
   operators   runtime section 5            host/src/runtime.rs, and the stand-ins of sdk/base.ps
   services    runtime sections 3 and 5     host/src/services.rs (SERVICES, Services::start)
   commands    runtime section 10           host/src/cli.rs (main, parse, memory)
-  manifests   runtime section 7,           host/src/manifest.rs (load_package) together with the
-              pkboardgame 2, social 1, 6   manifest.toml of the packages in this repository
+  manifests   runtime section 7,           host/src/manifest.rs (load_package); for what the host
+              pkboardgame 2, social 1, 6   does not read, the packages in this repository
 
 It reads source text, so nothing has to be built. Something it cannot read (a renamed
 function, a match arm of another shape, an empty list) is a failure and not an empty set:
@@ -321,6 +321,12 @@ def contract_manifest_fields(runtime, games, social):
     return out
 
 
+def contract_host_fields(runtime):
+    """The fields of section 7 that the host reads: all but the lines that say otherwise."""
+    lines = '\n'.join(runtime.fenced(7, 'toml')).splitlines()
+    return toml_fields('\n'.join(l for l in lines if 'the host does not check it' not in l), runtime.where)
+
+
 # ---- the comparison ------------------------------------------------------------
 
 def checks(root):
@@ -346,10 +352,13 @@ def checks(root):
     yield 'service ops (runtime 5)', lambda: contract_services(runtime)[2], lambda: code_services(root)[1], services
     yield 'commands (runtime 10)', lambda: contract_commands(runtime)[0], lambda: code_commands(root)[0], cli
     yield 'options (runtime 10)', lambda: contract_commands(runtime)[1], lambda: code_commands(root)[1], cli
-    yield ('manifest fields (runtime 7, pkboardgame 2, social 1 and 6)',
-           lambda: contract_manifest_fields(runtime, games, social),
-           lambda: code_manifest_fields(root) | shipped_manifest_fields(root),
-           'host/src/manifest.rs or a package manifest')
+    # Two comparisons, so that a package that declares a field cannot hide that the host
+    # stopped reading it.
+    yield ('manifest fields the host reads (runtime 7)', lambda: contract_host_fields(runtime),
+           lambda: code_manifest_fields(root), 'host/src/manifest.rs')
+    yield ('manifest fields it passes on (runtime 7, pkboardgame 2, social 1 and 6)',
+           lambda: contract_manifest_fields(runtime, games, social) - code_manifest_fields(root),
+           lambda: shipped_manifest_fields(root) - code_manifest_fields(root), 'any package manifest')
 
 
 def main():
