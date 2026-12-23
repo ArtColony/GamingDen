@@ -20,7 +20,8 @@ pscat = { version = "=0.8.0", default-features = false }
 winit = "0.30.13"
 softbuffer = "0.4.8"
 rusqlite = { version = "0.37", features = ["bundled"] }
-serde_json = "1"
+# float_roundtrip: without it a stored real can come back one bit off.
+serde_json = { version = "1", features = ["float_roundtrip"] }
 toml = "0.8"
 anyhow = "1"
 libc = "0.2"

@@ -382,6 +382,8 @@ impl Runtime {
             live: opts.live,
             clock: clock.clone(),
             granted: granted.clone(),
+            // One application, one principal: every owner (social contract section 5).
+            memory_owners: vec![String::new()],
         });
         let shared = Rc::new(Shared {
             services: RefCell::new(services),
