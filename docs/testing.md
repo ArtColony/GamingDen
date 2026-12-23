@@ -104,3 +104,18 @@ Tracked in [roadmap/issues.md](roadmap/issues.md): security tests S2, S5, S13 to
 ([security.md](security.md) section 6, GD-16); the second storage and memory adapter
 test (GD-21); the end-to-end application script with save and restart (GD-13); the
 performance baseline (GD-17); remote tests (GD-26); a single CI entry point (GD-32).
+
+## Added after QA (2026-12-22)
+
+| Suite | Command | Result on `e809765` |
+|---|---|---|
+| Everything | `bash tests/run-all.sh` (`--quick` skips cargo and the oracle) | PASS |
+| Rules, three games and the SDK | `bash tests/run-rules.sh` (includes `games/checkers/tests`, `games/dominoes/tests`) | 18 of 18 files |
+| Application, headless | `bash tests/integration.sh [match save chat lobby games packages security]` | 61 passed, 5 known limitations |
+| Security | `bash tests/security/run.sh [budgets files manifests services prompt gaps snapshot outbound]` | 84 passed, 5 known gaps |
+| Screenshots of the app | `bash tests/app/shots.sh` (into `gallery/app/`) | looked at by hand |
+| Performance | `bash tests/app/perf.sh`, `bash tests/app/perf.sh soak` | `docs/performance.md` |
+| Checkers pictures | `bash games/checkers/tests/gallery.sh` | PASS |
+
+A change to `app.ps`, `sdk/kernel.ps` or `sdk/ui.ps` must run integration and security.
+A change to a game package must run the rules suite. Findings: `docs/qa-report.md`.

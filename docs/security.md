@@ -173,3 +173,26 @@ the rest of the system through contracts (messages on objects, plain data, `gd-c
 
 There is no public repository or security contact yet. Until there is, report to the
 repository owner directly.
+
+## Corrections after the security tests (2026-12-22)
+
+`bash tests/security/run.sh` now exists (84 checks pass, 5 known gaps). Where this
+section and the text above differ, this section is right.
+
+- **Tested now, listed above as not found:** S2, S5, S13, S14, S15 (groups `budgets`,
+  `files`, `gaps`, `prompt`).
+- **T3, "the call is cut off and the app continues":** true for the host. For the app it
+  holds only since `app.ps` rebuilds its event queue after a cut inside an event
+  delivery; the vendored `lib/events.ps` otherwise stays busy (issue #53).
+- **Gaps confirmed by test, all consequences of one shared interpreter:** a package can
+  redefine `gd-call`, reach `Match`, persona prompts and application state, forget
+  another character's memories, overwrite the snapshot and spend inference.
+- **Gaps not listed above:** PostScript `quit` in a package ends the session (#54); a
+  presentation that loops in paint ends on the host error screen (#49); two ways round
+  the prompt frame, and a persona bio or a game `/describe` string can forge a rule line
+  (#50).
+- **Looked at, no use found:** `setsystemparams`, `setdevparams`, `startjob`.
+- **Outbound:** with `GAMINGDEN_LLM` unset and a provider key in the environment,
+  nothing is sent (group `outbound`).
+
+The rule is unchanged: **trusted local packages only.**

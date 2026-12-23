@@ -14,7 +14,7 @@ BOT="--set seat0=bot"
 { ticks 60; click 620 22; ticks 5; click 337 513; ticks 3; click 165 239; ticks 3; } > "$TMP/lobby.jsonl"
 shot lobby-open "$TMP/lobby.jsonl"
 shot terrace-seaside "$ROOT/tests/app/lobby-terrace.jsonl"
-{ ticks 1500; click 1000 30; typed "Professor, I live in Lisbon. Any hint for me?"; key Return; ticks 200; } > "$TMP/den-chat.jsonl"
+{ ticks 1500; click 1000 30; typed "Professor, I live in Camelot. Any hint for me?"; key Return; ticks 200; } > "$TMP/den-chat.jsonl"
 shot den-midgame-chat "$TMP/den-chat.jsonl" $BOT
 ticks 2960 > "$TMP/half.jsonl"; ticks 90 > "$TMP/t90.jsonl"; rm -rf "$TMP/shot-data"
 "$G" script "$TMP/half.jsonl" --root "$ROOT" --seed 7 --data "$TMP/shot-data" $BOT --save-at-end >/dev/null 2>&1

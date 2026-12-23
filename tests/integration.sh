@@ -167,13 +167,13 @@ if want chat; then
 echo "== chat: conversation, service failures, bounded chatter"
 D="$TMP/chat"; rm -rf "$D"
 gd "$TMP/chat" script tests/app/chat.jsonl --seed $SEED --data "$D" --set trace=yes
-uline=$(grep -nE '^app: say t=[0-9]+ Jerome: My name is Jerome and I live in Oakland\. Any hint for me\?' "$TMP/chat.out" | cut -d: -f1)
+uline=$(grep -nE '^app: say t=[0-9]+ Jerome: My name is Jerome and I live in Camelot\. Any hint for me\?' "$TMP/chat.out" | cut -d: -f1)
 reply="$(tail -n +"$((${uline:-999999} + 1))" "$TMP/chat.out" | grep -m1 -E '^app: say ')"
 verdict "chat: typed text (click on the input, Key events, Return) appears as the user's line in the transcript" $([ -n "$uline" ] && clean "$TMP/chat" && echo 0 || echo 1) "$(why "$TMP/chat")"
 verdict "chat: a character answers through the inference service (fake adapter)" $(echo "$reply" | grep -Eq 'Professor Quill: Fake reply [0-9a-f]{8}\.' && echo 0 || echo 1) "next line: $reply"
 "$G" memory list --data "$D" > "$TMP/chat.mem" 2>&1
 verdict "chat: the fact the user stated is remembered (semantic, about user-jerome, in the Professor's namespace)" \
-  $(grep -Eq $'char-professor-1\tsemantic\t.*user-jerome\tThe user said: My name is Jerome and I live in Oakland\\.' "$TMP/chat.mem" && echo 0 || echo 1) "$(tail -2 "$TMP/chat.mem" | tr '\n' ' ')"
+  $(grep -Eq $'char-professor-1\tsemantic\t.*user-jerome\tThe user said: My name is Jerome and I live in Camelot\\.' "$TMP/chat.mem" && echo 0 || echo 1) "$(tail -2 "$TMP/chat.mem" | tr '\n' ' ')"
 verdict "chat: the question (Any hint for me?) is not stored as a fact" $(hasnt "$TMP/chat.mem" 'hint' && echo 0 || echo 1)
 nv=$(count "$TMP/chat.out" '^app: v='); nvref=$nv
 

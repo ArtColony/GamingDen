@@ -95,12 +95,15 @@
       <div class="card"><h3>Built, not verified</h3><ul>
         <li>Checkers and dominoes: rules tests pass and both run in headless captures of the application, but <strong>neither has been verified in windowed play</strong>.</li>
         <li>Voice input (push-to-talk and local transcription): code exists, never run.</li>
-        <li>The cloud and command-line inference adapters: not exercised by the documentation build.</li>
-        <li>Frame time, latency and memory for one to four avatars on named hardware: not measured.</li>
+        <li>Inference through the local <code>claude</code> command gave a real reply inside the application once (headless, real services). The cloud adapters have only been run against a local stub server.</li>
+        <li>A whole match played by a person at the window, and mouse play there: not done.</li>
       </ul></div>
       <div class="card wine-top"><h3>Known defects</h3><ul>
-        <li>During checkers the characters still speak backgammon-worded lines ("a cube decision", "a blot"): the personas have no vocabulary for other games yet.</li>
-        <li>The agent-facing <code>docs/security.md</code> section 5 describes an older inference default; the code selects no provider unless asked.</li>
+        <li>During checkers and dominoes the characters' idle talk and greetings still name backgammon things: persona lines are not keyed by game yet.</li>
+        <li>After a restore, play can differ from an uninterrupted run: a strategy's own random state is not saved.</li>
+        <li>A slow memory rise in very long runs (9 MiB over 1.4 million ticks), not yet located.</li>
+        <li>Two ways round the framing of untrusted text in a model prompt; a package can end the session with <code>quit</code>.</li>
+        <li>The lobby does not scroll and truncates descriptions.</li>
       </ul></div>
       <div class="card dusk-top"><h3>Release hygiene</h3><ul>
         <li>macOS only. Runs from a checkout; no packaged download.</li>

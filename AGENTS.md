@@ -19,9 +19,15 @@ bash scripts/setup.sh      # installs pscat 0.8.0 into .tools/, builds host/ (gd
 bash scripts/run.sh        # builds if needed, opens the window (gdhost run --root .)
 ```
 
-`scripts/run.sh` needs the application entry (`app.ps`) at the root; check
-[docs/STATUS.md](docs/STATUS.md) for whether the shell is in place. Tests do not need it:
-every suite and its exact command is in [docs/testing.md](docs/testing.md).
+**The gate is `bash tests/run-all.sh`** (every suite, a summary table, non-zero exit on
+a failure; `--quick` skips the host's cargo tests and the oracle). The work ledger is the
+issue list at github.com/ArtColony/GamingDen; take an open issue, and say in it what you
+ran. Suites and their commands are in [docs/testing.md](docs/testing.md); what is
+verified is in [docs/STATUS.md](docs/STATUS.md).
+
+PostScript pitfall: under `bind`, a local name spelled like an operator (`lt`, `ge`,
+`sub`, `max`) silently becomes the operator. Do not use operator names for variables,
+fields or methods.
 
 **Run the tests for what you touched before you report** (the table "What a change must
 run" in docs/testing.md). Report the commands you ran and their results; do not report a

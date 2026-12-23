@@ -15,28 +15,28 @@ human owner of PSCatLabs).
 |---|---|---|---|
 | GD-1 | Upstream audit and compatibility matrix | M0 | done |
 | GD-2 | Contract drift check for runtime, pkboardgame and social contracts | M0 | open |
-| GD-3 | Game SDK: `sdk/pkboardgame.ps`, headless harness, fixtures | M1 | in progress |
-| GD-4 | Backgammon: complete rules, strategies, deterministic replay | M1 | in progress |
-| GD-5 | Independent rules oracle and differential test | M1 | in progress |
-| GD-6 | Native host `gdhost`: lifecycle, layers, budgets, storage, services, headless modes | M2 | in progress |
-| GD-7 | Backgammon board presentation, animation and themes | M2 | in progress |
+| GD-3 | Game SDK: `sdk/pkboardgame.ps`, headless harness, fixtures | M1 | done |
+| GD-4 | Backgammon: complete rules, strategies, deterministic replay | M1 | done |
+| GD-5 | Independent rules oracle and differential test | M1 | done |
+| GD-6 | Native host `gdhost`: lifecycle, layers, budgets, storage, services, headless modes | M2 | done |
+| GD-7 | Backgammon board presentation, animation and themes | M2 | done |
 | GD-8 | Rooms: room packages, RoomInstance, restore | M2, M3 | in progress |
-| GD-9 | Characters and personas: three sample personas over avatar packages | M2, M3 | in progress |
-| GD-10 | Actor runtime in PostScript (`sdk/actor.ps`) | M2 | in progress |
-| GD-11 | Director and memory (`sdk/director.ps`, `sdk/memory.ps`) | M3 | in progress |
-| GD-12 | Agent-facing documentation | M0 | in progress |
-| GD-13 | Application shell `app.ps` and integration of the vertical slice | M2 | open |
-| GD-14 | Human-facing HTML site | M0 | open |
+| GD-9 | Characters and personas: three sample personas over avatar packages | M2, M3 | done |
+| GD-10 | Actor runtime in PostScript (`sdk/actor.ps`) | M2 | done |
+| GD-11 | Director and memory (`sdk/director.ps`, `sdk/memory.ps`) | M3 | done |
+| GD-12 | Agent-facing documentation | M0 | done |
+| GD-13 | Application shell `app.ps` and integration of the vertical slice | M2 | done |
+| GD-14 | Human-facing HTML site | M0 | done |
 | GD-15 | Live voice: speech synthesis with visemes, push-to-talk | M3 | open |
-| GD-16 | Security tests: malicious package, resource exhaustion, out-of-root read | M5 | open |
-| GD-17 | Performance baseline, one to four avatars | M4 | open |
-| GD-18 | Gallery films through psanim 0.3.0 | M2 onward | open |
-| GD-19 | Checkers as a second game with no Rust change | M4 | open |
-| GD-20 | Four-seat dominoes with hidden information | M4 | open |
+| GD-16 | Security tests: malicious package, resource exhaustion, out-of-root read | M5 | done |
+| GD-17 | Performance baseline, one to four avatars | M4 | done |
+| GD-18 | Gallery films through psanim 0.3.0 | M2 onward | done |
+| GD-19 | Checkers as a second game with no Rust change | M4 | done |
+| GD-20 | Four-seat dominoes with hidden information | M4 | done |
 | GD-21 | Second storage and memory adapter and the shared adapter test | M2 | open |
 | GD-22 | Package install flow into the user package directory | M5 | open |
 | GD-23 | Remove temporary pins | before stable | open (blocked on upstream releases) |
-| GD-24 | Owner actions: create the repository, file upstream issues, move this ledger | M0 | open (owner) |
+| GD-24 | Owner actions: create the repository, file upstream issues, move this ledger | M0 | done |
 | GD-25 | Room authority out of process; remote intents | M6 | open |
 | GD-26 | Remote tests: reconnect, duplicates, authorisation, visibility | M6 | open |
 | GD-27 | Invitations and asynchronous participation | M6 | open |

@@ -1,17 +1,5 @@
 <div class="note" id="lead-note">
-  <h3>Why so many rows say "not yet verified"</h3>
-  <p>The tables on this page are generated from <code>docs/STATUS.md</code>, the one document in the repository allowed to say that something works. A row there changes only when someone records the command that was run. When this site was built, {{unverified}} rows still read <em>not yet verified</em>: the ledger had not caught up with the work.</p>
-  <p><strong>Integration lead's note, 2026-12-22</strong> (relayed to the documentation build; not yet entered in <code>docs/STATUS.md</code>). Verified by the integration lead in headless and windowed runs of the real application:</p>
-  <ul>
-    <li>the Den room, and the backgammon board with animated dice and checker moves;</li>
-    <li>a human (keyboard and mouse) against Professor Quill, match in progress; Sophia present as spectator;</li>
-    <li>authored lines, and replies from the <em>fake</em> inference adapter, in the transcript; typed conversation;</li>
-    <li>local flite speech with mouth animation, in the windowed run;</li>
-    <li>a user-fact memory written to SQLite;</li>
-    <li>save, process restart, and restore of the match, the transcript and the returning-player greeting;</li>
-    <li>the backgammon rules checked against an independent oracle on 3436 positions;</li>
-    <li>released pins PSCat 0.8.0 (engine) and psanim 0.3.0 (films), with PSCat's oop, canvas, events and timeline libraries and the psavatar character packages vendored at recorded commits as temporary development pins.</li>
-  </ul>
-  <p><strong>Not done or not verified</strong>, by the same note: remote multiplayer; Agora integration (design documents only); voice input (push-to-talk code exists and has never been run); isolation between packages (trusted local packages only); checkers and dominoes in windowed play; a WASM or second live host; no release. Since the first note the repository has been made public and the upstream issues filed, as the Release state table above records.</p>
-  <p class="fine">This box disappears from the site when no row of <code>docs/STATUS.md</code> reads "not yet verified".</p>
+  <h3>How to read this page</h3>
+  <p>The tables are generated from <code>docs/STATUS.md</code>, the one document in the repository allowed to say that something works. It was filled on 2026-12-22 from suites rerun on the final tree (<code>bash tests/run-all.sh</code>). {{unverified}} row still reads <em>not yet verified</em>: voice input, whose code exists and has never been run.</p>
+  <p>Seen once outside the test suites: a real model reply inside the application through the local <code>claude</code> command, and local flite speech with mouth animation in a one-minute window run. A whole match played by a person at the window has not been done.</p>
 </div>
