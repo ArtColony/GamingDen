@@ -2,8 +2,10 @@
 # main. The suites are those of tests/run-all.sh, split over parallel jobs. Branch
 # protection requires one check, `ci-ok`, the last job here: it needs every other job.
 #
-# macOS runners, because the application is a macOS preview and scripts/setup.sh is
-# tested there only. `build` makes pscat and gdhost once and hands them to the suites.
+# Everything a pull request waits for runs on Linux: the suites are headless, and macOS
+# runners can queue for longer than a job is allowed to wait. `build` makes pscat and
+# gdhost once and hands them to the suites. The application is a macOS preview, so `macos`
+# builds it and runs the host tests there after each merge; no pull request waits for it.
 name: CI
 
 on:
@@ -25,7 +27,7 @@ env:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -56,7 +58,7 @@ jobs:
   # read as success when one of its jobs never got a runner.
   rules:
     needs: build
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -74,7 +76,7 @@ jobs:
 
   integration:
     needs: build
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -92,7 +94,7 @@ jobs:
 
   security:
     needs: build
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -116,8 +118,25 @@ jobs:
       - name: Build the site and check every link, image and anchor
         run: python3 site/tools/build.py
 
+  # After a merge and on a manual run only, and on purpose not in `ci-ok`'s needs.
+  macos:
+    if: github.event_name != 'pull_request'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        run: |
+          rustup toolchain install "$TOOLCHAIN" --profile minimal
+          rustup default "$TOOLCHAIN"
+      - name: Install pscat and build the host
+        run: bash scripts/setup.sh
+      - name: Host tests
+        run: bash tests/run-all.sh host
+
   # The one required status check. `if: always()` so it reports even when a job it needs
-  # failed: a skipped `ci-ok` would read as passing. Add every new job to `needs`.
+  # failed: a skipped `ci-ok` would read as passing. Add every new job a
+  # pull request must pass to `needs`.
   ci-ok:
     if: always()
     needs: [build, rules, integration, security, site]

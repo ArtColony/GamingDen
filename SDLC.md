@@ -87,7 +87,8 @@ required, the `ci-ok` check must pass, and force-pushes and deletion are refused
 - **Admin bypass is on**, so the owner can get past protection in an emergency.
 - **A branch need not be up to date** with `main` to merge. CI on every push to `main` is
   the safety net.
-- `ci-ok` is the last job of `.github/workflows/ci.yml` and needs every other job there.
+- `ci-ok` is the last job of `.github/workflows/ci.yml` and needs every other job there
+  except `macos`, which runs after a merge. The rest run on Linux.
 
 ## Who merges
 
