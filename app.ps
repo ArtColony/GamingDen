@@ -7,7 +7,7 @@
 (sdk/base.ps) run
 (lib/oop.ps) run (lib/canvas.ps) run (lib/events.ps) run (lib/timeline.ps) run
 (sdk/kernel.ps) run (sdk/pkboardgame.ps) run (sdk/ui.ps) run (sdk/actor.ps) run
-(sdk/memory.ps) run (sdk/characters.ps) run (sdk/director.ps) run
+(sdk/memory.ps) run (sdk/characters.ps) run (sdk/room.ps) run (sdk/director.ps) run
 
 % /board-bg holds a presentation's static art when it can paint that apart
 % (/paint-static, /paint-dynamic); /board then repaints only what moves.
@@ -45,6 +45,9 @@ gdapp begin
 % animation runs (null when none), qe-before what the board showed before it; play-seed
 % the seed the strategies' contexts carry; table-live true while restored entries are shown.
 /shown-obs null def /qe-cur null def /qe-before null def /play-seed 0 def /table-live false def
+% The stay in the present room (enter-room): << /room the handle of sdk/room.ps, null until it
+% answers /answered bool /left bool /early [ events that happened before the answer ] >>
+/visit null def /now-ms 0 def /boot-wait 0 def /fresh-start false def
 /nseats 2 def /boot-pending false def /snap null def /in-dispatch false def /strikes 0 def /clean-ticks 0 def /faults-seen 0 def
 
 % ---- small helpers ---------------------------------------------------------
@@ -137,11 +140,33 @@ gdapp begin
     characters 1 index known {
       characters exch get 1 index ch-migrate exch true
     } {
-      1 index null ch-new dup characters 4 -1 roll 3 -1 roll put    % def inst
-      dup ch-save exch true
+      % Never ch-new and ch-save here: there may be a stored character nobody has read yet.
+      % The stand-in becomes that character, or a new one, when its record is read.
+      1 index null ch-stand-in dup characters 4 -1 roll 3 -1 roll put    % def inst
+      exch true
     } ifelse
   } { pop false } ifelse
 } bind def
+
+% Have the records of the stand-ins in the cast read. Entering a room does that for its
+% residents, so while the room has not answered only the others are asked for.
+/read-stand-ins {
+  cast {
+    dup /character get ch-stand-in? {
+      /persona-id get dup room-reads? { pop } { characters exch { pop refresh-names } app-proc rm-character } ifelse
+    } { pop } ifelse
+  } forall
+} def
+
+/room-reads? { % persona-id -- bool      a resident, and the room has yet to answer
+  gd-str visit null eq { true } { visit /answered get } ifelse { pop false } {
+    false exch room-manifest /residents [ ] gd-get { gd-str 1 index eq { exch pop true exch exit } if } forall pop
+  } ifelse
+} def
+
+/refresh-names { % --      a stand-in turned into a character the user had named
+  false cast { dup /name get exch /character get /name get ne or } forall { seat-cast } if
+} def
 
 % ---- stage and layers --------------------------------------------------------
 
@@ -171,6 +196,72 @@ gdapp begin
   /layout room-def /layout get def
   /room-manifest room-id /room gd-manifest { /room get } { << >> } ifelse def
   /room gd.damage
+  % The room is there to see and to play in from now on. What is stored of it arrives later,
+  % or not at all: nothing but the choice of the first match (boot-ready?) waits for it.
+  /visit << /room null /answered false /left false /early [ ] >> def
+  << /room room-id /user user /characters characters /now { gdapp /now-ms get } >>
+  [ visit /room-answered cvx ] cvx app-proc rm-enter
+} def
+
+/room-answered { % room-or-null visit --
+  /ra-v exch def /ra-r exch def
+  ra-v /answered true put
+  ra-r null ne {
+    ra-v /room ra-r put
+    ra-v /early get { ra-r exch rm-log } forall ra-v /early [ ] put
+    % the user may have gone to another room before this one answered
+    ra-v /left get { ra-r rm-leave } { refresh-names place-seats } ifelse
+  } if
+} def
+
+/leave-room { % --      after end-match: its match is not kept
+  visit null ne {
+    place-seats
+    visit /left true put
+    visit /room get dup null eq { pop } { dup null rm-set-match rm-leave } ifelse
+    /visit null def
+  } if
+} def
+
+% The room log (docs/contracts/social.md section 6). The application adds: /game, each game
+% event an onlooker may see, once, when it is applied (what is hidden is not logged at all);
+% /said, each line spoken aloud; /match-started /match-resumed /match-over /match-abandoned.
+/log-event { % event --
+  visit null eq { pop } {
+    dup /at now-ms put
+    visit /room get dup null ne { exch rm-log } {
+      pop visit /answered get visit /early get length 256 ge or { pop } {
+        visit /early visit /early get 4 -1 roll append put
+      } ifelse
+    } ifelse
+  } ifelse
+} def
+
+% In a game that hides something from the players, talk may give it away (a hint names a tile
+% in the hand): what is said during such a match is not for everybody who reads the log.
+/talk-visibility { % -- /room | /private
+  match null eq { false } { /events-for /understands? game-def send } ifelse { /private } { /room } ifelse
+} def
+
+/log-said { % participant-id text --
+  << /type /said /text 5 -1 roll /actor 7 -1 roll /visibility talk-visibility >> log-event
+} def
+
+/log-match { % type --
+  << /type 3 -1 roll /match match-id /game game-id >> log-event
+} def
+
+% Seats and spectators of the room, from the match and the cast.
+/place-seats {
+  visit null eq { null } { visit /room get } ifelse dup null eq { pop } {
+    /ps-r exch def
+    [ ps-r /instance get /seating get { pop } forall ] { ps-r exch null rm-seat } forall
+    ps-r /instance get /spectators [ ] put
+    match null ne {
+      cast { ps-r exch /id get rm-spectate } forall
+      seats { exch gd-str (seat-) exch gd-concat exch /id get ps-r 3 1 roll rm-seat } forall
+    } if
+  } ifelse
 } def
 
 /clear-cast {
@@ -210,12 +301,13 @@ gdapp begin
     } if
   } for
   /actors gd.damage
+  read-stand-ins
 } def
 
 /make-director {
   /policy-id room-manifest /policy (default) gd-get def
   /policy policy-id /policy gd-package { /DirectorPolicy get } { null } ifelse def
-  /director << /policy policy /user user /room-id (room-) room-id gd-concat (-1) gd-concat
+  /director << /policy policy /user user /room-id room-id rm-id
      /on-say { app-on-say } app-proc
      /game-context { app-game-context } app-proc
      /now-iso { now-iso-str } app-proc
@@ -274,13 +366,15 @@ gdapp begin
 } def
 
 /app-on-say { % entry --
+  dup /by get 1 index /text get log-said
   dup /by get cast-entry { /color get } { [0.9 0.9 0.9] } ifelse
   1 index /name get 3 -1 roll /text get 3 -1 roll say-line
 } def
 
 /app-user-said { % string --
   dup user /name get exch [0.55 0.8 0.95] say-line
-  /said-in exch def << /type /said /by user /id get /text said-in >> /notice director send
+  /said-in exch def user /id get said-in log-said
+  << /type /said /by user /id get /text said-in >> /notice director send
 } def
 
 % ---- lobby: rooms, games, opponents ---------------------------------------------
@@ -326,10 +420,11 @@ gdapp begin
 
 /lobby-play {
   close-lobby
+  /boot-pending false def        % the user has chosen: no other match is brought back now
   end-match
   /moved pick-room room-id ne def
   moved {
-    drop-ui clear-cast pick-room enter-room make-director build-ui
+    drop-ui clear-cast leave-room pick-room enter-room make-director build-ui
   } if
   /opponent-id pick-opp def
   seat-cast
@@ -341,10 +436,12 @@ gdapp begin
 % ---- match -------------------------------------------------------------------
 
 /end-match {
+  match null ne ended not and { /match-abandoned log-match } if
   pres null ne { /detach pres send /pres null def } if
   board-canvas null ne { board-canvas /detach exch send /board-canvas null def } if
   /match null def /queue [ ] def /qe-cur null def /ended false def /coach null def
   /board gd.damage /board-bg gd.damage
+  place-seats
 } def
 
 /strategy-for { % persona-def seat -- strategy-or-null id-or-null
@@ -425,6 +522,7 @@ gdapp begin
       /bot (bot-) s gd-str gd-concat s bot-persona seat-player
     } ifelse
   } for
+  place-seats
 } def
 
 /start-match { % game-id --
@@ -457,6 +555,7 @@ gdapp begin
     bind-seats
     /queue [ ] def /ended false def /think 30 def /chance-wait 20 def /strikes 0 def /clean-ticks 0 def
     attach-board
+    /match-started log-match
     meta /name get ( in ) gd-concat room-def /name get gd-concat set-status
     (match-start id=) match-id gd-concat ( game=) gd-concat game-id gd-concat ( room=) gd-concat room-id gd-concat
     ( opponent=) gd-concat opponent-id gd-concat ( seats=) gd-concat nseats gd-str gd-concat
@@ -501,6 +600,8 @@ gdapp begin
       dup 0 /events-for game-def send /evs-seen exch def
       /spectator /events-for game-def send /evs-public exch def
     } { dup /evs-seen exch def /evs-public exch def } ifelse
+    /ev-by 1 index /entry get /by null gd-get def
+    evs-public { << /type /game /event 5 -1 roll /match match-id /actor ev-by >> log-event } forall
     evs-seen length 0 eq {
       /queue queue << /event null /obs obs /public false /v res-v >> append def
     } {
@@ -620,6 +721,7 @@ gdapp begin
       mem-remember
     } if
   } if
+  << /type /match-over /match match-id /game game-id /returns rets >> log-event
   rets result-text set-status
   (match-over id=) match-id gd-concat ( returns=) gd-concat
   rets { gd-str gd-concat (,) gd-concat } forall
@@ -772,7 +874,7 @@ gdapp begin
   config /catalog get gd-set-catalog
   /app-seed config /seed 12345 gd-get def
   /snap config /snapshot null gd-get def
-  snap null ne { snap snap-usable? not { (snapshot-ignored) log /snap null def } if } if
+  snap null eq { ask-fresh-start } { snap snap-usable? not { (snapshot-ignored) log /snap null def } if } ifelse
   build-stage
   refresh-clock
   snap null eq {
@@ -806,7 +908,7 @@ gdapp begin
   % The match itself (restored or new) is set up on the first event, not here: there a
   % game package runs under the dispatch budget and the repairs of app-recover apply, so
   % a package that hangs or raises cannot stop the application from starting.
-  /boot-pending true def
+  /boot-pending true def /boot-wait 0 def
   (Setting the table...) set-status
 } def
 
@@ -906,16 +1008,18 @@ gdapp begin
   /table-live false def /queue [ ] def (restore: table-ignored) log sync-board
 } def
 
-/restore-match {
-  /game-id snap /game-id get def
+/restore-match { % choice --      see boot-choices
+  /rc exch def
+  /game-id rc /game get def
   game-id /game gd-package { dup /GameDefinition known 1 index /presentation known and dup not { exch pop } if } { false } ifelse {
     /pick-game game-id def
     /game-pkg exch def /game-def game-pkg /GameDefinition get def
-    /match game-def snap /match get bg-match-restore def
-    /match-id snap /match get /id (m-0) gd-get def
-    /nseats snap /match get /seats [ null null ] gd-get length def
-    /rm-table snap /table null gd-get def
-    /rm-usable rm-table null ne { rm-table snap /match get table-usable? } { false } ifelse def
+    /match game-def rc /match get bg-match-restore def
+    /match-id rc /match get /id (m-0) gd-get def
+    /match-n match-n match-id match-number 2 copy lt { exch } if pop def
+    /nseats rc /match get /seats [ null null ] gd-get length def
+    /rm-table rc /table get def
+    /rm-usable rm-table null ne { rm-table rc /match get table-usable? } { false } ifelse def
     % before bind-seats: a strategy is made with the seed the match began with
     /play-seed rm-usable { rm-table /seed get } { app-seed } ifelse def
     bind-seats
@@ -929,18 +1033,107 @@ gdapp begin
         } if cleartomark
       } { (restore: table-ignored) log } ifelse
     } ifelse
-    (restore ) snap /match get snap-digest gd-concat ( room=) gd-concat room-id gd-concat
+    /match-resumed log-match
+    (restore ) rc /match get snap-digest gd-concat ( room=) gd-concat room-id gd-concat
     ( cast=) gd-concat cast { /id get gd-concat (,) gd-concat } forall
-    ( transcript=) gd-concat snap /transcript [ ] gd-get length gd-str gd-concat log
+    ( transcript=) gd-concat snap null eq { 0 } { snap /transcript [ ] gd-get length } ifelse gd-str gd-concat log
     /meta game-def send /name get ( in ) gd-concat room-def /name get gd-concat ( (resumed)) gd-concat set-status
   } { (restore-skipped game-unavailable id=) game-id gd-concat log } ifelse
 } def
 
+% ---- which match goes on ---------------------------------------------------------
+% A match in progress is stored twice, in the application's snapshot (/match, with /table)
+% and in the room's /active-match. gd-save writes both, so they differ only when one of the
+% writes was refused, or one of the records is lost, unreadable or refused. The rule:
+%   The later one goes on: the higher match number (m-<n>), then the higher /version.
+%   A snapshot without a match says that every match up to its /match-n is over.
+%   When neither is later the snapshot goes on: only it has the table, without which a match
+%   goes on correctly but not exactly as it would have (the strategies start afresh).
+%   Without a usable snapshot the room's match goes on. Except with --fresh: then the user
+%   asked for a new start. The host gives no snapshot in that case either; what tells the
+%   two apart is that storage still has one (ask-fresh-start).
+%   When the first choice cannot be restored, the other one is tried; then a new match starts.
+%   A room without a match (also: refused, unreadable, or too late) says nothing about it.
+% The room is the snapshot's; without one it is the Den, or --set room=ID. Whoever goes to a
+% room through the lobby has pressed Play: that is a new match, whatever the room still had.
+/ask-fresh-start { % --
+  /storage /get << /ns (app) /key (snapshot) >> 5000 {
+    dup /ok get { /payload null gd-get type /dicttype eq { gdapp /fresh-start true put } if } { pop } ifelse
+  } gd-call pop
+} def
+
+/match-number { % match-id -- n      (m-12) -> 12; 0 for anything else
+  mark exch {
+    dup type /stringtype eq { (m-) anchorsearch { pop cvi } { pop 0 } ifelse } { pop 0 } ifelse
+    dup 0 lt { pop 0 } if
+  } stopped { cleartomark 0 } { exch pop } ifelse
+} def
+
+/match-rank { % match-snapshot -- number version
+  dup /id null gd-get match-number exch /version 0 gd-get dup type /integertype ne { pop 0 } if
+} def
+
+/room-choice { % -- choice true | false      the room's match, if it may be used
+  visit null eq { null } { visit /room get } ifelse dup null ne { rm-match } if
+  dup null eq fresh-start or { pop false } {
+    dup /state null gd-get type /dicttype eq 1 index /log null gd-get type /arraytype eq and
+    1 index /game null gd-get type dup /stringtype eq exch /nametype eq or and {
+      << /match 3 -1 roll dup /game get gd-str /game exch /table null /from /room >> true
+    } { pop (the match of the room is not usable) log false } ifelse
+  } ifelse
+} def
+
+/boot-choices { % -- [ choices ]      the matches that can go on, the best first
+  /bc-s null def /bc-r null def
+  snap null ne { snap /match null gd-get null ne {
+    /bc-s << /match snap /match get /game snap /game-id get /table snap /table null gd-get /from /snapshot >> def
+  } if } if
+  room-choice { /bc-r exch def } if
+  bc-r null eq { [ bc-s dup null eq { pop } if ] } {
+    snap null eq { [ bc-r ] } {
+      bc-r /match get match-rank /bc-v exch def /bc-n exch def
+      bc-s null eq { bc-n snap /match-n 0 gd-get gt { [ bc-r ] } { [ ] } ifelse } {
+        bc-s /match get match-rank /bc-sv exch def /bc-sn exch def
+        bc-n bc-sn gt bc-n bc-sn eq bc-v bc-sv gt and or { [ bc-r bc-s ] } {
+          bc-n bc-sn eq bc-v bc-sv eq and { [ bc-s ] } { [ bc-s bc-r ] } ifelse
+        } ifelse
+      } ifelse
+    } ifelse
+  } ifelse
+} def
+
+% Without the snapshot's word on it, who the opponent was is known from the match's seats.
+/seat-opponent-of { % match-snapshot --
+  /seats [ ] gd-get dup type /arraytype eq { dup length 1 gt } { false } ifelse {
+    1 get dup type /stringtype eq { rm-persona-of { pop } { null } ifelse } { pop null } ifelse
+    dup null eq { pop } {
+      dup opponent-id eq 1 index persona-of { pop false } { true } ifelse or { pop } {
+        /opponent-id 1 index def /pick-opp exch def seat-cast
+      } ifelse
+    } ifelse
+  } { pop } ifelse
+} def
+
+% The first match waits for the room, which may have it. Two seconds are enough when the
+% snapshot has a match. Without one the room's would be lost to a new match, so there is no
+% limit then: storage answers or times out, and meanwhile the user can talk, or press Games.
+/boot-ready? { % -- bool
+  visit null eq { true } { visit /answered get } ifelse { true } {
+    boot-wait 60 ge snap null eq { false } { snap /match null gd-get null ne } ifelse and
+  } ifelse
+} def
+
 /boot-match {
   /boot-pending false def
-  snap null ne { snap /match null gd-get null ne } { false } ifelse {
-    { restore-match } (restore-failed) try-game
-  } if
+  boot-choices {
+    match null eq {
+      dup /from get /room eq {
+        (restore: the match of the room goes on, not the snapshot's) log
+        dup /match get seat-opponent-of
+      } if
+      [ exch /restore-match cvx ] cvx (restore-failed) try-game
+    } { pop } ifelse
+  } forall
   match null eq {
     /autoplay (yes) arg (no) ne { pick-game try-start-match } { (Welcome. Press Games to choose.) set-status } ifelse
   } if
@@ -982,7 +1175,9 @@ gdapp begin
 /abandon-match { % reason --
   (match-abandoned id=) match-id gd-concat ( game=) gd-concat game-id gd-str gd-concat ( reason=) gd-concat exch gd-concat log
   /dead-pres pres def
+  match null ne { /match-abandoned log-match } if
   /match null def /pres null def /queue [ ] def /qe-cur null def /ended false def /coach null def /strikes 0 def
+  place-seats
   board-canvas null ne { board-canvas /detach exch send /board-canvas null def } if
   /board gd.damage /board-bg gd.damage
   (That game stopped responding and was closed. Press Games to choose another.) set-status
@@ -1016,8 +1211,12 @@ gdapp begin
 } def
 
 /app-dispatch-body { % event --
-  boot-pending { boot-match } if
+  dup /Name get /Tick eq {
+    dup /now now-ms gd-get /now-ms exch def
+    /boot-wait boot-wait 2 index /ticks 1 gd-get add def
+  } if
   dup gd-kernel-dispatch
+  boot-pending { boot-ready? { boot-match } if } if
   dup /Name get
   dup /Tick eq { pop /ticks 1 gd-get app-tick } {
     dup /Service eq 1 index /Lifecycle eq or { pop pop } { pop /post ev send } ifelse
@@ -1040,17 +1239,31 @@ gdapp begin
 
 /app-save { % -- dict
   log-stats
-  match null ne ended not and {
-    (save ) /snapshot match send snap-digest gd-concat ( tick=) gd-concat app-ticks gd-str gd-concat log
+  /sv-match match null eq ended or { null } { /snapshot match send } ifelse def
+  sv-match null ne {
+    (save ) sv-match snap-digest gd-concat ( tick=) gd-concat app-ticks gd-str gd-concat log
   } { (save no-match) log } ifelse
   << /schema schema /user user /room-id room-id /opponent-id opponent-id /match-n match-n
      /characters [ characters { exch pop } forall ]
      /game-id game-id
-     /match boot-pending { snap null eq { null } { snap /match null gd-get } ifelse } {
-       match null eq ended or { null } { /snapshot match send } ifelse } ifelse
+     /match boot-pending { snap null eq { null } { snap /match null gd-get } ifelse } { sv-match } ifelse
      /table boot-pending { snap null eq { null } { snap /table null gd-get } ifelse } {
        match null eq ended or { null } { save-table } ifelse } ifelse
      /transcript director null eq { [ ] } { /transcript director send } ifelse >>
+  % The room is saved here and not in gd-unload, where the host drops requests. This is also
+  % the autosave: the room is not left. Whatever happens to it, the snapshot is returned.
+  { save-room true } attempt { pop } { (the room could not be saved) log } ifelse
+} def
+
+/save-room {
+  boot-pending visit null eq or not {
+    visit /room get dup null eq { pop } {
+      % null first: a match the room does not take must not leave an older one there
+      dup null rm-set-match
+      sv-match null ne { dup sv-match rm-set-match } if
+      rm-save
+    } ifelse
+  } if
 } def
 
 end

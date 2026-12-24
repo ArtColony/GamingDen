@@ -23,7 +23,7 @@ not, so `bash scripts/run.sh` is **expected, verify**.
 | Rules: match | `.tools/bin/pscat --read-root . --headless games/backgammon/tests/test-match.ps` | present | `Match`: who may act, submit errors, keys, forced and drawn chance, log and listeners, snapshot, restore, replay |
 | Rules oracle | `bash tests/oracle/run-diff.sh` | present | Differential test of legal maximal turns against the independent Python oracle over the generated corpus ([tests/oracle/README.md](../tests/oracle/README.md)) |
 | Host | `cd host && cargo test` | present (`host/src/*.rs` unit tests, `host/tests/e2e.rs`) | Lifecycle, snapshot across processes, budgets, read roots, services (capability, backpressure, timeout, cancel), storage, memory, manifests, plain-data codec, layers, headless modes |
-| Social | `bash tests/social/run.sh` (`--bench` adds timing) | present | Character instances, memory records, prompt assembly, the floor, budgets, behaviour when services fail, policy overrides, rooms and their log (with a seeded random mix of restarts and storage failures); runs on the scripted host `tests/social/harness.ps` |
+| Social | `bash tests/social/run.sh` (`--bench` adds timing) | present | Character instances, memory records, prompt assembly, the floor, budgets, behaviour when services fail, policy overrides, stand-in characters, rooms and their log (with a seeded random mix of restarts and storage failures); runs on the scripted host `tests/social/harness.ps` |
 | Actor | `bash tests/actor/run.sh` | present | Determinism for a seed, idle motion, cues, speech and visemes, four actors, personas on actors |
 | Actor benchmark | `bash tests/actor/run.sh --bench` | present | Prints timing; not pass/fail |
 | Personas | `.tools/bin/pscat --read-root . --headless tests/personas/check.ps` | present | Every `personas/<id>/` against social contract section 1 |
@@ -116,7 +116,7 @@ request; its `ci-ok` job is the check `main` requires.
 |---|---|---|
 | Everything | `bash tests/run-all.sh` (`--quick` skips cargo and the oracle) | PASS |
 | Rules, three games and the SDK | `bash tests/run-rules.sh` (includes `games/checkers/tests`, `games/dominoes/tests`) | 18 of 18 files |
-| Application, headless | `bash tests/integration.sh [match save chat lobby games packages security]` | 61 passed, 5 known limitations |
+| Application, headless | `bash tests/integration.sh [match save rooms chat lobby games packages security]` (`rooms`, added later: the RoomInstance, its match, the room log and the characters across restarts, for the Den and the Terrace, with `tests/app/rooms_test.ps`) | 61 passed, 5 known limitations |
 | Security | `bash tests/security/run.sh [budgets files manifests services prompt gaps snapshot outbound]` | 84 passed, 5 known gaps |
 | Screenshots of the app | `bash tests/app/shots.sh` (into `gallery/app/`) | looked at by hand |
 | Performance | `bash tests/app/perf.sh`, `bash tests/app/perf.sh soak` | `docs/performance.md` |

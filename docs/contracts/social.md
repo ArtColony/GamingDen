@@ -62,6 +62,9 @@ change by re-reading the definition (identity, memories and relationships are un
 Stand-in: when the stored record of an id could not be read or used, the instance made in its
 place has `/stand-in true` (`ch-stand-in?`). `ch-save` does not store it, so the record is not
 written over; `ch-replace` makes it the real one and does. A stored record has no such key.
+`ch-stand-in` makes one before the record has been read; reading it (`rm-enter` for the
+residents, `rm-character` for a visiting opponent) turns the same dictionary into the real
+character.
 
 ## 3. Actor (live embodiment): class `Actor` in `sdk/actor.ps`
 
@@ -176,7 +179,12 @@ RoomEvent: `<< /seq n /room id /at ms /actor participant-id-or-null /type name /
 It always increases, across restarts too; a failed append may leave a gap. One process at a
 time writes a room log. GameEvents are wrapped (`/type /game`, `/event`, `/match`). Social
 events (speech text, entries) are marked `/deterministic false`; game log entries are the
-deterministic record.
+deterministic record. The application logs a game event when it is applied, and only if an
+onlooker may see it (`/events-for`); `/said` with `/text` for each line spoken aloud,
+`/private` during a match of a game that hides something; and `/match-started
+/match-resumed /match-over /match-abandoned` with `/match` and `/game`. After a crash the
+match goes on from the last save, so events after that save are in the log twice, under new
+`/seq`.
 
 A save appends the events still waiting as one record, `<< /type /batch /seq n /events
 [RoomEvents] ... >>`, where `/seq` is that of its last event and `/visibility` is `/private`,

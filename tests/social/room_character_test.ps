@@ -1,0 +1,36 @@
+%!PS
+% sdk/room.ps rm-character and sdk/characters.ps ch-stand-in: a character that is no resident
+% of the room, seated before its record has been read.
+(tests/social/harness.ps) run
+(sdk/room.ps) run
+(tests/social/roomstore.ps) run
+H /h.quiet-log true put
+[ << /id (pekoe) /kind (persona) /root (personas/pekoe/) /entry (persona.ps) >> ] gd-set-catalog
+(pekoe) /persona gd-package pop /PersonaDefinition get /p exch def
+/id (characters/char-pekoe-1) def
+/new-session { t-restart /chars 8 dict def /got (none) def /calls 0 def } def
+/seat { p null ch-stand-in dup chars /pekoe 3 -1 roll put } def                % -- instance
+/ask { chars /pekoe { /got exch def /calls calls 1 add def } rm-character } def
+
+new-session /c seat def
+c ch-stand-in? c /id get (char-pekoe-1) eq and (a stand-in under the character's own id) check
+c ch-save h-pump t-kv id known not (it is not saved) check
+ask calls 0 eq (the record is read later) check h-pump
+calls 1 eq got c eq and c ch-stand-in? not and t-kv id known and (nothing was stored: the same dictionary is the new character, saved) check
+ask calls 2 eq got c eq and (a live character is answered at once) check
+
+c (user-jerome) true ch-note-match c ch-save h-pump
+new-session /c seat def ask h-pump
+got c eq c ch-stand-in? not and c /stats get /matches get 1 eq and (the stored record is read into the same dictionary) check
+
+new-session /c seat def t-down /get true put ask h-pump
+got c eq c ch-stand-in? and (a record that cannot be read: still the stand-in) check
+c (user-jerome) false ch-note-match c (user-jerome) false ch-note-match c ch-save h-pump
+t-kv id get /stats get /matches get 1 eq (and the stored one is left alone) check
+t-down /get undef ask h-pump
+c ch-stand-in? not c /stats get /matches get 1 eq and (asked again when storage works, it is the real one) check
+
+new-session chars /ghost { /got exch def } rm-character h-pump
+got null eq (no persona package: null) check
+count 0 eq (stack clean) check
+h-result
