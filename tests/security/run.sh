@@ -69,6 +69,10 @@ for m in legal apply current observe; do
   else bad "[ENFORCED] a game whose /$m never returns is cut and its match abandoned" "$(alive_detail "$TMP/$m")"; fi
 done
 
+lobby_run "$TMP/tween" evil-tweenloop
+verdict "[ENFORCED] a presentation whose animation step never returns: cut three times, the match is abandoned, what it left on the board's clock is not run again, and the next match plays (${took}s)" \
+  $([ "$(count "$TMP/tween.out" '^sec: evil-tweenloop step called')" -eq 3 ] && has "$TMP/tween.out" '^app: match-abandoned id=m-2 game=evil-tweenloop reason=three-strikes' && has "$TMP/tween.out" '^app: clock-freed board' && hasnt "$TMP/tween.err" 'callback of the same timeline' && survived "$TMP/tween" && echo 0 || echo 1) "$(alive_detail "$TMP/tween")"
+
 lobby_run "$TMP/paint" evil-paintloop --paint
 np=$(count "$TMP/paint.err" 'gd-paint of /board failed: limitexceeded')
 if [ "$np" -ge 1 ] && survived "$TMP/paint"; then

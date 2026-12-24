@@ -1,0 +1,66 @@
+
+% tests/app/cuts.ps: added to the end of app.ps in the scratch copy that the `cuts` group of
+% tests/integration.sh makes. Never part of the application: it plants, in one of the two
+% clocks (`tl`, the actors'; `board-tl`, the board's), code that never returns.
+%   --set cut=CASE    what is planted (cut-cases below); none: only the reports
+%   --set cutat=N     at which tick (default 300)
+% It reports once, 600 ticks later, how the application has been moving since.
+gdapp begin
+/cut-case null def /cut-n 0 def /cut-beats 0 def /cut-overlay 0 def
+/cut-moves 0 def /cut-talk 0 def
+/cut-loop { { } loop } def
+/cut-again { 1 /cut-again load /later tl send pop cut-loop } app-proc def
+/cut-first { /cut-n gdapp /cut-n get 1 add gdapp 3 1 roll put gdapp /cut-n get 1 eq { cut-loop } if } app-proc def
+
+/cut-cases <<
+  /none { }
+  /actors-once { 1 /cut-loop load /later tl send pop }
+  /board-once { 1 /cut-loop load /later board-tl send pop }
+  /actors-beat { 50 { cut-first /cut-beats cut-beats 1 add def } app-proc /every tl send pop }
+  /board-tween { << /via { pop cut-first /cut-beats cut-beats 1 add def } app-proc /from 0 /to 1 /ticks 50 >> /play board-tl send pop }
+  % schedules itself again each time, under a new id
+  /actors-always { 1 /cut-again load /later tl send pop }
+  /board-always { 5 /cut-loop load /every board-tl send pop }
+  % due long after the test has left the match
+  /board-late { 400 /cut-loop load /later board-tl send pop }
+  % the end of the board's own animation, which takes the moving pieces off the overlay
+  /board-own { { queue { dup /call known { /call gdapp /cut-loop get put } { pop } ifelse } forall } board-tl send }
+>> def
+
+/cut-plant {
+  /cut-seen app-ticks def
+  % a tween on each clock that is running when the cut comes and must still get to its end
+  [ tl board-tl ] {
+    /cut-clock exch def /cut-d << /x 0 >> def
+    << /of cut-d /field /x /to 100 /ticks 100 >> /play cut-clock send pop
+    cut-d
+  } forall 2 array astore /cut-tweens exch def
+  cut-cases cut-case get exec
+} def
+
+/cut-probe { % --      before each tick
+  cut-case null eq { /cut-case /cut (none) arg cvn def /cut-at /cutat (300) arg cvi def /cut-seen null def } if
+  cut-seen null eq {
+    app-ticks cut-at ge
+    % the board's own animation can be cut only while it has one
+    cut-case /board-own eq { pres null eq { pop false } { /busy? pres send and } ifelse } if
+    { cut-plant } if
+  } {
+    % not in the tick that repairs: the board is shown afresh after this probe
+    match null ne pres null ne and gdapp /board-stale false gd-get not and {
+      /busy? pres send { /cut-moves cut-moves 1 add def } {
+        % backgammon keeps the pieces in flight here
+        pres /bgpst known { pres /bgpst get /Fliers get length 0 gt { /cut-overlay cut-overlay 1 add def } if } if
+      } ifelse
+    } if
+    cast { /actor get /speaking? exch send { /cut-talk cut-talk 1 add def } if } forall
+    app-ticks cut-seen 600 add eq {
+      (cuts: tweens=) cut-tweens { /x get cvi gd-str gd-concat (,) gd-concat } forall
+      ( beats=) gd-concat cut-beats gd-str gd-concat
+      ( left-over=) gd-concat cut-overlay gd-str gd-concat
+      ( moving=) gd-concat cut-moves gd-str gd-concat
+      ( talking=) gd-concat cut-talk gd-str gd-concat log
+    } if
+  } ifelse
+} def
+end

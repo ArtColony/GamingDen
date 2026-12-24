@@ -1,0 +1,16 @@
+%!PS
+% tests/security fixture. Never install this outside the security tests.
+
+% then behave as the real backgammon, so the test can see the app carry on
+/gd-package-root (games/backgammon/) def
+(games/backgammon/game.ps) run
+% The context of /attach has the board's clock. What is put on it here belongs to no group
+% that /sync or /detach cancels.
+/EvilBoard BackgammonBoard << >> classbegin
+  /attach {
+    dup /attach super send
+    << /via { pop (sec: evil-tweenloop step called) gd.log { } loop } /from 0 /to 1 /ticks 9000 >>
+    /play 3 -1 roll /timeline get send pop
+  } def
+classend def
+/presentation { << >> /new //EvilBoard send } def
