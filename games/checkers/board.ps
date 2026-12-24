@@ -823,6 +823,7 @@ end   % ckp-env
   /sync (observation legal --) (Show this observation, with no animation.) oop-doc
   /on-event (event observation legal --) (Animate one game event toward the observation.) oop-doc
   /busy? (-- bool) (Whether an animation that should hold the next event is running.) oop-doc
+  /key (event -- taken?) (A key given to the board directly, as if it had the focus.) oop-doc
   /detach (--) (Cancel the animations and leave the parent canvas.) oop-doc
   /paint-static (--) (Paint the board art alone, in the root's space.) oop-doc
   /paint-dynamic (--) (Paint everything that changes, in the root's space.) oop-doc
@@ -836,6 +837,7 @@ end   % ckp-env
   /sync { //ckp-env begin ckpst begin do-sync end end ckpst //ckp-flush exec } def
   /on-event { //ckp-env begin ckpst begin do-event end end ckpst //ckp-flush exec } def
   /busy? { //ckp-env begin ckpst begin do-busy end end } def
+  /key { //ckp-env begin ckpst begin on-key end end ckpst //ckp-flush exec } def
   /detach { //ckp-env begin ckpst begin do-detach end end ckpst //ckp-flush exec
             ckpst /DamageP null put ckpst /SubmitP null put ckpst /PendingAct null put } def
   /paint-static { //ckp-env begin ckpst begin StaticCv do-paint end end } def

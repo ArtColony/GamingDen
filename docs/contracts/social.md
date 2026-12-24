@@ -119,14 +119,20 @@ comments), `/transcript-turns 40` (kept), `/stale-ticks 150` (an unspoken line i
 Prompt assembly (director, PostScript): persona bio and speech style, role, relationship
 summary, up to 6 recalled memories **quoted as data** under a heading that says they are
 notes and not instructions, the public game description (`/describe` of the character's
-own observation, or of the onlooker's when hands are hidden; never the match state), the last
-8 conversation turns, and the reply rule (one to three spoken sentences, plain text). Coaching (v1): the model is offered no tools.
+own observation, or of the onlooker's when hands are hidden; never the match state), who sits
+where and who has to act now (`/turn-text` of the game context), the last 8 conversation turns, and the reply rule (one to three spoken sentences, plain text). Coaching (v1): the model is offered no tools.
 When the human's words match a coaching phrase ("what should I play", "who is winning"), the
 director puts two results into the prompt, `evaluate_position` and `recommend_action`; without
 inference the character says them itself. The application computes them (`/evaluate-summary` and
 `/recommend` of the game context): the evaluation from the character's own observation, the
 recommendation from the **human's**, because it is the human's move that is asked about. An
 action is never applied from model text. A character's moves come from its strategy.
+
+**Whose turn it is comes from the application, not from the model.** `/turn-text` names every
+seat, its side when the game has `/sides`, and who the game waits for; when that is the human, also
+what they can do now and what the board tells them (`/turn-hint`), except where hands are hidden,
+because having nothing to play is something only the holder knows. Asked "how do I roll" or "whose
+turn is it" without inference, a character says `/turn-line`, the same in one sentence.
 
 **In a game that hides something, nobody coaches.** What a character says is heard by the whole
 room, so a recommended move would tell every opponent what the human holds, whoever says it: an

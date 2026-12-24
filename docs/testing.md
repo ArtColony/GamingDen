@@ -143,11 +143,11 @@ grep -E '[^-]failed|handler-error|unfinished-dispatch|match-abandoned|Error:|pan
 | # | Do this | It passes when | Result |
 |---|---|---|---|
 | W1 | Start with the command above | The Den opens, and a character greets you within a few seconds | |
-| W2 | Roll, then move by clicking a checker and a lit point | Only legal points light up; dice and checkers move smoothly | |
+| W2 | Roll, then move by clicking a checker and a lit point | The line under the board says what to do at each step; only legal points light up; dice and checkers move smoothly | |
 | W3 | Move by dragging; also drop one on a point that is not lit | The first lands; the second goes back and nothing changes | |
 | W4 | Play one turn by keyboard: Space, Tab, arrows, Return, and U to undo | Each key does what the [play page](../site/play.html) says | |
 | W5 | Offer the cube once, and answer one if it is offered | The stake and the buttons are right | |
-| W6 | Type a question to the Professor while it is his turn | Your line and an answer appear; the game does not wait | |
+| W6 | Type a question to the Professor while it is his turn | Your line and an answer appear; the game does not wait. On your own turn ask whose turn it is: the answer is right, and Tab and Space then play on the board without another click | |
 | W7 | Listen while a character speaks | You hear the voice and the mouth moves with it | |
 | W8 | Resize the window, make it full screen and go back, in the middle of a turn | The picture stays whole and clicks still land where you point | |
 | W9 | In the middle of the match press Save & exit, then start again | Same position, cube, score and conversation; the greeting is for somebody known | |

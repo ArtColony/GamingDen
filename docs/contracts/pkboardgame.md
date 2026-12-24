@@ -22,7 +22,7 @@ rectangular board.
 
 | Message | Stack | Meaning |
 |---|---|---|
-| `/meta` | `-- dict` | `/id /name /version /seats [min max] /variants [names] /capabilities [/chance /hidden /teams /simultaneous ...] /state-schema int`. `/hidden` has an effect: the characters then talk from the `/spectator` observation only, and nobody recommends a move (social contract section 4). |
+| `/meta` | `-- dict` | `/id /name /version /seats [min max] /variants [names] /capabilities [/chance /hidden /teams /simultaneous ...] /state-schema int`. `/hidden` has an effect: the characters then talk from the `/spectator` observation only, and nobody recommends a move (social contract section 4). Optional: `/sides [strings]`, what each seat plays with, in words that hold in every theme (`(the light checkers)`); the characters are told. |
 | `/new-state` | `config -- state` | `config`: `/variant /seats n` plus game options. No randomness: initial chance is a chance node. |
 | `/current` | `state -- actor` | A seat, `/chance`, `/simultaneous` or `/terminal`. |
 | `/actors` | `state -- [seats]` | Seats that may act now (one seat, several when simultaneous, empty at chance or terminal). |
@@ -127,6 +127,8 @@ An object created by the game package's `/presentation` factory:
 | `/on-event` | `game-event observation legal --` | Animate one event toward the new observation. |
 | `/busy?` | `-- bool` | True while an animation that should hold the next event is running. |
 | `/detach` | `--` | Cancel its timeline group, drop its canvases. |
+| `/key` | `event -- taken?` | Optional. A key event given to it directly, as if it had the focus: the text box of the room passes Tab, Space and the arrows on after a message was sent. |
+| `/turn-hint` | `-- string-or-null` | Optional. What the local player is told to do now, in a few words; null when it is not their turn. The characters are told it and may say it (not in a game that hides something). |
 
 It draws only from observations, so a spectator view cannot leak. Themes are dicts of
 colours, procedures and sizes, kept by the game package under a name. `app.ps` passes the

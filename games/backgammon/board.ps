@@ -589,15 +589,24 @@ bgp-env begin
   /text tc 14 nfont Obs /score get s get numstr 271 by 0.5 sub ltext
   end
 } bind def
-/status-text { % -- string
+/my-turn? { % -- bool     the local seat has something to do now
+  Local null ne Legal length 0 gt and
+} bind def
+/left-text { % -- string     the dice still to play, as 6-3
+  () /left [ ] oget { numstr exch dup length 0 gt { (-) gd-concat } if exch gd-concat } forall
+} bind def
+/status-text { % -- string      whose turn it is and, for the local player, what to do
   4 dict begin /ph //phase exec def /turn Obs /turn get def
   ph /opening eq { (Opening roll) } {
-  ph /roll eq { turn Local eq { (Your roll) } { turn seat-name ( to roll) gd-concat } ifelse } {
+  ph /roll eq { turn Local eq { /roll has-type { (Press Roll to roll the dice) } { (Your roll) } ifelse } { turn seat-name ( to roll) gd-concat } ifelse } {
   ph /rolling eq { (Rolling...) } {
-  ph /move eq { turn Local eq { /end-turn has-type { (Confirm your turn) } { (Your move) } ifelse }
+  ph /move eq { turn Local eq { /end-turn has-type { (Press End turn) } {
+                                  Srcs length 0 eq { (Your move) } {
+                                  Sel null ne { (Now click a lit point) } {
+                                    (Play ) left-text gd-concat (: click a ringed checker) gd-concat } ifelse } ifelse } ifelse }
                               { turn seat-name ( to move) gd-concat } ifelse } {
-  ph /double-offered eq { /take has-type { (Take or drop?) } { (Double offered) } ifelse } {
-  ph /game-over eq { (Game over) } {
+  ph /double-offered eq { /take has-type { (Take or drop the double) } { (Double offered) } ifelse } {
+  ph /game-over eq { /next-game has-type { (Game over: press Next game) } { (Game over) } ifelse } {
   ph /match-over eq { (Match over) } { () } ifelse } ifelse } ifelse } ifelse } ifelse } ifelse } ifelse
   end
 } bind def
@@ -617,7 +626,10 @@ bgp-env begin
     /accent tc mx0 88 sub 532.5 76 17 8.5 rrect fill
     /plaque tc 9.5 font (CRAWFORD) mx0 50 sub 537.6 ctext
   } if
-  /text-dim tc 12.5 font status-text 412 19 ctext
+  % between the score and the buttons; in the accent colour when the game waits for this player
+  /wd Btns length 0 eq { 122 } { 748 Btns length 110 mul sub 4 sub 412 sub 122 mn } ifelse 2 mul def
+  my-turn? { /accent tc status-text dup 13.5 wd fit-font } { /text-dim tc status-text dup 12.5 wd fit-font } ifelse
+  412 19 ctext
   end
 } bind def
 /draw-buttons {
@@ -1043,6 +1055,8 @@ end   % bgp-env
   /sync (observation legal --) (Show this observation, with no animation.) oop-doc
   /on-event (event observation legal --) (Animate one game event toward the observation.) oop-doc
   /busy? (-- bool) (Whether an animation that should hold the next event is running.) oop-doc
+  /turn-hint (-- string|null) (What the local player is told to do now; null when it is not their turn.) oop-doc
+  /key (event -- taken?) (A key given to the board directly, as if it had the focus.) oop-doc
   /detach (--) (Cancel the animations and leave the parent canvas.) oop-doc
   /paint-static (--) (Paint the board art alone, in the root's space.) oop-doc
   /paint-dynamic (--) (Paint everything that changes, in the root's space.) oop-doc
@@ -1057,6 +1071,8 @@ end   % bgp-env
   /sync { //bgp-env begin bgpst begin do-sync end end bgpst //bgp-flush exec } def
   /on-event { //bgp-env begin bgpst begin do-event end end bgpst //bgp-flush exec } def
   /busy? { //bgp-env begin bgpst begin do-busy end end } def
+  /turn-hint { //bgp-env begin bgpst begin Obs null ne { my-turn? } { false } ifelse { status-text } { null } ifelse end end } def
+  /key { //bgp-env begin bgpst begin on-key end end bgpst //bgp-flush exec } def
   /detach { //bgp-env begin bgpst begin do-detach end end bgpst //bgp-flush exec
             bgpst /DamageP null put bgpst /SubmitP null put bgpst /PendingAct null put } def
   /paint-static { //bgp-env begin bgpst begin StaticCv do-paint end end } def
