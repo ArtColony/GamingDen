@@ -174,15 +174,15 @@ RoomEvent: `<< /seq n /room id /at ms /actor participant-id-or-null /type name /
 /room|/private /correlation id-or-null /deterministic bool ... >>` appended to storage log
 `room:<id>`, the instance's id (`room:room-den-1`). `/seq` is in the record, because storage `read` returns records only.
 It always increases, across restarts too; a failed append may leave a gap. One process at a
-time writes a room log.
+time writes a room log. GameEvents are wrapped (`/type /game`, `/event`, `/match`). Social
+events (speech text, entries) are marked `/deterministic false`; game log entries are the
+deterministic record.
 
 A save appends the events still waiting as one record, `<< /type /batch /seq n /events
 [RoomEvents] ... >>`, where `/seq` is that of its last event and `/visibility` is `/private`,
 whatever the events' own are. A reader opens these records with `rm-events`; `/batch` is
 not a type an event may have. An event is stored once, or its loss is logged; the cases in
-which that is not possible are in the library's header. GameEvents are wrapped (`/type /game`, `/event`, `/match`). Social
-events (speech text, entries) are marked `/deterministic false`; game log entries are the
-deterministic record.
+which that is not possible are in the library's header.
 
 Participant: `<< /id (user-jerome) /kind /human|/character|/bot /name (...) >>`. Seats and
 spectator roles belong to the room's `/seating`, not to the participant.
