@@ -1,0 +1,98 @@
+%!PS
+% sdk/room.ps and sdk/characters.ps: ways a room could lose events or records (issue #82),
+% on a storage as strict as the host's (roomstore.ps). Checked by what ends up stored.
+(tests/social/harness.ps) run
+(sdk/room.ps) run
+(tests/social/roomstore.ps) run
+H /h.quiet-log true put
+[ << /id (den) /kind (room) /version (0.1.0) /name (The Den) /root (tests/social/none/)
+     /room << /residents [ (professor) (sophia) ] /games [ (backgammon) ] /theme (walnut) >> >>
+  << /id (professor) /kind (persona) /root (personas/professor/) /entry (persona.ps) >>
+  << /id (sophia) /kind (persona) /root (personas/sophia/) /entry (persona.ps) >> ] gd-set-catalog
+/jerome << /id (user-jerome) /name (Jerome) /kind /human >> def
+/calls 0 def /room null def
+/t-enter-as { % user -- room
+  /room null def
+  << /user 3 -1 roll /room (den) >> { /room exch def /calls calls 1 add def } rm-enter
+  6 { h-pump t-kernel-tick } repeat room
+} def
+/t-enter { jerome t-enter-as } def
+/den (room:room-den-1) def /den-key (rooms/room-den-1) def /sophia-key (characters/char-sophia-1) def
+/t-clean { t-kv { pop t-kv exch undef } forall t-logs { pop t-logs exch undef } forall t-restart } def
+/t-burst { % room n --     events numbered 1 to n
+  1 exch 1 exch { 1 index << /type /burst /n 6 -1 roll >> rm-log } for pop
+} def
+/t-numbers { % log -- [n]     of the burst events, as stored
+  t-events [ exch { dup /type get /burst eq { /n get } { pop } ifelse } forall ]
+} def
+/t-upto? { % [n] n -- bool    exactly 1 2 .. n
+  2 copy exch length eq { true exch 1 exch 1 exch { 2 index 1 index 1 sub get eq and } for exch pop } { pop pop false } ifelse
+} def
+
+% ---- 1: one failed read of the room's record
+/t-left-waiting { % --     a session that quits with 100 events just logged
+  t-clean /r t-enter def r 100 t-burst r rm-save t-quit
+} def
+/t-unreadable { t-down /get true put /r t-enter def t-down /get undef } def
+t-left-waiting /r t-enter def h-pump
+den t-numbers 100 t-upto? den t-seqs t-rising? and (1: events waiting at a quit are stored, once and in order) check
+t-left-waiting t-unreadable
+r /status get /unavailable eq (1: the record cannot be read) check
+r rm-leave h-pump /r t-enter def r rm-leave 5 { h-pump } repeat
+r /status get /loaded eq den t-numbers 100 t-upto? and (1: entered again in the same session: none is lost) check
+t-left-waiting t-unreadable
+5 { r << /type /new >> rm-log } repeat r rm-leave h-pump t-restart /r t-enter def r rm-leave 5 { h-pump } repeat
+den t-numbers 100 t-upto? den /new t-count 5 eq and den t-seqs t-rising? and (1: new events in the session without the record: none is lost) check
+
+% ---- 2: a character whose record was not read
+/t-41 { % --     Sophia has 41 matches
+  t-clean t-enter rm-leave h-pump t-kv sophia-key get /stats get /matches 41 put t-restart
+} def
+/t-plays { % room --     what the application does after a match
+  /residents get 1 get dup (user-jerome) true ch-note-match ch-save h-pump
+} def
+t-41 t-unreadable r t-plays
+t-kv sophia-key get /stats get /matches get 41 eq (2: not read, then saved after a match: the record is left alone) check
+t-41 t-kv sophia-key get dup /schema 2 put /new-key 1 put /r t-enter def r t-plays
+t-kv sophia-key get dup /schema get 2 eq exch /stats get /matches get 41 eq and (2: the same for a record of a newer version) check
+
+% ---- 3: a real that is not finite
+/inf 1e300 1e300 mul def
+t-clean /r t-enter def
+r << /type /bad /v inf >> rm-log r << /type /bad /v [ << /x inf neg >> ] >> rm-log r << /type /bad /v inf inf sub >> rm-log
+r 3 t-burst 5 { h-pump t-kernel-tick } repeat
+den t-numbers 3 t-upto? den /bad t-count 0 eq and (3: an event with an infinite real is refused and holds up nothing) check
+r << /schema 1 /id (m-1) /v inf >> rm-set-match r << /what /bad /v inf >> rm-history
+r /seat-0 (user-jerome) rm-seat r rm-save h-pump
+t-kv den-key get /seating get /seat-0 known (3: nor can a match or a history entry stop the room from being saved) check
+/buf << /v 1 >> def t-clean t-down /read true put /r t-enter def r << /type /burst /n 1 /data buf >> rm-log
+buf /v inf put t-down /read undef r << /type /burst /n 2 >> rm-log 5 { h-pump t-kernel-tick } repeat
+den t-numbers 2 t-upto? (3: a dictionary the caller changes while the event waits does no harm) check
+
+% ---- 4: a participant given as a name
+t-clean /r << /id /user-jerome /name (Jerome) >> t-enter-as def
+r /seat-0 /user-jerome rm-seat r /char-sophia-1 rm-spectate r rm-save r rm-leave h-pump t-restart
+/r t-enter def
+r /status get /loaded eq (4: ids given as names: the room loads again) check
+r /instance get dup /members get length 1 eq exch /seating get /seat-0 0 gd-get dup type /stringtype eq exch (user-jerome) eq and and (4: and they are the same participant) check
+
+% ---- 5: nothing is stored twice
+t-clean /r t-enter def r 40 t-burst r rm-save r rm-save h-pump r rm-save h-pump r rm-leave h-pump
+/r t-enter def r rm-save t-quit /r t-enter def r rm-leave h-pump
+den t-numbers 40 t-upto? den t-seqs t-rising? and (5: saves, a new entry and a new process store no event again) check
+
+% ---- found in review
+/big 3900 string def 0 1 3899 { big exch 97 put } for
+t-clean /r t-enter def
+5 { 256 { r << /type /big /text big >> rm-log } repeat r rm-save h-pump } repeat r 3 t-burst r rm-save t-quit
+t-unreadable r 1 t-burst 30 { h-pump t-kernel-tick } repeat
+den t-events length 1 1280 add 3 add 1 add 1 add eq den t-seqs t-rising? and (a log whose last page is over 4 MiB: its end is found all the same) check
+t-clean /r t-enter def r rm-leave h-pump t-restart
+t-kv den-key get /pending [ << /type /old /seq 3 >> << /type /old /seq 4 >> ] put H /h.logs [ ] put
+/r t-enter def r rm-save h-pump
+(events lost: 2) t-logged? t-kv den-key get /pending known not and (waiting events of the first version of this library are reported) check
+H /h.logs [ ] put
+32 { /storage /get << /ns (x) /key (y) >> 5000 { pop } gd-call pop } repeat r rm-save
+(not saved: denied) t-logged? (a save refused in a quit says so at once) check t-quit
+countdictstack 3 eq (dictionary stack clean) check
+h-result

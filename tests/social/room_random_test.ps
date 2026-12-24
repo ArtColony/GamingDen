@@ -1,0 +1,210 @@
+%!PS
+% sdk/room.ps under a random mix of logging, saving, leaving, entering again, matches, quits,
+% crashes and storage failures (issue #82), on the strict storage of roomstore.ps. The seeds
+% are fixed; a failure prints the seed and the process number. What must hold:
+%   - no event is stored twice, and /seq always increases, across processes too
+%   - in a process that ended with a save, every event accepted is stored or reported lost,
+%     to the exact number; one lost at the very end is reported by the next session
+%   - a room or character record that could not be read or used is not written over
+%   - whatever happened, once storage works again nothing waits
+(tests/social/harness.ps) run
+(sdk/room.ps) run
+(tests/social/roomstore.ps) run
+H /h.quiet-log true put
+[ << /id (den) /kind (room) /version (0.1.0) /name (The Den) /root (tests/social/none/)
+     /room << /residents [ (professor) (sophia) ] /games [ (backgammon) ] /theme (walnut) >> >>
+  << /id (professor) /kind (persona) /root (personas/professor/) /entry (persona.ps) >>
+  << /id (sophia) /kind (persona) /root (personas/sophia/) /entry (persona.ps) >> ] gd-set-catalog
+/den (room:room-den-1) def /den-key (rooms/room-den-1) def
+/people [ (characters/char-professor-1) (characters/char-sophia-1) ] def
+/jerome << /id (user-jerome) /name (Jerome) /kind /human >> def
+/inf 1e300 1e300 mul def
+
+/seed 0 def /proc 0 def /uid 0 def /bad 0 def
+/seen << /quit 0 /crash 0 /lost 0 /late 0 /before 0 /batch 0 /standin 0 /unread 0 /waiting 0 /strange 0 >> def
+/saw { seen exch 2 copy get 1 add put } def
+/pct { rand 100 mod gt } def                             % n -- true n times in 100
+/must { % bool label --
+  exch { pop } {
+    userdict /bad bad 1 add put
+    (FAIL ) print print ( seed=) print seed 20 string cvs print ( process=) print proc =
+    H /h.ok false put
+  } ifelse
+} def
+/state { rm-logs den known { rm-logs den get } { << /lost 0 /lost-before 0 /queue [ ] /next null >> } ifelse } def
+/accept { userdict /accepted accepted 1 add put } def
+/settle { { h-pump t-kernel-tick } repeat } def          % n --
+
+/check-record { % --     the room's record, if this session may not write it
+  guard null ne { t-kv den-key null gd-get guard t-same (a room record that was not loaded is left alone) must } if
+} def
+/t-same { % a b -- bool      equal plain data
+  2 copy type exch type ne { pop pop false } {
+    dup type /dicttype eq {
+      2 copy length exch length ne { pop pop false } {
+        true 3 1 roll { 2 index 2 index known { 2 index 3 -1 roll get t-same } { pop pop false } ifelse
+          3 -1 roll and exch } forall pop
+      } ifelse
+    } {
+      dup type /arraytype eq {
+        2 copy length exch length ne { pop pop false } {
+          true 0 1 3 index length 1 sub { 3 index 1 index get 3 index 3 -1 roll get t-same and } for
+          3 1 roll pop pop
+        } ifelse
+      } { eq } ifelse
+    } ifelse
+  } ifelse
+} def
+
+/do-enter {
+  room null eq {
+    /got null def /had t-kv den-key known def
+    << /user jerome /room (den) /now { proc } >> { /got exch def } rm-enter 5 settle
+    got null ne (an answer to rm-enter) must
+    got null ne {
+      /room got def accept
+      room /status get /refused ne (what the library stored can be loaded) must
+      room /status get /new eq { had not (new only when nothing is stored) must } if
+      room /status get /unavailable eq { /unread saw } if
+      /guard room /writable get { null } { t-kv den-key null gd-get dup null ne { t-copy } if } ifelse def
+      room /residents get length 2 eq (two residents) must
+    } if
+  } if
+} def
+/do-log { % n --
+  room null eq { pop } {
+    { /uid uid 1 add def room << /type /e /n uid /text (some words) >> rm-log accept } repeat
+  } ifelse
+} def
+/do-leave { room null ne { room rm-leave accept check-record /room null def } if } def
+/do-save { room null ne { room rm-save } if } def
+/do-match { % a resident plays
+  room null ne {
+    room /residents get rand 2 mod get
+    dup ch-stand-in? { /standin saw } if
+    dup (user-jerome) true ch-note-match ch-save
+    room << /id (m-1) /score [ 1 rand 9 mod ] >> rm-set-match
+  } if
+} def
+/do-bad { % what must be refused, and hold up nothing
+  room null ne {
+    room << /type /e /n -1 /v [ inf ] >> rm-log room << /type /batch >> rm-log
+    room << /id (m) /v inf neg >> rm-set-match room << /v inf >> rm-history
+    room /seat-0 /user-jerome rm-seat
+  } if
+} def
+/do-hog { rand 33 mod { /storage /get << /ns (x) /key (y) >> 5000 { pop } gd-call pop } repeat } def
+/do-toggle { % an op fails for a while, or works again
+  [ /get /put /append /read ] rand 4 mod get t-down 1 index known { t-down exch undef } { t-down exch true put } ifelse
+} def
+/heal { [ t-down { pop } forall ] { t-down exch undef } forall /fail-pct 0 def /late-pct 0 def } def
+/fail-pct 0 def /late-pct 0 def
+/t-fault { pop fail-pct pct { /fail } { late-pct pct { /late } { /ok } ifelse } ifelse } def
+
+/step {
+  rand 100 mod
+  dup 34 lt { pop rand 6 mod do-log } {
+  dup 40 lt { pop rand 60 mod do-log } {
+  dup 41 lt { pop 300 do-log } {
+  dup 58 lt { pop h-pump } {
+  dup 66 lt { pop 1 settle } {
+  dup 76 lt { pop do-save } {
+  dup 82 lt { pop do-leave } {
+  dup 88 lt { pop do-enter } {
+  dup 92 lt { pop do-match } {
+  dup 94 lt { pop do-bad } {
+  dup 97 lt { pop do-hog } {
+    pop troubled { do-toggle } if
+  } ifelse } ifelse } ifelse } ifelse } ifelse } ifelse } ifelse } ifelse } ifelse } ifelse } ifelse
+} def
+
+/ledger 64 dict def       % process -> << /accepted /missing >>: checked when the log is complete
+/end-process { % --
+  check-record
+  /ended 70 pct room null ne and { /quit } { /crash } ifelse def
+  ended saw
+  ended /quit eq {
+    50 pct { rand 40 mod do-log } if
+    room rm-save
+    /st state def
+    /lost st /lost get def /before st /lost-before get def /waiting st /queue get length def
+    waiting 0 gt { /waiting saw } if st /dropped get 0 eq (drops are reported at a save) must
+    t-quit
+    ledger proc << /accepted accepted /missing lost t-late sub t-silent add waiting add >> put
+    lost 0 gt { /lost saw } if t-late 0 gt { /late saw } if
+    /owed 0 def
+    % the next session can only know if this one could save the room
+    t-silent-end 0 gt { t-kv den-key null gd-get dup null eq { pop } {
+      /last-seq 0 gd-get st /next get dup null eq { pop pop } { 1 sub eq { /owed t-silent-end def } if } ifelse } ifelse } if
+  } {
+    /before state /lost-before get def
+    rand 12 mod t-crash /owed 0 def
+  } ifelse
+  check-record /room null def /guard null def
+} def
+
+/new-process {
+  /proc proc 1 add def /accepted 0 def userdict /t-late 0 put
+  H /h.logs [ ] put
+  heal /troubled 60 pct def
+  owed 0 gt {                                             % this one must report it: let it load the room
+    do-enter 5 settle
+    state /lost-before get owed ge (events lost in a quit are reported by the next session) must /before saw
+    /owed 0 def
+  } if
+  % now and then a newer version wrote Sophia's record: it must survive the process
+  /strange null def
+  20 pct room null eq and t-kv people 1 get known and {
+    t-kv people 1 get get dup /schema 2 put dup /newer [ proc ] put t-copy /strange exch def /strange saw
+  } if
+  troubled { /fail-pct rand 25 mod def /late-pct rand 10 mod def } if
+  troubled 40 pct and { t-down [ /get /put /append /read ] rand 4 mod get true put } if
+  do-enter
+} def
+/matches-of { t-kv exch null gd-get dup null eq { pop 0 } { /stats get /matches get } ifelse } def
+
+/run-seed { % seed --
+  /seed 1 index def srand
+  t-kv { pop t-kv exch undef } forall t-logs { pop t-logs exch undef } forall t-restart
+  ledger { pop ledger exch undef } forall
+  /proc 0 def /uid 0 def /owed 0 def /room null def /guard null def
+  30 {
+    new-process
+    /played people { matches-of } forall 2 array astore def
+    20 rand 40 mod add { step } repeat
+    end-process
+    strange null ne {
+      t-kv people 1 get get dup strange t-same (a character record of a newer version is left alone) must
+      dup /schema 1 put /newer undef
+    } if
+    0 1 1 { /i exch def people i get matches-of played i get ge (a character's matches are not lost) must } for
+    people { t-kv exch << >> gd-get /stand-in known not (a stand-in is never stored) must } forall
+  } repeat
+  % storage works again
+  /proc proc 1 add def heal /accepted 0 def do-enter 3 do-log 12 settle
+  state /next get null ne state /queue get length 0 eq and state /flying get 0 eq and (nothing waits once storage works) must
+  room rm-leave t-quit
+  % the whole log
+  /ids 512 dict def /per 64 dict def /dup? false def /prev 0 def /rising true def
+  den t-log { /type get /batch eq { /batch saw } if } forall
+  den t-events {
+    dup /seq get dup prev le { /rising false def } if /prev exch def
+    per 1 index /at get 2 copy 0 gd-get 1 add put
+    dup /n known { /n get ids 1 index known { /dup? true def } if ids exch true put } { pop } ifelse
+  } forall
+  dup? not (no event is stored twice) must
+  rising (/seq always increases) must
+  ids -1 known not (an event that was refused is not stored) must
+  ledger {
+    /l exch def /proc exch def
+    l /accepted get per proc 0 gd-get sub l /missing get eq
+    dup not { (accepted ) print l /accepted get = (stored ) print per proc 0 gd-get = (reported or failed ) print l /missing get = } if
+    (every accepted event is stored or reported lost) must
+  } forall
+} def
+
+[ 1 2 3 4 5 6 7 8 9 10 11 12 ] { run-seed } forall
+bad 0 eq (12 seeds of 30 processes: the invariants hold) check
+[ /quit /crash /lost /late /before /batch /standin /unread /waiting /strange ] { dup seen exch get 3 ge exch gd-str (it happened at least 3 times: ) exch gd-concat check } forall
+countdictstack 3 eq (dictionary stack clean) check
+h-result

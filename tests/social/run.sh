@@ -4,7 +4,7 @@
 cd "$(dirname "$0")/../.." || exit 2
 PSCAT="${PSCAT:-.tools/bin/pscat}"
 status=0
-for t in characters memory prompt floor budget services policy integration room room_standin; do
+for t in characters memory prompt floor budget services policy integration room room_loss room_random room_standin; do
   out=$("$PSCAT" --read-root . --headless "tests/social/${t}_test.ps" 2>&1); code=$?
   pass=$(printf '%s\n' "$out" | grep -c '^PASS ')
   if [ $code -eq 0 ] && printf '%s\n' "$out" | grep -q '^RESULT: PASS$' && ! printf '%s\n' "$out" | grep -q '^FAIL '; then
