@@ -87,6 +87,11 @@ wipe /hold true def null bot process 5 ticks
 (room-terrace-1) types dup 0 get /entered eq exch 1 get /match-started eq and (the other one has the match) check
 /visit app /room get /instance get /id get (room-terrace-1) eq (and is the present one) check
 
+wipe null bot process 60 ticks save pop t-kv (app/snapshot) undef
+den /active-match get null ne /hold true def null bot process 5 ticks
+{ /pick-room (terrace) def /pick-opp (sophia) def lobby-play } in-app 5 ticks release 5 ticks
+den /active-match get null eq and den /seating get length 0 eq and (the match and the seats of a room left early are given up, as when it had answered) check
+
 % ---- characters whose records cannot be read
 wipe null << /opponent (pekoe) >> process 3 ticks
 /cast app length 3 eq [ (professor) (sophia) (pekoe) ] { (characters/char-) exch gd-concat (-1) gd-concat t-kv exch known and } forall (residents and a visiting opponent are stored) check
@@ -123,7 +128,7 @@ gdapp /fresh-start false put
 null null choose [ ] (neither: a new match) expect
 null 1 40 m choose [ /room ] (no snapshot: the room's) expect
 1 40 m 1 ss null choose [ /snapshot ] (nothing in the room: the snapshot's) expect
-1 40 m 1 ss 1 40 m choose [ /snapshot ] (the same point: the snapshot's, which has the table) expect
+1 40 m 1 ss 1 40 m choose [ /snapshot /room ] (the same point: the snapshot's, which has the table, before the room's) expect
 1 40 m 1 ss 1 41 m choose [ /room /snapshot ] (the room's is further on) expect
 1 41 m 1 ss 1 40 m choose [ /snapshot /room ] (the snapshot's is further on) expect
 1 90 m 1 ss 2 3 m choose [ /room /snapshot ] (the room has a later match) expect

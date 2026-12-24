@@ -210,17 +210,20 @@ gdapp begin
     ra-v /room ra-r put
     ra-v /early get { ra-r exch rm-log } forall ra-v /early [ ] put
     % the user may have gone to another room before this one answered
-    ra-v /left get { ra-r rm-leave } { refresh-names place-seats } ifelse
+    ra-v /left get { ra-r leave-handle } { refresh-names place-seats } ifelse
   } if
 } def
 
-/leave-room { % --      after end-match: its match is not kept
+/leave-room { % --      after end-match
   visit null ne {
-    place-seats
     visit /left true put
-    visit /room get dup null eq { pop } { dup null rm-set-match rm-leave } ifelse
+    visit /room get dup null eq { pop } { leave-handle } ifelse
     /visit null def
   } if
+} def
+
+/leave-handle { % room --      its match and seats are not kept: the user went to play elsewhere
+  dup null rm-set-match dup clear-seats rm-leave
 } def
 
 % The room log (docs/contracts/social.md section 6). The application adds: /game, each game
@@ -251,12 +254,15 @@ gdapp begin
   << /type 3 -1 roll /match match-id /game game-id >> log-event
 } def
 
+/clear-seats { % room --
+  /instance get dup /spectators [ ] put
+  /seating get [ 1 index { pop } forall ] { 1 index exch undef } forall pop
+} def
+
 % Seats and spectators of the room, from the match and the cast.
 /place-seats {
   visit null eq { null } { visit /room get } ifelse dup null eq { pop } {
-    /ps-r exch def
-    [ ps-r /instance get /seating get { pop } forall ] { ps-r exch null rm-seat } forall
-    ps-r /instance get /spectators [ ] put
+    /ps-r exch def ps-r clear-seats
     match null ne {
       cast { ps-r exch /id get rm-spectate } forall
       seats { exch gd-str (seat-) exch gd-concat exch /id get ps-r 3 1 roll rm-seat } forall
@@ -1051,8 +1057,10 @@ gdapp begin
 %   goes on correctly but not exactly as it would have (the strategies start afresh).
 %   Without a usable snapshot the room's match goes on. Except with --fresh: then the user
 %   asked for a new start. The host gives no snapshot in that case either; what tells the
-%   two apart is that storage still has one (ask-fresh-start).
-%   When the first choice cannot be restored, the other one is tried; then a new match starts.
+%   two apart is that storage still has one (ask-fresh-start). So --fresh with no readable
+%   snapshot in storage does bring the room's match back.
+%   When the first choice cannot be restored, the other one is tried, also when both are at the
+%   same point (one copy may be damaged); then a new match starts.
 %   A room without a match (also: refused, unreadable, or too late) says nothing about it.
 % The room is the snapshot's; without one it is the Den, or --set room=ID. Whoever goes to a
 % room through the lobby has pressed Play: that is a new match, whatever the room still had.
@@ -1094,24 +1102,22 @@ gdapp begin
       bc-r /match get match-rank /bc-v exch def /bc-n exch def
       bc-s null eq { bc-n snap /match-n 0 gd-get gt { [ bc-r ] } { [ ] } ifelse } {
         bc-s /match get match-rank /bc-sv exch def /bc-sn exch def
-        bc-n bc-sn gt bc-n bc-sn eq bc-v bc-sv gt and or { [ bc-r bc-s ] } {
-          bc-n bc-sn eq bc-v bc-sv eq and { [ bc-s ] } { [ bc-s bc-r ] } ifelse
-        } ifelse
+        bc-n bc-sn gt bc-n bc-sn eq bc-v bc-sv gt and or { [ bc-r bc-s ] } { [ bc-s bc-r ] } ifelse
       } ifelse
     } ifelse
   } ifelse
 } def
 
-% Without the snapshot's word on it, who the opponent was is known from the match's seats.
-/seat-opponent-of { % match-snapshot --
-  /seats [ ] gd-get dup type /arraytype eq { dup length 1 gt } { false } ifelse {
-    1 get dup type /stringtype eq { rm-persona-of { pop } { null } ifelse } { pop null } ifelse
-    dup null eq { pop } {
-      dup opponent-id eq 1 index persona-of { pop false } { true } ifelse or { pop } {
-        /opponent-id 1 index def /pick-opp exch def seat-cast
-      } ifelse
-    } ifelse
-  } { pop } ifelse
+% The opponent of a room's match is known from its seats; the snapshot's, and that of a new
+% match, was set at the start (boot-opp).
+/opponent-in { % match-snapshot -- persona-id
+  /seats [ ] gd-get dup type /arraytype eq { dup length 1 gt } { false } ifelse { 1 get } { pop null } ifelse
+  dup type /stringtype eq { rm-persona-of { pop } { null } ifelse } { pop null } ifelse
+  dup null eq { pop boot-opp } { dup persona-of { pop } { pop boot-opp } ifelse } ifelse
+} def
+
+/seat-opponent { % persona-id --
+  dup opponent-id eq { pop } { /opponent-id 1 index def /pick-opp exch def seat-cast } ifelse
 } def
 
 % The first match waits for the room, which may have it. Two seconds are enough when the
@@ -1124,17 +1130,18 @@ gdapp begin
 } def
 
 /boot-match {
-  /boot-pending false def
+  /boot-pending false def /boot-opp opponent-id def
   boot-choices {
     match null eq {
       dup /from get /room eq {
         (restore: the match of the room goes on, not the snapshot's) log
-        dup /match get seat-opponent-of
-      } if
+        dup /match get opponent-in
+      } { boot-opp } ifelse seat-opponent
       [ exch /restore-match cvx ] cvx (restore-failed) try-game
     } { pop } ifelse
   } forall
   match null eq {
+    boot-opp seat-opponent
     /autoplay (yes) arg (no) ne { pick-game try-start-match } { (Welcome. Press Games to choose.) set-status } ifelse
   } if
 } def

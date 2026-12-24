@@ -433,6 +433,12 @@ verdict "rooms: the snapshot says the room's match is over: a new one starts" \
 again broken r-den-d "snap['match']['state'] = {'bogus': 1}; snap['match']['version'] += 1; put('app', 'snapshot', snap)"
 verdict "rooms: the snapshot's match cannot be restored: the room's is tried" \
   $(has "$TMP/r-broken.out" '^app: restore-failed' && from_room "$TMP/r-broken" && has "$TMP/r-broken.out" '^app: match-over id=m-1 ' && echo 0 || echo 1) "$(why "$TMP/r-broken")"
+again damaged r-den-d "snap['match']['state'] = {'bogus': 1}; put('app', 'snapshot', snap)"
+verdict "rooms: the same when both are at the same point and the snapshot's copy is damaged" \
+  $(has "$TMP/r-damaged.out" '^app: restore-failed' && from_room "$TMP/r-damaged" && [ "$(digest "$TMP/r-damaged" restore)" = "$early" ] && echo 0 || echo 1) "$(why "$TMP/r-damaged")"
+again otheropp r-den-d "i = inst('den'); m = i['active-match']; m['id'] = 'm-2'; m['seats'][1] = 'char-pekoe-1'; m['state'] = {'bogus': 1}; put('rooms', 'room-den-1', i)"
+verdict "rooms: a later room's match, against somebody else, cannot be restored: the snapshot's goes on against its own opponent" \
+  $(has "$TMP/r-otheropp.out" '^app: restore-failed' && has "$TMP/r-otheropp.out" '^app: restore v=.* id=m-1 room=den cast=char-professor-1,char-sophia-1, ' && echo 0 || echo 1) "$(grep '^app: restore' "$TMP/r-otheropp.out" | tr '\n' ' ') $(why "$TMP/r-otheropp")"
 again nonsense r-den-d "c.execute(\"delete from kv where ns='app'\"); i = inst('den'); i['active-match'] = {'id': 'm-1', 'version': 3, 'game': 'backgammon', 'state': {'bogus': 1}, 'log': []}; put('rooms', 'room-den-1', i)"
 verdict "rooms: a room's match that is nonsense is given up, and a new one starts" \
   $([ $rc -eq 0 ] && has "$TMP/r-nonsense.out" '^app: restore-failed' && has "$TMP/r-nonsense.out" '^app: match-start ' && has "$TMP/r-nonsense.out" '^app: match-over' && echo 0 || echo 1) "$(why "$TMP/r-nonsense")"
