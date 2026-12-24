@@ -36,7 +36,8 @@ gdapp begin
 %   solo=yes        seat the opponent only (no resident spectators)
 %   rematch=yes     start the next match by itself when one ends (soak runs)
 %   trace=yes       one `app: v=` line per applied action, with a digest of the state, and one
-%                   `app: director v=` line per game event given to the director
+%                   `app: director v=` line per game event given to the director, and one
+%                   `app: status` line per text of the status line
 %   game=ID room=ID opponent=ID length=N    the first match, as the lobby would choose it
 /args << >> def /app-ticks 0 def /rematch-wait 0 def /trace false def
 % The table: what a match in progress has outside its Match, saved beside it (app-save
@@ -102,6 +103,24 @@ gdapp begin
     log pop
   } if
 } def
+
+% Run a package's code that answers one value. It may raise, or answer, with operands and
+% dictionaries of its own still open: both stacks are put back by their depth (a mark would
+% not do: an array left open is a mark too). What the caller has on the stack stays.
+/at-depths null def        % [ operands dictionaries ] of the attempt that runs
+/attempt { % proc -- value true | false
+  gdapp /at-depths get exch
+  gdapp /at-depths count 3 sub countdictstack 2 array astore put
+  stopped                                                          % outer ... failed
+  countdictstack gdapp /at-depths get 1 get sub dup 0 gt { { end } repeat } { pop } ifelse
+  count 1 sub gdapp /at-depths get 0 get sub exch                  % outer ... n failed
+  1 index 1 lt or {
+    dup 0 gt { { pop } repeat } { pop } ifelse false exch          % false outer
+  } {
+    1 sub { exch pop } repeat true 3 -1 roll                       % value true outer
+  } ifelse
+  gdapp exch /at-depths exch put
+} bind def
 
 /box-dict { % [x y w h] -- << /x /y /w /h >>
   aload pop 4 dict begin /h exch def /w exch def /y exch def /x exch def currentdict end
@@ -243,7 +262,10 @@ gdapp begin
   close-lobby
 } def
 
-/set-status { /set status send } def
+/set-status { % string --
+  trace { (status ) 1 index gd-concat ( t=) gd-concat app-ticks gd-str gd-concat log } if
+  /set status send
+} def
 
 /say-line { % name text color --
   3 dict begin /color exch def /text exch def /name exch def
@@ -337,13 +359,17 @@ gdapp begin
     % the two appetites (0..1 in a persona) as the fear scale 0..2 and the cube
     % multiplier around 1 that the strategies of pkboardgame section 4 take
     want dup length 4 add dict copy
-    dup /seed app-seed seat 31 mul add 1 add put
+    dup /seed play-seed seat 31 mul add 1 add put
     dup /level want /level 2 gd-get put
     dup /risk 1 want /risk 0.5 gd-get sub 2 mul put
     dup /cube want /cube 0.5 gd-get 0.5 add put
     reg /make get exec reg /id get
   } ifelse
   end
+} def
+
+/chair-name { % seat -- string      who sits there, seat 0 being the human's
+  dup cast length le { 1 sub cast exch get /name get } { pop (Guest) } ifelse
 } def
 
 /attach-board {
@@ -355,9 +381,7 @@ gdapp begin
      /submit { app-human-action } app-proc
      /damage { /board gd.damage }
      /seat 0
-     /names [ user /name get
-              1 1 nseats 1 sub {
-                dup cast length le { 1 sub cast exch get /name get } { pop (Guest) } ifelse } for ]
+     /names [ user /name get 1 1 nseats 1 sub { chair-name } for ]
      /focus-on-click true >> /attach pres send
   /board-bg gd.damage
   sync-board
@@ -429,8 +453,8 @@ gdapp begin
        /id (m-) match-n gd-str gd-concat >> /new Match send def
     /match-id (m-) match-n gd-str gd-concat def
     /nseats want-seats def
-    bind-seats
     /play-seed app-seed def
+    bind-seats
     /queue [ ] def /ended false def /think 30 def /chance-wait 20 def /strikes 0 def /clean-ticks 0 def
     attach-board
     meta /name get ( in ) gd-concat room-def /name get gd-concat set-status
@@ -540,12 +564,30 @@ gdapp begin
   /cobs se /id get /observe match send def
   /cleg se /id get /legal-for match send def
   cleg length 0 gt se /strategy get null ne and {
-    cobs cleg << /definition game-def /seat se /seat 0 gd-get /rng-seed play-seed /budget-ms 300 >>
-    { /choose se /strategy get send } stopped {
-      (a strategy failed; playing the first legal action) log cleartomark cleg 0 get
+    { cobs cleg << /definition game-def /seat se /seat 0 gd-get /rng-seed play-seed /budget-ms 300 >>
+      /choose se /strategy get send } attempt not {
+      (a strategy failed; playing the first legal action) log cleg 0 get
     } if
     /act-in exch def << /by se /id get /action act-in >> /submit match send enqueue
   } if
+} def
+
+% The winners are the seats with the highest return: one, or a side of a team game.
+/result-text { % returns -- string
+  4 dict begin /rx-r exch def
+  /rx-top rx-r 0 get def rx-r { dup rx-top gt { /rx-top exch def } { pop } ifelse } forall
+  /rx-who [ 0 1 rx-r length 1 sub { dup rx-r exch get rx-top ne { pop } if } for ] def
+  rx-who length rx-r length eq { (A draw.) } {
+    ()
+    0 1 rx-who length 1 sub {
+      /rx-i exch def
+      rx-i 0 gt { rx-i rx-who length 1 sub eq { ( and ) } { (, ) } ifelse gd-concat } if
+      rx-who rx-i get dup 0 eq { pop (You) } { chair-name } ifelse gd-concat
+    } for
+    rx-who length 1 eq rx-who 0 get 0 ne and { ( wins the match.) } { ( win the match.) } ifelse gd-concat
+  } ifelse
+  ( Press Games for another.) gd-concat
+  end
 } def
 
 /on-terminal {
@@ -578,8 +620,7 @@ gdapp begin
       mem-remember
     } if
   } if
-  /drawn-all true rets { rets 0 get ne { /drawn-all false def } if } forall def
-  drawn-all { (A draw. Press Games for another.) } { (Match over. Press Games for another.) } ifelse set-status
+  rets result-text set-status
   (match-over id=) match-id gd-concat ( returns=) gd-concat
   rets { gd-str gd-concat (,) gd-concat } forall
   ( v=) gd-concat /version match send gd-str gd-concat ( h=) gd-concat /state match send plain-hash gd-str gd-concat
@@ -666,9 +707,9 @@ gdapp begin
       /game-name /meta game-def send /name get
       /role cseat null eq { /spectator } { /opponent } ifelse
       /seat cseat
-      /description { cobs /describe game-def send } stopped { () } if
+      /description { cobs /describe game-def send } attempt not { () } if
       /your-turn false acts { cseat eq { pop true } if } forall
-      /evaluate-summary { cobs cseat null eq { 0 } { cseat } ifelse /evaluate game-def send /summary get } stopped { null } if
+      /evaluate-summary { cobs cseat null eq { 0 } { cseat } ifelse /evaluate game-def send /summary get } attempt not { null } if
       /recommend coach-advice
       /situations cid game-situations
     >>
@@ -688,7 +729,7 @@ gdapp begin
       { << /seed 7 /level 3 >> regs regs length 1 sub get /make get exec
         user /id get /observe match send hleg << /definition game-def /seat 0 /rng-seed 7 /budget-ms 200 >>
         4 -1 roll /choose exch send
-        /state match send exch /describe-action game-def send } stopped { cleartomark null } if
+        /state match send exch /describe-action game-def send } attempt not { null } if
       /coach-text exch def
     } if
   } if
@@ -793,6 +834,10 @@ gdapp begin
   dup type /integertype eq { dup -1000 ge exch 1000 le and } { pop false } ifelse
 } def
 
+/seed-ok? { % any -- bool      an integer that a seat's number can still be added to
+  dup type /integertype eq { 9000000000000000000 lt } { pop false } ifelse
+} def
+
 /entry-ok? { % any -- bool      a queue entry as enqueue makes it
   dup type /dicttype eq {
     dup /obs null gd-get type /dicttype eq
@@ -810,7 +855,7 @@ gdapp begin
     1 index type /dicttype eq {
       1 index /match-id null gd-get 1 index /id get bg-equal
       2 index /version null gd-get 2 index /version get bg-equal and
-      2 index /seed null gd-get type /integertype eq and
+      2 index /seed null gd-get seed-ok? and
       2 index /strategies null gd-get type /arraytype eq and
       2 index /think null gd-get count-ok? and
       2 index /chance-wait null gd-get count-ok? and
@@ -826,9 +871,8 @@ gdapp begin
   } stopped { cleartomark false } { exch pop } ifelse
 } def
 
-/restore-table { % table --      after bind-seats and attach-board
+/restore-table { % table --      after bind-seats and attach-board, with play-seed set from it
   /rt exch def /table-live true def
-  /play-seed rt /seed get def
   0 1 nseats 1 sub rt /strategies get length 1 sub 2 copy gt { exch } if pop {
     /rt-n exch def /rt-s rt /strategies get rt-n get def
     rt-s type /dicttype eq seats rt-n known and {
@@ -870,17 +914,20 @@ gdapp begin
     /match game-def snap /match get bg-match-restore def
     /match-id snap /match get /id (m-0) gd-get def
     /nseats snap /match get /seats [ null null ] gd-get length def
+    /rm-table snap /table null gd-get def
+    /rm-usable rm-table null ne { rm-table snap /match get table-usable? } { false } ifelse def
+    % before bind-seats: a strategy is made with the seed the match began with
+    /play-seed rm-usable { rm-table /seed get } { app-seed } ifelse def
     bind-seats
-    /play-seed app-seed def
     /queue [ ] def /ended false def /think 30 def /chance-wait 20 def /strikes 0 def /clean-ticks 0 def
     attach-board
-    snap /table null gd-get dup null eq { pop (restore: no table, strategies start afresh) log } {
-      dup snap /match get table-usable? {
+    rm-table null eq { (restore: no table, strategies start afresh) log } {
+      rm-usable {
         % data of the right outline can still make a board raise: keep the match all the same
-        mark exch { restore-table } stopped {
+        mark rm-table { restore-table } stopped {
           drop-table /think 30 def /chance-wait 20 def
         } if cleartomark
-      } { pop (restore: table-ignored) log } ifelse
+      } { (restore: table-ignored) log } ifelse
     } ifelse
     (restore ) snap /match get snap-digest gd-concat ( room=) gd-concat room-id gd-concat
     ( cast=) gd-concat cast { /id get gd-concat (,) gd-concat } forall
