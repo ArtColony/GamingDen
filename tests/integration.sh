@@ -620,7 +620,7 @@ for p in sorted(glob.glob(sys.argv[2] + "/*.txt"), key=lambda p: int(os.path.bas
     waits = re.search(r"The game is waiting for (.*?) to act", game)
     names = dict(re.findall(r"^Seat (\d) is (.*?)(?:, .*)?\.$", game, re.M))
     if len(names) != 4: bad.append("prompt %d: seats named: %s" % (seen, names))
-    elif now and (not waits or waits.group(1) not in ("you", names[now.group(1)])): bad.append("prompt %d: seat %s is to play, waiting for %s" % (seen, now.group(1), waits and waits.group(1)))
+    elif now and (not waits or waits.group(1) != ("you" if ("Seat %s is %s, that is you" % (now.group(1), names[now.group(1)])) in game else names[now.group(1)])): bad.append("prompt %d: seat %s is to play, waiting for %s" % (seen, now.group(1), waits and waits.group(1)))
     if "can do now" in game or "The line under the board" in game: bad.append("prompt %d: says what the human can do" % seen)
     if "evaluate_position: " in game: turns.append(re.search(r"Seat (\d) is to play", game).group(1))
 if len(turns) != 3: bad.append("%d prompts with an evaluation" % len(turns))
@@ -675,6 +675,40 @@ PY
 )"
 verdict "chat: every prompt says who sits where, with which checkers, and that the game waits for the human's move" \
   $(clean "$TMP/turn-live" && [ "$said" = ok ] && echo 0 || echo 1) "$said; $(why "$TMP/turn-live")"
+
+# letters typed after a message, or after a stray Space or arrow, are never commands to the board
+{ ticks 400; ask "wait" 60; key Space; ticks 5; typed "do not drop it"; key Return; ticks 60
+  click 1000 30; key Space; key Left; typed "do you play"; key Return; ticks 60; } > "$TMP/letters.jsonl"
+gd "$TMP/letters" script "$TMP/letters.jsonl" --seed $SEED --set trace=yes --deny inference
+verdict "chat: a message typed after a stray Space or arrow is said, letter for letter, and plays nothing" \
+  $(clean "$TMP/letters" && has "$TMP/letters.out" 'Jerome: do not drop it$' && has "$TMP/letters.out" 'Jerome:  do you play$' && [ "$(count "$TMP/letters.out" ' by=0 ')" -eq 0 ] && echo 0 || echo 1) \
+  "$(grep -E ' Jerome: | by=0 ' "$TMP/letters.out" | tr '\n' '|') $(why "$TMP/letters")"
+{ ticks 400; ask "wait" 60; click 620 22; ticks 20; key Tab; key Space; ticks 60; } > "$TMP/covered.jsonl"
+gd "$TMP/covered" script "$TMP/covered.jsonl" --seed $SEED --set trace=yes --deny inference
+verdict "chat: keys from the text box do not play behind the open lobby" $(clean "$TMP/covered" && [ "$(count "$TMP/covered.out" ' by=0 ')" -eq 0 ] && echo 0 || echo 1) "$(why "$TMP/covered")"
+
+# the turn at an offered double and between two games: a bot plays seat 0 up to there, then the
+# saved match goes on with the human in that seat
+ticks 6500 > "$TMP/t6500.jsonl"
+gd "$TMP/upto" script "$TMP/t6500.jsonl" --seed $SEED --set seat0=bot --set trace=yes
+at() { grep -m1 -E " a=$1 " "$TMP/upto.out" | sed -E 's/.* t=//'; }
+{ ticks 100; ask "Whose turn is it" 300; } > "$TMP/whose.jsonl"
+moment() { # NAME TICK SENTENCE
+  local d="$TMP/moment-$1" line said=1; rm -rf "$d" "$d-p"; mkdir -p "$d-p"
+  ticks "$2" > "$d.jsonl"
+  gd "$d-a" script "$d.jsonl" --seed $SEED --set seat0=bot --data "$d" --save-at-end
+  cp -R "$d" "$d-2"
+  gd "$d-b" script "$TMP/whose.jsonl" --data "$d" --set trace=yes --deny inference
+  line="$(answer "Whose turn is it" "$d-b.out")"
+  COACH_PROMPTS="$d-p" PATH="$TMP/coach-bin:$PATH" GAMINGDEN_LLM=claude-cli GAMINGDEN_TTS=none \
+    gd "$d-c" script "$TMP/whose.jsonl" --data "$d-2" --live-services --deny speech --deny audio
+  grep -q "The game is waiting for Jerome to act" "$d-p"/*.txt && ! grep -q "It is your turn to play" "$d-p"/*.txt && said=0
+  verdict "chat: $1: the character says it is the human's turn and what to press, and no prompt says it is the character's" \
+    $(clean "$d-c" && [ $said -eq 0 ] && [ "$line" = "Professor Quill: It is your turn, Jerome. $3" ] && echo 0 || echo 1) "$line; prompts ok: $said; $(why "$d-b")"
+}
+td="$(at "double by=1")"; tn="$(at next-game)"
+moment "at an offered double" "$(( ${td:-0} + 6 ))" "Take or drop the double."
+moment "between two games" "$(( ${tn:-0} - 4 ))" "Game over: press Next game."
 
 for svc in inference speech memory storage audio clock; do
   gd "$TMP/deny-$svc" script tests/app/chat.jsonl --seed $SEED --set trace=yes --deny $svc

@@ -363,7 +363,8 @@ gdapp begin
   transcript /adopt L-ui send
   /input << /x cbox 0 get /y cbox 1 get /w cbox 2 get /h 38
             /placeholder (Click here and type to talk)
-            /on-submit { app-user-said } app-proc >> /new UiInput send def
+            /on-submit { app-user-said } app-proc
+            /on-play-key { board-key } app-proc >> /new UiInput send def
   input /adopt L-ui send
   /sbox layout /status get def
   % a dark plate under the status line, which sits on the room art (pale in some rooms)
@@ -404,6 +405,11 @@ gdapp begin
   dup /by get 1 index /text get log-said
   dup /by get cast-entry { /color get } { [0.9 0.9 0.9] } ifelse
   1 index /name get 3 -1 roll /text get 3 -1 roll say-line
+} def
+
+/board-key { % event -- taken?      a key from the text box for the board, unless the lobby covers it
+  lobby null eq pres null ne and { /key /understands? pres send } { false } ifelse
+  { /key pres send pop true } { pop false } ifelse
 } def
 
 /app-user-said { % string --
@@ -929,7 +935,8 @@ gdapp begin
       /role cseat null eq { /spectator } { /opponent } ifelse
       /seat cseat
       /description { cobs /describe game-def send } attempt not { () } if
-      /your-turn false acts { cseat eq { pop true } if } forall
+      % when the human may act too, the table waits for the human alone (drive)
+      /your-turn false acts { cseat eq { pop true } if } forall acts { 0 eq { pop false } if } forall
       /turn-text { cseat turn-text } attempt not { null } if
       /turn-line { cseat turn-line } attempt not { null } if
       /evaluate-summary { cobs cseat null eq { 0 } { cseat } ifelse /evaluate game-def send /summary get } attempt not { null } if

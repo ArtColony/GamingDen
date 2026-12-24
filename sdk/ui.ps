@@ -151,9 +151,11 @@ classend def
 
 % ---- UiInput ---------------------------------------------------------------
 % fields: text, placeholder, focused, on-submit { string -- }, limit
-% While the box is empty, Tab, Space and the arrows are not text: they give the focus back
-% and are posted again, so whatever else listens for keys (a board) gets them.
-/UiInput Canvas << /text () /placeholder (Say something...) /focused false /on-submit null /limit 200 /blink 0 >> classbegin
+% on-play-key { event -- taken? }: after a message is sent, and until something is typed or the
+% box is clicked again, Tab, Space and the arrows are offered to it first (the application hands
+% them to the board). Everything else stays text, so no letter meant for a message can reach a
+% board, where letters are commands.
+/UiInput Canvas << /text () /placeholder (Say something...) /focused false /on-submit null /on-play-key null /sent false /limit 200 /blink 0 >> classbegin
   /init { self /in << /Name [ /Down /Key ] >> ev-want } def
   /outline { 0 0 w h 10 ui-rrect } def
   /content {
@@ -171,7 +173,7 @@ classend def
     } ifelse
   } def
   /focus-me { % ( events -- )
-    self exch /focus exch send /focused true def ui-damage
+    self exch /focus exch send /focused true def /sent false def ui-damage
   } def
   /blur { % ( events -- )
     null exch /focus exch send /focused false def ui-damage
@@ -179,30 +181,24 @@ classend def
   /check-focus { % ( events -- )     somebody else took the focus: stop showing the cursor
     focused { /focused exch send self ne { /focused false def ui-damage } if } { pop } ifelse
   } def
-  /play-key? { % event -- bool
-    text length 0 eq {
-      /Key get dup /Tab eq exch dup /Space eq exch dup /Left eq exch dup /Right eq exch dup /Up eq exch /Down eq
-      or or or or or
+  /play-key? { % event -- bool      was it offered to on-play-key, and taken?
+    sent text length 0 eq and /on-play-key load null ne and {
+      dup /Key get dup /Tab eq exch dup /Space eq exch dup /Left eq exch dup /Right eq exch dup /Up eq exch /Down eq
+      or or or or or { on-play-key } { pop false } ifelse
     } { pop false } ifelse
-  } def
-  /hand-back { % event --
-    dup /Events get exch
-    << exch [ /Name /Key /Char /Mods ] { 2 copy known { 2 copy get 3 -1 roll } { pop } ifelse } forall pop >>
-    1 index /blur self send
-    exch /post exch send
   } def
   /handle { % event -- taken?
     dup /Name get /Down eq {
       /Events get /focus-me self send true
     } {
       focused not { pop false } {
-      dup /play-key? self send { /hand-back self send true } {
+      dup /play-key? self send { pop true } {
         dup /Key get
         dup /Char eq {
           pop dup /Char get
           dup length 1 eq { dup 0 get dup 32 ge exch 127 lt and } { false } ifelse
           text length limit lt and
-          { text exch gd-concat /text exch def ui-damage } { pop } ifelse
+          { text exch gd-concat /text exch def /sent false def ui-damage } { pop } ifelse
           pop true
         } {
           dup /Backspace eq {
@@ -211,7 +207,7 @@ classend def
             dup /Return eq {
               pop pop
               text length 0 gt {
-                text /text () def ui-damage
+                text /text () def /sent true def ui-damage
                 /on-submit load null ne { on-submit } { pop } ifelse
               } if
               true

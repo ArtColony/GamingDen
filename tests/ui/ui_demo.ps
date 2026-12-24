@@ -19,13 +19,18 @@
 clicked { (PASS click) } { (FAIL click) } ifelse =
 << /Name /Key /Key /Return >> /post ev send /advance screen send
 /sent where { pop sent (Hi !) eq { (PASS submit) } { (FAIL submit) } ifelse } { (FAIL no submit) } ifelse =
-% an empty box hands Tab, Space and the arrows on, once, and lets go of the focus
-/heard 0 def /last-key null def
-/board << /x 0 /y 100 /w 10 /h 10 >> /new Canvas send def board /adopt screen send
-board /b-key << /Name /Key >> { /Key get userdict exch /last-key exch put userdict /heard heard 1 add put true } ev-on
-<< /Name /Key /Key /Tab >> /post ev send 3 { /advance screen send } repeat
-heard 1 eq last-key /Tab eq and { focused } in send not and /focused ev send null eq and
-{ (PASS an empty box hands Tab on) } { (FAIL an empty box hands Tab on) } ifelse =
+% after a message is sent the box offers Tab, Space and the arrows, in order, and nothing else;
+% typing or a new click makes it an ordinary text box again
+/heard () def
+{ /on-play-key { /Key get 40 string cvs userdict exch /heard exch heard exch gd-concat put true } def } in send
+/keys { { << exch /Name /Key 3 -1 roll /Key exch dup type /stringtype eq { /Char exch /Char 3 1 roll } if >> /post ev send } forall /advance screen send } def
+[ /Tab /Space (d) (o) /Space (n) ] keys
+heard (TabSpace) eq { text } in send (do n) eq and { focused } in send and
+{ (PASS after a message Tab and Space are offered, letters stay) } { (FAIL after a message Tab and Space are offered, letters stay) } ifelse =
+[ /Return ] keys sent (do n) eq { << /Name /Down /X 100 /Y 50 >> /post ev send << /Name /Up /X 100 /Y 50 >> /post ev send [ /Space (h) ] keys } if
+heard (TabSpace) eq { text } in send ( h) eq and { (PASS a click makes it a text box again) } { (FAIL a click makes it a text box again) } ifelse =
+null /focus ev send ev /check-focus in send
+{ focused } in send not { (PASS the cursor goes when the focus goes) } { (FAIL the cursor goes when the focus goes) } ifelse =
 ev /focus-me in send
 { /text (typing here) def } in send
 /paint screen send showpage

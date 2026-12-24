@@ -938,6 +938,7 @@ end   % dmp-env
   /sync (observation legal --) (Show this observation, with no animation.) oop-doc
   /on-event (event observation legal --) (Animate one game event toward the observation.) oop-doc
   /busy? (-- bool) (Whether an animation that should hold the next event is running.) oop-doc
+  /key (event -- taken?) (A key given to the board directly, as if it had the focus.) oop-doc
   /detach (--) (Cancel the animations and leave the parent canvas.) oop-doc
   /paint-static (--) (Paint the table alone, in the root's space.) oop-doc
   /paint-dynamic (--) (Paint everything that changes, in the root's space.) oop-doc
@@ -952,6 +953,7 @@ end   % dmp-env
   /sync { //dmp-env begin dmpst begin do-sync end end dmpst //dmp-flush exec } def
   /on-event { //dmp-env begin dmpst begin do-event end end dmpst //dmp-flush exec } def
   /busy? { //dmp-env begin dmpst begin do-busy end end } def
+  /key { //dmp-env begin dmpst begin on-key end end dmpst //dmp-flush exec } def
   /detach { //dmp-env begin dmpst begin do-detach end end dmpst //dmp-flush exec
             dmpst /DamageP null put dmpst /SubmitP null put dmpst /PendingAct null put } def
   /paint-static { //dmp-env begin dmpst begin StaticCv do-paint end end } def
