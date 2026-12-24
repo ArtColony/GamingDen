@@ -139,7 +139,7 @@ bash scripts/run.sh                             # it is in the lobby</code></pre
 <span class="c">% run without lib/canvas.ps simply has no /presentation.</span>
 <span class="n">/Canvas</span> where { pop (board.ps) gd-path run } if</code></pre></figure>
         <h3>Strategies register themselves</h3>
-        <figure class="code"><figcaption><span class="kind actual">real source</span> <code>games/backgammon/strategy.ps, from line 235</code></figcaption><pre tabindex="0"><code><span class="n">/Strategies</span> [
+        <figure class="code"><figcaption><span class="kind actual">real source</span> <code>games/backgammon/strategy.ps, from line 243</code></figcaption><pre tabindex="0"><code><span class="n">/Strategies</span> [
   &lt;&lt; <span class="n">/id</span> <span class="n">/random</span> <span class="n">/name</span> (Random) <span class="n">/games</span> [ <span class="n">/backgammon</span> ] <span class="n">/levels</span> [ 1 ]
      <span class="n">/make</span> { <span class="n">/random</span> exch /<span class="n">/bk-make-strategy</span> exec } &gt;&gt;
   &lt;&lt; <span class="n">/id</span> <span class="n">/racer</span> <span class="n">/name</span> (Racer) <span class="n">/games</span> [ <span class="n">/backgammon</span> ] <span class="n">/levels</span> [ 1 2 3 ]
@@ -294,7 +294,7 @@ policy = "default"</code></pre></figure>
     <div>
       <p class="wordmark">GamingDen</p>
       <p>A PostScript game room in the PSCatLabs ecosystem. Development preview; not a stable release.</p>
-      <p class="fine">Built 2026-12-23 from the working tree. Engine <code>pscat</code> 0.8.0 (released crate); films <code>psanim</code> 0.3.0 (released).</p>
+      <p class="fine">Built 2026-12-24 from the working tree. Engine <code>pscat</code> 0.8.0 (released crate); films <code>psanim</code> 0.3.0 (released).</p>
     </div>
     <div>
       <h2>For people</h2>

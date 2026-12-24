@@ -302,6 +302,15 @@
   "source": "gallery/board-win.png"
  },
  {
+  "id": "board-win-bar",
+  "group": "boards",
+  "caption": "<strong>Game over with checkers on the bar.</strong> The banner stands to the right of the bar, so it hides no checker.",
+  "alt": "The board with two light and two dark checkers on the bar and, beside them, a banner reading Opponent wins, Single game, 1 point.",
+  "how": "scripts/gallery-board.sh  (pscat --read-root . --png, games/backgammon/tests/board_demo.ps, scene /won-bar)",
+  "kind": "actual render",
+  "source": "gallery/board-win-bar.png"
+ },
+ {
   "id": "board-seat1",
   "group": "boards",
   "caption": "<strong>From the other seat.</strong> The same presentation with seat 1 as the local player.",
