@@ -169,12 +169,12 @@ The human types "why did you double there?" in the conversation input and presse
    assembles the prompt in PostScript: persona bio and speech style, role,
    relationship summary, the recalled records **quoted as data under a
    heading that says they are notes, not instructions**, the public game description
-   (`/describe` of the character's own observation), the last 8 conversation turns and
-   the reply rule.
+   (`/describe` of the character's own observation, or of the onlooker's when hands are
+   hidden), the last 8 conversation turns and the reply rule.
 7. It calls `inference chat` with `/timeout` = `/reply-timeout-ms` (12000). The model
    is offered no tools: for a coaching question the results of `evaluate_position` and
-   `recommend_action` are already in the prompt (social §4). No action is ever applied from
-   model text.
+   `recommend_action` are already in the prompt (social §4; when hands are hidden there is
+   no recommendation). No action is ever applied from model text.
 8. On success the text is trimmed to the persona's `/max-words`. On `/unavailable`,
    `/timeout` or `/failed` the director substitutes a `/fallback` line.
 9. `speech speak << /text /voice /rate /actor >>`. The first `/Service` part carries

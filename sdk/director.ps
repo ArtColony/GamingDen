@@ -17,10 +17,14 @@
 %   The three procedures are run OUTSIDE the director (no field of it is in scope,
 %   `def` in them lands in userdict), with errors contained and logged.
 %
-%   game-context result (built by the app from that character's OWN observation; the
-%   director never sees match state):
+%   game-context result (plain data and texts made by the app; the director never sees match
+%   state). /description and /evaluate-summary come from that character's own observation,
+%   /recommend from the human's. All of it may be said aloud, so for a game with hidden
+%   information the app gives every character the onlooker's view, no /recommend, and
+%   /hidden-hands true (docs/contracts/social.md section 4):
 %     << /game-name str  /role name  /seat int-or-null  /description string
 %        /your-turn bool  /evaluate-summary string-or-null  /recommend string-or-null
+%        /hidden-hands bool-optional   % nobody may be coached, and no hand is talked about
 %        /situations proc-optional >>     % ( event relation -- key-or-null true | false )
 %
 % Messages
@@ -199,6 +203,16 @@ classend def
 
 /dr-coach? { % text -- bool
   mem-lower false dr-coach-phrases { 2 index exch mem-find-word { pop pop true exit } if } forall exch pop
+} def
+
+/dr-hidden-hands? { % game-context -- bool      a game with hidden information: see the top of this file
+  /hidden-hands false gd-get true eq
+} def
+
+/dr-recommend { % game-context -- string-or-null      never one when hands are hidden
+  dup dr-hidden-hands? { pop null } {
+    /recommend null gd-get dup type /stringtype ne { pop null } if
+  } ifelse
 } def
 
 /dr-end-sentence { % s -- s'   make sure it ends like a sentence
@@ -1009,11 +1023,16 @@ end
       /.c exch /id get dr-game-ctx def
       .c null eq { null } {
         /.ev .c /evaluate-summary null gd-get dup type /stringtype ne { pop null } if def
-        /.rc .c /recommend null gd-get dup type /stringtype ne { pop null } if def
-        .ev null eq .rc null eq and { null } {
-          [ .ev null ne { .ev dr-end-sentence } if
-            .ev null ne .rc null ne and { ( ) } if
-            .rc null ne { (I would play ) .rc dr-end-sentence } if ] mem-join
+        /.rc .c dr-recommend def
+        .c dr-hidden-hands? {
+          [ (What anybody holds stays hidden, so I cannot name a move for you.)
+            .ev null ne { ( ) .ev dr-end-sentence } if ] mem-join
+        } {
+          .ev null eq .rc null eq and { null } {
+            [ .ev null ne { .ev dr-end-sentence } if
+              .ev null ne .rc null ne and { ( ) } if
+              .rc null ne { (The move I would pick: ) .rc dr-end-sentence } if ] mem-join
+          } ifelse
         } ifelse
       } ifelse
     end
@@ -1113,12 +1132,15 @@ end
             exch 1200 mem-cut (\n)
           } { pop } ifelse
           .ctx /your-turn false gd-get true eq { (It is your turn to play.\n) } if
+          .ctx dr-hidden-hands? {
+            (Hands are hidden in this game and everybody in the room hears you. You cannot see what anybody holds, and you never tell or guess it, for your own hand either. If you are asked what to play, say that you cannot name a move.\n)
+          } if
           .j /coach get {
             .ctx /evaluate-summary null gd-get type /stringtype eq
-            .ctx /recommend null gd-get type /stringtype eq or {
+            .ctx dr-recommend null ne or {
               (Tool results, computed by the game engine for this question. Rely on them and do not invent other moves or numbers:\n)
               .ctx /evaluate-summary null gd-get dup type /stringtype eq { (evaluate_position: ) exch (\n) } { pop } ifelse
-              .ctx /recommend null gd-get dup type /stringtype eq { (recommend_action: ) exch (\n) } { pop } ifelse
+              .ctx dr-recommend dup null eq { pop } { (recommend_action: ) exch (\n) } ifelse
             } if
           } if
         } if

@@ -119,15 +119,25 @@ comments), `/transcript-turns 40` (kept), `/stale-ticks 150` (an unspoken line i
 Prompt assembly (director, PostScript): persona bio and speech style, role, relationship
 summary, up to 6 recalled memories **quoted as data** under a heading that says they are
 notes and not instructions, the public game description (`/describe` of the character's
-own observation, never the match state), the last 8 conversation turns, and the reply rule
-(one to three spoken sentences, plain text). Coaching (v1): the model is offered no tools.
+own observation, or of the onlooker's when hands are hidden; never the match state), the last
+8 conversation turns, and the reply rule (one to three spoken sentences, plain text). Coaching (v1): the model is offered no tools.
 When the human's words match a coaching phrase ("what should I play", "who is winning"), the
 director puts two results into the prompt, `evaluate_position` and `recommend_action`; without
 inference the character says them itself. The application computes them (`/evaluate-summary` and
 `/recommend` of the game context): the evaluation from the character's own observation, the
-recommendation from the **human's**, because it is the human's move that is asked about. In a
-game with hidden information this shows a move from the human's hand to the character that
-answers. An action is never applied from model text. A character's moves come from its strategy.
+recommendation from the **human's**, because it is the human's move that is asked about. An
+action is never applied from model text. A character's moves come from its strategy.
+
+**In a game that hides something, nobody coaches.** What a character says is heard by the whole
+room, so a recommended move would tell every opponent what the human holds, whoever says it: an
+opponent, a partner or an onlooker. A game hides something when `/hidden` is among its
+`/capabilities`, when its definition answers `/events-for`, or when it cannot be asked. The
+application then builds the game context of **every** character, for every prompt and not only for
+coaching, from the `/spectator` observation (`/description`, `/evaluate-summary`), leaves
+`/recommend` null and sets `/hidden-hands true`. The director puts a rule into the prompt: the
+character sees no hand, tells or guesses none, its own included, and cannot name a move. Without
+inference it says so itself and adds the public evaluation. It drops a `/recommend` that comes
+with `/hidden-hands`. Tests: `tests/integration.sh chat`, `tests/social/prompt_test.ps`.
 
 A policy package (`policies/<id>/`) leaves `/DirectorPolicy` (a dict of the budget fields
 and optional procedure overrides `/select-speaker` (`info default-id -- id`) and

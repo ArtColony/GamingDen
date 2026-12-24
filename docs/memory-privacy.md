@@ -179,13 +179,14 @@ can vouch for it. So it is treated like any other untrusted input to a prompt:
 - **A model's reply cannot act.** The director never applies an action from model text.
   A character's moves come from its strategy; the texts behind a coaching
   answer are computed by the app, the evaluation from the character's own observation and
-  the recommended move from the human's, and in a game with hidden hands that gives away
-  too much (#107). The worst a poisoned
+  the recommended move from the human's. In a game with hidden hands both the description
+  and the evaluation are the onlooker's and there is no recommended move, so the app puts
+  nobody's hand into a prompt (social contract section 4). The worst a poisoned
   note can do is make a character say something odd in at most three sentences, which
   the output filter then strips of markup and cuts to the persona's word limit.
 
 The same framing is applied to the game description (public information from the
-character's own observation, never the match state).
+character's own observation, or the onlooker's when hands are hidden; never the match state).
 
 ## 7. The user's controls
 
@@ -228,8 +229,8 @@ a character instance does not delete its namespaces by itself.
 - **Keys and credentials.** Service keys stay in the host's configuration. They are never
   in a payload that PostScript sees, a snapshot, a memory record or a log.
 - **The match state.** The director and the memory layer never see it: only texts
-  made from an observation: the character's own, and the human's for a recommended move
-  (#107).
+  made from an observation: the character's own, and the human's for a recommended move;
+  in a game with hidden hands only the onlooker's.
 - **A transcript archive.** The director keeps the last 40 conversation turns in memory
   for context (`/transcript`), and the app may put them in its snapshot so a restart
   resumes the conversation. They are not memory records, are not searchable, and are

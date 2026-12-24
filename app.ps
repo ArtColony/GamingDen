@@ -258,10 +258,21 @@ gdapp begin
   } ifelse
 } def
 
-% In a game that hides something from the players, talk may give it away (a hint names a tile
-% in the hand): what is said during such a match is not for everybody who reads the log.
+% Does the game being played keep something from somebody? It says so with /hidden among its
+% /capabilities, or by marking its events (/events-for). If it cannot be asked: yes.
+/game-hides? { % -- bool
+  match null eq { false } {
+    /events-for /understands? game-def send { true } {
+      { false /meta game-def send /capabilities [ ] gd-get { /hidden eq or } forall } attempt not { true } if
+    } ifelse
+  } ifelse
+} def
+
+% In such a game the characters are told only what an onlooker sees (app-game-context), but
+% the human may still name a tile of their own: what is said during the match is not for
+% everybody who reads the log.
 /talk-visibility { % -- /room | /private
-  match null eq { false } { /events-for /understands? game-def send } ifelse { /private } { /room } ifelse
+  game-hides? { /private } { /room } ifelse
 } def
 
 /log-said { % participant-id text --
@@ -830,12 +841,17 @@ gdapp begin
   } ifelse
 } def
 
-% What a character may know and say about the game: built from its own observation.
+% What a character may know and say about the game: built from its own observation. Whatever a
+% character says is said aloud, to the whole room, so in a game that hides something
+% (game-hides?) every character, seated or not, gets the onlooker's view, no recommended move
+% (it would name what the human holds) and /hidden-hands true, which the director turns into
+% words. The moves do not come from here: a strategy sees its own seat's observation.
 /app-game-context { % character-id -- dict-or-null
   match null eq { pop null } {
-    4 dict begin /cid exch def
+    5 dict begin /cid exch def
+    /hides game-hides? def
     /cseat cid seat-of-character { } { null } ifelse def
-    /cobs cid /observe match send def
+    /cobs hides { null } { cid } ifelse /observe match send def      % null: an onlooker
     /acts /state match send /actors game-def send def
     <<
       /game-name /meta game-def send /name get
@@ -844,7 +860,8 @@ gdapp begin
       /description { cobs /describe game-def send } attempt not { () } if
       /your-turn false acts { cseat eq { pop true } if } forall
       /evaluate-summary { cobs cseat null eq { 0 } { cseat } ifelse /evaluate game-def send /summary get } attempt not { null } if
-      /recommend coach-advice
+      /recommend hides { null } { coach-advice } ifelse
+      /hidden-hands hides
       /situations cid game-situations
     >>
     dup /situations get null eq { dup /situations undef } if
@@ -852,7 +869,8 @@ gdapp begin
   } ifelse
 } def
 
-% Advice for the human's position, from a strategy run on the human's own observation.
+% Advice for the human's position, from a strategy run on the human's own observation. Only
+% for a game that hides nothing (app-game-context).
 /coach-advice { % -- string-or-null
   /version match send coach-version ne {
     /coach-version /version match send def
