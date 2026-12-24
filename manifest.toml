@@ -5,7 +5,7 @@ version = "0.1.0-dev"
 name = "GamingDen"
 summary = "A game room where people and embodied characters play board games and talk."
 tags = ["games", "social", "avatars"]
-license = "MIT OR Apache-2.0"
+license = "(MIT OR Apache-2.0) AND CC0-1.0"
 entry = "app.ps"
 
 [requires]
