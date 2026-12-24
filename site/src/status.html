@@ -101,7 +101,7 @@
         <li>Remote multiplayer, invitations, reconnect.</li>
         <li>Any Agora integration.</li>
         <li>A second live host or a WebAssembly build.</li>
-        <li>A second storage or memory adapter.</li>
+        <li>A second storage or memory adapter for users (one that keeps a JSON file exists, for tests only).</li>
         <li>In-room screens for memory inspection (command line only).</li>
       </ul></div>
       <div class="card"><h3>Built, not verified</h3><ul>
@@ -112,7 +112,6 @@
       </ul></div>
       <div class="card wine-top"><h3>Known defects</h3><ul>
         <li>During checkers and dominoes the characters' idle talk and greetings still name backgammon things: persona lines are not keyed by game yet.</li>
-        <li>After a restore, play can differ from an uninterrupted run: a strategy's own random state is not saved.</li>
         <li>A slow memory rise in very long runs (9 MiB over 1.4 million ticks), not yet located.</li>
         <li>Two ways round the framing of untrusted text in a model prompt; a package can end the session with <code>quit</code>.</li>
         <li>The lobby does not scroll and truncates descriptions.</li>

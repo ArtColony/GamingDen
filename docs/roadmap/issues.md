@@ -3,8 +3,9 @@
 The ledger is GitHub: every entry below was filed at [ArtColony/GamingDen](https://github.com/ArtColony/GamingDen/issues) on 2026-12-22 (GD-1 is issue #1 through GD-46 as #40, in the order of this file), and finished items were closed with their evidence. **GitHub is authoritative from here on**; this file is the text the issues were filed from.
 
 Status values: `open`, `in progress`, `done` (evidence in [../STATUS.md](../STATUS.md)),
-`blocked` (say by what). Statuses below were set on 2026-12-22 from the workstreams
-running that day; the integration lead maintains them.
+`blocked` (say by what). The index was brought in line with GitHub on 2026-12-24; the
+integration lead maintains it. The entries below it, their status lines included, are the
+text as filed on 2026-12-22.
 
 Owner roles: architect, host, game, presentation, avatar, social, docs, qa, owner (the
 human owner of PSCatLabs).
@@ -14,13 +15,13 @@ human owner of PSCatLabs).
 | Id | Title | Milestone | Status |
 |---|---|---|---|
 | GD-1 | Upstream audit and compatibility matrix | M0 | done |
-| GD-2 | Contract drift check for runtime, pkboardgame and social contracts | M0 | open |
+| GD-2 | Contract drift check for runtime, pkboardgame and social contracts | M0 | done |
 | GD-3 | Game SDK: `sdk/pkboardgame.ps`, headless harness, fixtures | M1 | done |
 | GD-4 | Backgammon: complete rules, strategies, deterministic replay | M1 | done |
 | GD-5 | Independent rules oracle and differential test | M1 | done |
 | GD-6 | Native host `gdhost`: lifecycle, layers, budgets, storage, services, headless modes | M2 | done |
 | GD-7 | Backgammon board presentation, animation and themes | M2 | done |
-| GD-8 | Rooms: room packages, RoomInstance, restore | M2, M3 | in progress |
+| GD-8 | Rooms: room packages, RoomInstance, restore | M2 | done (later parts: #90, #92, #98) |
 | GD-9 | Characters and personas: three sample personas over avatar packages | M2, M3 | done |
 | GD-10 | Actor runtime in PostScript (`sdk/actor.ps`) | M2 | done |
 | GD-11 | Director and memory (`sdk/director.ps`, `sdk/memory.ps`) | M3 | done |
@@ -33,7 +34,7 @@ human owner of PSCatLabs).
 | GD-18 | Gallery films through psanim 0.3.0 | M2 onward | done |
 | GD-19 | Checkers as a second game with no Rust change | M4 | done |
 | GD-20 | Four-seat dominoes with hidden information | M4 | done |
-| GD-21 | Second storage and memory adapter and the shared adapter test | M2 | open |
+| GD-21 | Second storage and memory adapter and the shared adapter test | M2 | done (tests only) |
 | GD-22 | Package install flow into the user package directory | M5 | open |
 | GD-23 | Remove temporary pins | before stable | open (blocked on upstream releases) |
 | GD-24 | Owner actions: create the repository, file upstream issues, move this ledger | M0 | done |
@@ -44,7 +45,7 @@ human owner of PSCatLabs).
 | GD-29 | Per-package isolation | M5 | open |
 | GD-30 | Memory inspection, correction, export, deletion; privacy document | M3 | open |
 | GD-31 | Release 0.1.0 development preview | after M2 | open |
-| GD-32 | CI and SDLC adoption (sdlcify, work-issue) | M0 | open |
+| GD-32 | CI and SDLC adoption (sdlcify, work-issue) | M0 | done |
 | GD-33 | Architecture drift check | each milestone | open |
 | GD-40 | Manifest digest and optional signer | M5 | open |
 | GD-41 | Keep the pre-upgrade snapshot for rollback | M5 | open |

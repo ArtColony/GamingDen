@@ -39,6 +39,7 @@ render "$OUT/board-dice.png" "/DemoScene /dice def" "$BOARD"
 render "$OUT/board-hit.png" "/DemoScene /moved-hit def" "$BOARD"
 render "$OUT/board-double.png" "/DemoTheme /midnight def /DemoScene /double def" "$BOARD"
 render "$OUT/board-win.png" "/DemoScene /win def" "$BOARD"
+render "$OUT/board-win-bar.png" "/DemoScene /won-bar def" "$BOARD"
 render "$OUT/board-bearoff.png" "/DemoTheme /seaside def /DemoRoom (terrace) def /DemoScene /bearoff def" "$BOARD"
 render "$OUT/board-seat1.png" "/DemoSeat 1 def /DemoScene /roll def" "$BOARD"
 

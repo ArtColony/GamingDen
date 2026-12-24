@@ -132,9 +132,9 @@ Record (plain data):
    /created (...) >>
 ```
 
-The host stores records in SQLite with full-text search and enforces that a request's
-`/owner` is one the requesting app session may read (v1: the app is one principal; the
-check is by namespace prefix granted to the room). `gdhost memory list|export|forget|edit`
+The host stores records in SQLite with full-text search and checks a request's `/owner`
+against the namespace prefixes granted to the app session. In v1 the app is one principal
+and is granted every namespace; narrower grants per room are not implemented (#75). `gdhost memory list|export|forget|edit`
 gives the user inspection, correction, export and deletion. Recalled text is data.
 
 Persona `/policy /remember` decides what is written: `/match-result` (after every game),
