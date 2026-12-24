@@ -100,6 +100,10 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
 <td><code>pscat</code> 0.8.0 (released crate)</td>
 </tr>
 <tr>
+<td>Licence</td>
+<td>Code MIT OR Apache-2.0, images and look and feel CC0-1.0, by path in THIRD_PARTY_NOTICES.md</td>
+</tr>
+<tr>
 <td>Temporary pins</td>
 <td>pscat libraries at <code>cea3fdc0</code>, psavatar packages at <code>47eead1</code> (<code>lib/VENDORED.md</code>)</td>
 </tr>
@@ -171,7 +175,7 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
 <td>AC6</td>
 <td>A four-seat game demonstrates multiplayer abstractions and hidden-information isolation</td>
 <td><span class="badge partial">partly</span></td>
-<td>Four-seat dominoes runs in the app with events filtered per viewer (<code>bash tests/integration.sh match games</code>; <code>games/dominoes/tests/test-hidden.ps</code>, 2026-12-24, <code>aa2aa96</code>). A hint asked of an opponent gives away hidden tiles in both directions (#107). In-memory isolation between packages is by convention</td>
+<td>Four-seat dominoes runs in the app with events filtered per viewer (<code>bash tests/integration.sh match games</code>; <code>games/dominoes/tests/test-hidden.ps</code>, 2026-12-24, <code>aa2aa96</code>). No character names a hidden tile, aloud or in the prompt of a model, also when asked for a hint: an opponent, a partner and an onlooker were asked (<code>bash tests/integration.sh chat</code>, 2026-12-24, <code>320a1f5</code>; #107). In-memory isolation between packages is by convention</td>
 </tr>
 <tr>
 <td>AC7</td>
@@ -330,12 +334,12 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
 <tr>
 <td>Application (<code>tests/integration.sh</code>: match, save, cuts, rooms, chat, lobby, games, packages)</td>
 <td><span class="badge verified">verified</span></td>
-<td>2026-12-24, <code>aa2aa96</code>: PASS, 164 passed, 0 failed, 2 known limitations (<code>bash tests/run-all.sh integration</code> in CI; the same groups on macOS in three parallel parts gave the same results, but for #100)</td>
+<td>2026-12-24, <code>320a1f5</code>: PASS, 167 passed, 0 failed, 2 known limitations (<code>bash tests/run-all.sh integration</code> in CI; the same groups pass on macOS in parallel parts, <code>games</code> together with <code>match</code>, #100)</td>
 </tr>
 <tr>
 <td>Security (malicious package, exhaustion, out-of-root read)</td>
 <td><span class="badge verified">verified</span></td>
-<td><code>bash tests/security/run.sh</code>, 2026-12-24, <code>aa2aa96</code>: 85 passed, 0 failed, 5 known gaps</td>
+<td><code>bash tests/security/run.sh</code>, 2026-12-24, <code>320a1f5</code>: 85 passed, 0 failed, 5 known gaps</td>
 </tr>
 <tr>
 <td>Second storage and memory adapter (one JSON file, for tests only)</td>
@@ -759,7 +763,6 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
       </ul></div>
       <div class="card wine-top"><h3>Known defects</h3><ul>
         <li>During checkers and dominoes the characters' idle talk and greetings still name backgammon things: persona lines are not keyed by game yet.</li>
-        <li>Asking an opponent for a hint in dominoes gives away hidden tiles, yours and theirs.</li>
         <li>A slow memory rise in very long runs (9 MiB over 1.4 million ticks), not yet located.</li>
         <li>Two ways round the framing of untrusted text in a model prompt; a package can end the session with <code>quit</code>.</li>
         <li>The lobby does not scroll and truncates descriptions.</li>

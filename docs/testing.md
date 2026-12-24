@@ -154,7 +154,7 @@ grep -E '[^-]failed|handler-error|unfinished-dispatch|match-abandoned|Error:|pan
 | W10 | Close the window with its close button in the middle of a turn, then start again | As W9 | |
 | W11 | Finish the match | The winner named under the board is right; Games starts another match | |
 | W12 | Games: the Terrace, checkers, any opponent. Play some turns, exit, start again, finish | Capture chains work; the match is restored; the result is right | |
-| W13 | Games: dominoes. Play a hand, exit in the middle of it, start again | You see only your own tiles, before and after the restart | |
+| W13 | Games: dominoes. Ask the Professor for a hint, play a hand, exit in the middle of it, start again | The Professor declines to name a move and tells nobody's tiles. You see only your own tiles, before and after the restart | |
 | W14 | Exit. Put `GAMINGDEN_LLM=claude-cli` in front of the command and start again; ask a character about the position | A real answer in character; without one, an authored line after about 12 s, and the game goes on. This sends what you type and the state of the game to the model provider | |
 
 Known and not to be filed again: characters use backgammon wording in other games (#42),

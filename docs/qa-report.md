@@ -103,7 +103,7 @@ behaviour with a way round; **low** cosmetic or rare.
 | N12 | The lobby shows at most 8 personas, 4 rooms and 4 games; there is no scrolling. | low | `app.ps` | install a fifth game |
 | N14 | Memory grows slowly in a long session: 9.1 MiB between 480 000 and 1 920 000 ticks of back-to-back matches (about 0.6 MiB per 100 000 ticks, 56 minutes of play), not levelled off after 185 matches. Not located. | low | not located (`app.ps`, `sdk/director.ps`, `lib/` or the host) | `docs/performance.md` section 3 and 6 |
 | N15 | In four-seat dominoes every seated character is given the role `/opponent` in the game context, also the human's partner. The contract has no partner role and no teams in `/meta`. | low | `app.ps` `app-game-context`, `docs/contracts/pkboardgame.md` (Teams) | read the context; `--set game=dominoes` |
-| N13 | The authored fallback for a hint reads awkwardly: "Seat 1 leads ... I would play roll." | low | `sdk/director.ps` | `tests/app/chat.jsonl` with `--deny inference` |
+| N13 | Fixed with #107 (now "The move I would pick: roll."). The authored fallback for a hint read awkwardly: "Seat 1 leads ... I would play roll." | low | `sdk/director.ps` | `tests/app/chat.jsonl` with `--deny inference` |
 
 ## 3. Expected gaps (documented in `docs/security.md`, confirmed by test)
 

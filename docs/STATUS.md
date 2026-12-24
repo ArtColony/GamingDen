@@ -1,7 +1,7 @@
 # Status: implemented, verified, planned
 
 **Owner: the integration lead.** This is the one place that says what works. Other
-documents describe the design and point here. Suites last rerun 2026-12-24 on `aa2aa96` by the integration lead, on macOS (Apple M4) and in CI on Linux; a row changes only when the evidence column names a command that was
+documents describe the design and point here. Suites last rerun 2026-12-24 on `aa2aa96` by the integration lead, on macOS (Apple M4) and in CI on Linux, and those named with `320a1f5` in CI on that commit; a row changes only when the evidence column names a command that was
 run (with date and commit) or a file that exists.
 
 Status values: `not yet verified` · `partly` (say which part) · `verified` (evidence
@@ -14,6 +14,7 @@ given) · `not implemented` · `blocked` (say by what).
 | Version | 0.1.0, **development preview** (not a stable release; [ADR 0003](decisions/0003-temporary-development-pins.md)) |
 | Contract version | 1 |
 | Engine | `pscat` 0.8.0 (released crate) |
+| Licence | Code MIT OR Apache-2.0, images and look and feel CC0-1.0, by path in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) |
 | Temporary pins | pscat libraries at `cea3fdc0`, psavatar packages at `47eead1` (`lib/VENDORED.md`) |
 | Packages | Trusted local packages only ([security.md](security.md)) |
 | Agora | No integration. Plan only. |
@@ -28,7 +29,7 @@ given) · `not implemented` · `blocked` (say by what).
 | AC3 | A second game can be installed without changing Rust; new personas, rooms and social policies likewise | verified | Checkers and dominoes added with no change under `host/`; copied persona, room and policy load with the same binary (`bash tests/integration.sh match games packages`, 2026-12-24, `aa2aa96`) |
 | AC4 | Save half way through a match, terminate the host, restart and restore exact game state, character identity and relevant memories | verified | State digest, character ids, transcript and memories restore exactly in a new process, and the match then goes on action for action like an uninterrupted run, for every strategy and level of the three games. The room, its seats and its event log persist as well, and the match comes back from the room when the snapshot is missing or damaged (`bash tests/integration.sh save rooms`, 2026-12-24, `aa2aa96`) |
 | AC5 | Multiple avatars animate and react independently; speech and inference failures do not block gameplay; bounded conversation prevents runaway inference | partly | Inference or speech denied does not block play; inference stays within the policy budget over 20 000 idle ticks (`bash tests/integration.sh chat`, 2026-12-24, `aa2aa96`). Independent animation is seen in screenshots, not asserted |
-| AC6 | A four-seat game demonstrates multiplayer abstractions and hidden-information isolation | partly | Four-seat dominoes runs in the app with events filtered per viewer (`bash tests/integration.sh match games`; `games/dominoes/tests/test-hidden.ps`, 2026-12-24, `aa2aa96`). A hint asked of an opponent gives away hidden tiles in both directions (#107). In-memory isolation between packages is by convention |
+| AC6 | A four-seat game demonstrates multiplayer abstractions and hidden-information isolation | partly | Four-seat dominoes runs in the app with events filtered per viewer (`bash tests/integration.sh match games`; `games/dominoes/tests/test-hidden.ps`, 2026-12-24, `aa2aa96`). No character names a hidden tile, aloud or in the prompt of a model, also when asked for a hint: an opponent, a partner and an onlooker were asked (`bash tests/integration.sh chat`, 2026-12-24, `320a1f5`; #107). In-memory isolation between packages is by convention |
 | AC7 | Local and remote adapters obey the same contracts; remote tests cover reconnect, duplicate commands, authorisation and visibility when implemented | not implemented | No remote adapter exists. Design only: `docs/architecture/AGORA-MIGRATION.md` |
 | AC8 | Security tests enforce capabilities and quotas, or distribution is explicitly restricted to trusted packages until those tests pass | partly | Met only in the restricted form: distribution is limited to trusted local packages (`security.md`). `bash tests/security/run.sh`: 85 passed, 5 known gaps (2026-12-24, `aa2aa96`) |
 | AC9 | Released builds use pinned released PSCat/psanim/psavatar versions, reproducible instructions and documented upstream changes | blocked | By pscat #1845 and psavatar #13: the canvas libraries and character packages are vendored development pins (ADR 0003). No release has been cut |
@@ -63,8 +64,8 @@ Commands are in [testing.md](testing.md).
 | Personas (`tests/personas/check.ps`) | verified | 2026-12-24, `aa2aa96`, PASS, 6 checks |
 | Kernel and UI (`bash tests/run-all.sh kernel ui`) | verified | 2026-12-24, `aa2aa96`, PASS |
 | Contracts (`python3 tests/contracts.py`) | verified | 2026-12-24, `aa2aa96`, PASS, 9 comparisons |
-| Application (`tests/integration.sh`: match, save, cuts, rooms, chat, lobby, games, packages) | verified | 2026-12-24, `aa2aa96`: PASS, 164 passed, 0 failed, 2 known limitations (`bash tests/run-all.sh integration` in CI; the same groups on macOS in three parallel parts gave the same results, but for #100) |
-| Security (malicious package, exhaustion, out-of-root read) | verified | `bash tests/security/run.sh`, 2026-12-24, `aa2aa96`: 85 passed, 0 failed, 5 known gaps |
+| Application (`tests/integration.sh`: match, save, cuts, rooms, chat, lobby, games, packages) | verified | 2026-12-24, `320a1f5`: PASS, 167 passed, 0 failed, 2 known limitations (`bash tests/run-all.sh integration` in CI; the same groups pass on macOS in parallel parts, `games` together with `match`, #100) |
+| Security (malicious package, exhaustion, out-of-root read) | verified | `bash tests/security/run.sh`, 2026-12-24, `320a1f5`: 85 passed, 0 failed, 5 known gaps |
 | Second storage and memory adapter (one JSON file, for tests only) | verified | It and SQLite pass the same ten assertions (`cd host && cargo test adapter_contract`, part of the host row) |
 
 ## Service adapters
