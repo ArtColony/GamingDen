@@ -21,7 +21,7 @@ H /h.quiet-log true put
 /inf 1e300 1e300 mul def
 
 /seed 0 def /proc 0 def /uid 0 def /bad 0 def
-/seen << /quit 0 /crash 0 /lost 0 /late 0 /before 0 /batch 0 /standin 0 /unread 0 /waiting 0 >> def
+/seen << /quit 0 /crash 0 /lost 0 /late 0 /before 0 /batch 0 /standin 0 /unread 0 /waiting 0 /strange 0 >> def
 /saw { seen exch 2 copy get 1 add put } def
 /pct { rand 100 mod gt } def                             % n -- true n times in 100
 /must { % bool label --
@@ -129,7 +129,6 @@ H /h.quiet-log true put
     /st state def
     /lost st /lost get def /before st /lost-before get def /waiting st /queue get length def
     waiting 0 gt { /waiting saw } if st /dropped get 0 eq (drops are reported at a save) must
-    /was t-log-length def
     t-quit
     ledger proc << /accepted accepted /missing lost t-late sub t-silent add waiting add >> put
     lost 0 gt { /lost saw } if t-late 0 gt { /late saw } if
@@ -143,7 +142,6 @@ H /h.quiet-log true put
   } ifelse
   check-record /room null def /guard null def
 } def
-/t-log-length { den t-log length } def
 
 /new-process {
   /proc proc 1 add def /accepted 0 def userdict /t-late 0 put
@@ -153,6 +151,11 @@ H /h.quiet-log true put
     do-enter 5 settle
     state /lost-before get owed ge (events lost in a quit are reported by the next session) must /before saw
     /owed 0 def
+  } if
+  % now and then a newer version wrote Sophia's record: it must survive the process
+  /strange null def
+  20 pct room null eq and t-kv people 1 get known and {
+    t-kv people 1 get get dup /schema 2 put dup /newer [ proc ] put t-copy /strange exch def /strange saw
   } if
   troubled { /fail-pct rand 25 mod def /late-pct rand 10 mod def } if
   troubled 40 pct and { t-down [ /get /put /append /read ] rand 4 mod get true put } if
@@ -167,12 +170,13 @@ H /h.quiet-log true put
   /proc 0 def /uid 0 def /owed 0 def /room null def /guard null def
   30 {
     new-process
-    % now and then a newer version wrote Sophia's record: it must survive the process
-    /strange null def
-    20 pct room null eq and { people 1 get t-kv 1 index known { /strange exch def } { pop } ifelse } if
     /played people { matches-of } forall 2 array astore def
     20 rand 40 mod add { step } repeat
     end-process
+    strange null ne {
+      t-kv people 1 get get dup strange t-same (a character record of a newer version is left alone) must
+      dup /schema 1 put /newer undef
+    } if
     0 1 1 { /i exch def people i get matches-of played i get ge (a character's matches are not lost) must } for
     people { t-kv exch << >> gd-get /stand-in known not (a stand-in is never stored) must } forall
   } repeat
@@ -201,6 +205,6 @@ H /h.quiet-log true put
 
 [ 1 2 3 4 5 6 7 8 9 10 11 12 ] { run-seed } forall
 bad 0 eq (12 seeds of 30 processes: the invariants hold) check
-[ /quit /crash /lost /late /before /batch /standin /unread /waiting ] { dup seen exch get 3 ge exch gd-str (it happened at least 3 times: ) exch gd-concat check } forall
+[ /quit /crash /lost /late /before /batch /standin /unread /waiting /strange ] { dup seen exch get 3 ge exch gd-str (it happened at least 3 times: ) exch gd-concat check } forall
 countdictstack 3 eq (dictionary stack clean) check
 h-result
