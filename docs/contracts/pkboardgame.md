@@ -22,7 +22,7 @@ rectangular board.
 
 | Message | Stack | Meaning |
 |---|---|---|
-| `/meta` | `-- dict` | `/id /name /version /seats [min max] /variants [names] /capabilities [/chance /hidden /teams /simultaneous ...] /state-schema int` |
+| `/meta` | `-- dict` | `/id /name /version /seats [min max] /variants [names] /capabilities [/chance /hidden /teams /simultaneous ...] /state-schema int`. `/hidden` has an effect: the characters then talk from the `/spectator` observation only, and nobody recommends a move (social contract section 4). |
 | `/new-state` | `config -- state` | `config`: `/variant /seats n` plus game options. No randomness: initial chance is a chance node. |
 | `/current` | `state -- actor` | A seat, `/chance`, `/simultaneous` or `/terminal`. |
 | `/actors` | `state -- [seats]` | Seats that may act now (one seat, several when simultaneous, empty at chance or terminal). |

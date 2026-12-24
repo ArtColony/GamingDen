@@ -39,6 +39,7 @@ An ADR keeps its text. These statements in them no longer hold (checked on 2026-
 | GitHub issues are the work ledger; [../roadmap/issues.md](../roadmap/issues.md) is the plan they were filed from | [../../SDLC.md](../../SDLC.md) |
 | The stage is 1280 x 800 units, ticks are 30 Hz, time is host monotonic milliseconds | [../contracts/runtime.md](../contracts/runtime.md) section 1 |
 | A match in progress is stored twice, in the application's snapshot and in the room's `/active-match`. The later one goes on (higher match number, then higher `/version`); when neither is later, the snapshot, because only it has the table. One that cannot be restored gives way to the other | `app.ps`, "which match goes on"; social contract section 6 |
+| In a game with hidden hands nobody coaches: every character, partner and onlooker included, talks from the onlooker's view and names no move, because the whole room hears it (#107, 2026-12-24). The price: a hint in dominoes is declined | Social contract section 4 |
 | Inference is off until a provider is chosen (`GAMINGDEN_LLM`), so nothing leaves the machine by default | Runtime contract section 11; `host/README.md` |
 
 ## Decision log: departures from PostScript-first

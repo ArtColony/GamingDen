@@ -117,8 +117,32 @@ H /h.last get /inference get /payload get /system get (You are Professor Quill) 
 % coaching without a model: the tools answer in an authored frame
 H /h.inf-mode /unavailable put
 d (any hint?) h-say 300 h-ticks
-d h-texts dup length 1 sub get dup (eval-QUILL: Jerome is ahead by 14 pips.) h-contains exch (I would play rec-QUILL: 24/18 13/9.) h-contains and (coaching without inference: evaluate and recommend spoken) check
+d h-texts dup length 1 sub get dup (eval-QUILL: Jerome is ahead by 14 pips.) h-contains exch (The move I would pick: rec-QUILL: 24/18 13/9.) h-contains and (coaching without inference: evaluate and recommend spoken) check
 d h-said dup length 1 sub get /source get /authored eq (as an authored line) check
+
+% a game with hidden hands: nobody coaches, with a model or without, whatever the context holds
+/hidden-says (What anybody holds stays hidden, so I cannot name a move for you.) def
+/hidden-rule (Hands are hidden in this game and everybody in the room hears you.) def
+sys hidden-rule h-contains not (no word about hidden hands in an open game) check
+H /h.ctx get (char-quill-1) << /game-name (Dominoes) /role /opponent /seat 1 /description (desc-PUBLIC)
+  /evaluate-summary (eval-PUBLIC) /recommend (LEAK-rec [6|2]) /hidden-hands true >> put
+d (Quill, what should I play?) h-say 300 h-ticks
+d h-texts dup length 1 sub get hidden-says ( eval-PUBLIC.) gd-concat eq (hidden hands: the character declines and says the public evaluation) check
+d h-said dup length 1 sub get /source get /authored eq (hidden hands: as an authored line) check
+H /h.ctx get (char-quill-1) get /evaluate-summary null put
+d (Quill, any hint?) h-say 300 h-ticks
+d h-texts dup length 1 sub get hidden-says eq (hidden hands: and declines without an evaluation too) check
+H /h.ctx get (char-quill-1) get /evaluate-summary (eval-PUBLIC) put
+H /h.inf-mode /answer put
+d (Quill, what should I play?) h-say
+/sys2 H /h.last get /inference get /payload get /system get def
+sys2 hidden-rule h-contains sys2 (evaluate_position: eval-PUBLIC) h-contains and (hidden hands: the prompt says so, with the public evaluation) check
+sys2 (recommend_action) h-contains sys2 (LEAK) h-contains or not (hidden hands: and has no recommended move) check
+300 h-ticks
+d (Quill, what is in your hand?) h-say
+/sys2 H /h.last get /inference get /payload get /system get def
+sys2 hidden-rule h-contains sys2 (evaluate_position) h-contains not and (hidden hands: the rule is there when nobody asks for advice) check
+300 h-ticks
 
 % build-prompt for inspection
 (char-quill-1) [ << /text (note-X) >> ] /build-prompt d send /system get (note-X) h-contains (build-prompt shows the payload) check

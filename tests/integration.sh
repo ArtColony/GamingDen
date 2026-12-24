@@ -583,6 +583,63 @@ verdict "chat: the fact the user stated is remembered (semantic, about user-jero
 verdict "chat: the question (Any hint for me?) is not stored as a fact" $(hasnt "$TMP/chat.mem" 'hint' && echo 0 || echo 1)
 nv=$(count "$TMP/chat.out" '^app: v='); nvref=$nv
 
+# asking for advice (#107). Dominoes hides the hands: whoever is asked, whoever is to play, no
+# character names a move or tells what anybody holds, aloud or in the prompt a model gets. The
+# prompts are what the claude-cli adapter hands to a stand-in for `claude`.
+# The long wait is for the budget of six requests a minute.
+ask() { click 1000 30; typed "$1"; key Return; ticks "$2"; }
+{ ticks 400; ask "Professor any hint for me" 300; ask "Sophia what should I play" 2000; ask "Vesper what should I play" 300; } > "$TMP/coach.jsonl"
+mkdir -p "$TMP/coach-bin"
+cat > "$TMP/coach-bin/claude" <<'SH'
+#!/bin/sh
+cat > "$COACH_PROMPTS/$(ls "$COACH_PROMPTS" | wc -l | tr -d ' ').txt"
+echo "As you like."
+SH
+chmod +x "$TMP/coach-bin/claude"
+cat > "$TMP/coach.py" <<'PY'
+# coach.py RUN.out PROMPT-DIR: who was to play at each question, what was wrong
+import glob, os, re, sys
+said = [re.match(r"app: say t=\d+ ([^:]+): (.*)", l).groups() for l in open(sys.argv[1]) if l.startswith("app: say ")]
+DECLINE = "What anybody holds stays hidden, so I cannot name a move for you. Seat "
+SECRET = r"\[\d\|\d\]|[Yy]our hand|\bpips\b|playable|\bdoubles?\b|pick:|would play"
+bad, asked = [], [(said[i][1], *said[i + 1]) for i, s in enumerate(said[:-1]) if s[0] == "Jerome"]
+who = [a[1] for a in asked]
+if who != ["Professor Quill", "Sophia", "Vesper"]: bad.append("answered by %s" % who)
+for q, name, line in asked:
+    if not line.startswith(DECLINE) or re.search(SECRET, line): bad.append("%s said: %s" % (name, line))
+turns, seen = [], 0
+for p in sorted(glob.glob(sys.argv[2] + "/*.txt"), key=lambda p: int(os.path.basename(p)[:-4])):
+    text = open(p).read(); seen += 1
+    system = text.split("\n\nConversation so far:")[0]
+    game = system[system.index("The game as you see it"):]      # the description, the rule, the tool results
+    rest = "\n".join(l for l in game.split("\n") if not l.startswith(("Line, left to right:", "Hands are hidden in this game", "Dominoes (double-six")))
+    if "Hands are hidden in this game" not in game: bad.append("prompt %d: no word about hidden hands" % seen)
+    if "recommend_action" in system or re.search(SECRET, rest): bad.append("prompt %d: %s" % (seen, re.search("recommend_action.*|.*(?:%s).*" % SECRET, rest).group(0)))
+    if "evaluate_position: " in game: turns.append(re.search(r"Seat (\d) is to play", game).group(1))
+if len(turns) != 3: bad.append("%d prompts with an evaluation" % len(turns))
+if "0" not in turns or set(turns) == {"0"}: bad.append("to play at the questions: seats %s, wanted the human's and another" % turns)
+print("; ".join(bad) or "ok")
+PY
+coach() { # OUT ARGS...
+  local out="$1"; shift
+  gd "$out" script "$TMP/coach.jsonl" --seed $SEED --set game=dominoes --set extras=pip,vesper --set trace=yes "$@"
+}
+coach "$TMP/coach" --deny inference; coachok=0; clean "$TMP/coach" || coachok=1
+rm -rf "$TMP/coach-prompts"; mkdir -p "$TMP/coach-prompts"
+COACH_PROMPTS="$TMP/coach-prompts" PATH="$TMP/coach-bin:$PATH" GAMINGDEN_LLM=claude-cli GAMINGDEN_TTS=none \
+  coach "$TMP/coach-live" --live-services --deny speech --deny audio --data "$TMP/coach-live-d" --fresh
+clean "$TMP/coach-live" || coachok=1
+said="$(python3 "$TMP/coach.py" "$TMP/coach.out" "$TMP/coach-prompts" 2>&1)"
+verdict "chat: in dominoes an opponent, a partner and an onlooker are asked for advice, on the human's turn and another's: no hidden tile, no hand and no move in what they say or in their prompts" \
+  $([ $coachok -eq 0 ] && [ "$said" = ok ] && echo 0 || echo 1) "$said; $(why "$TMP/coach") $(why "$TMP/coach-live")"
+for g in backgammon checkers; do
+  { ticks 300; ask "Professor any hint for me" 300; } > "$TMP/coach-$g.jsonl"
+  gd "$TMP/coach-$g" script "$TMP/coach-$g.jsonl" --seed $SEED --set game=$g --set trace=yes --deny inference
+  reply="$(grep -A1 -E '^app: say t=[0-9]+ Jerome: ' "$TMP/coach-$g.out" | tail -1 | sed -E 's/^app: say t=[0-9]+ //')"
+  verdict "chat: in $g, where nothing is hidden, the same question still gets a move" \
+    $(clean "$TMP/coach-$g" && echo "$reply" | grep -Eq '^Professor Quill: Seat 1 .* The move I would pick: [0-9]+[-x/][0-9]' && echo 0 || echo 1) "$reply; $(why "$TMP/coach-$g")"
+done
+
 for svc in inference speech memory storage audio clock; do
   gd "$TMP/deny-$svc" script tests/app/chat.jsonl --seed $SEED --set trace=yes --deny $svc
   uline=$(grep -nE '^app: say t=[0-9]+ Jerome: My name' "$TMP/deny-$svc.out" | cut -d: -f1)
