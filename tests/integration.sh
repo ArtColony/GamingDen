@@ -354,7 +354,8 @@ fi
 fi
 
 # ---------------------------------------------------------------------------------
-if want cuts; then
+# tests/run-all.sh, and so CI, gets this group as a part of `save`
+if want cuts || want save; then
 echo "== cuts: the host cuts a dispatch inside a tick of one of the two clocks (#96)"
 # A scratch copy of the application with tests/app/cuts.ps added plants code that never
 # returns; nothing in app.ps itself can be asked to do that. GD_CUTS_APP=FILE takes another
@@ -397,11 +398,16 @@ o="$TMP/c-beat"; cutrun "$o" actors-beat "$TMP/t1300.jsonl"
 verdict "cuts: a repeating call that is cut once keeps its beat ($(probe "$o" beats) beats in the 600 ticks)" \
   $(one_cut "$o" actors && sameplay "$o" "$TMP/c-ref" 20 && [ "0$(probe "$o" beats)" -ge 11 ] && [ "0$(probe "$o" beats)" -le 12 ] && echo 0 || echo 1) "$(cutwhy "$o")"
 o="$TMP/c-tween"; cutrun "$o" board-tween "$TMP/t1300.jsonl"
-verdict "cuts: a tween whose first step is cut goes on from the next tick ($(probe "$o" beats) of the other 49 steps)" \
+verdict "cuts: a tween whose first step is cut goes on from the next tick ($(probe "$o" beats) of the 49 steps left)" \
   $(one_cut "$o" board && sameplay "$o" "$TMP/c-ref" 20 && [ "0$(probe "$o" beats)" -eq 49 ] && echo 0 || echo 1) "$(cutwhy "$o")"
 o="$TMP/c-own"; cutrun "$o" board-own "$TMP/t1300.jsonl"
 verdict "cuts: a cut at the end of the board's own animation: the match goes on and no moving piece is left over the board" \
   $(one_cut "$o" board && sameplay "$o" "$TMP/c-ref" 20 && [ "$(probe "$o" left-over)" = 0 ] && echo 0 || echo 1) "$(cutwhy "$o")"
+
+# the match of the issue: another game, with another board and four seats
+for c in none actors-once board-own; do cutrun "$TMP/c-dom-$c" $c "$TMP/t1300.jsonl" --set game=dominoes; done
+verdict "cuts: dominoes with one cut on either clock goes on, action for action ($(count "$TMP/c-dom-none.out" '^app: v=') actions)" \
+  $(clean "$TMP/c-dom-none" && one_cut "$TMP/c-dom-actors-once" actors && one_cut "$TMP/c-dom-board-own" board && sameplay "$TMP/c-dom-actors-once" "$TMP/c-dom-none" 20 && sameplay "$TMP/c-dom-board-own" "$TMP/c-dom-none" 20 && echo 0 || echo 1) "$(cutwhy "$TMP/c-dom-actors-once") $(cutwhy "$TMP/c-dom-board-own") $(why "$TMP/c-dom-none")"
 
 # saved after the repair, and saved with the cut still unrepaired: the real application goes on
 for n in 301 900; do
