@@ -1,0 +1,26 @@
+%!PS
+% sdk/room.ps under plain pscat, on the stand-ins of sdk/base.ps: every service answers
+% /unavailable on the next tick. A film or a test still gets a working room.
+(sdk/base.ps) run (sdk/kernel.ps) run (sdk/memory.ps) run (sdk/characters.ps) run (sdk/room.ps) run
+/ok true def
+/check { exch { (PASS ) print = } { (FAIL ) print = /ok false def } ifelse } def
+/tick { << /Name /Tick /now 0 /ticks 1 >> gd-kernel-dispatch } def
+gd-host? not (this runs on the stand-ins) check
+[ << /id (den) /kind (room) /version (0.1.0) /name (The Den) /room << /residents [ (professor) (sophia) ] >> >>
+  << /id (professor) /kind (persona) /root (personas/professor/) /entry (persona.ps) >>
+  << /id (sophia) /kind (persona) /root (personas/sophia/) /entry (persona.ps) >> ] gd-set-catalog
+/room null def /calls 0 def
+<< /room (den) /user << /id (user-jerome) /name (Jerome) /kind /human >> >> { /room exch def /calls calls 1 add def } rm-enter
+room null eq (nothing before the tick) check
+8 { tick } repeat
+calls 1 eq (the caller is told once) check
+room /status get /unavailable eq room /reason get /unavailable eq and (status says storage is unavailable) check
+room /residents get length 2 eq (both residents are there) check
+room << /schema 1 /id (m-1) >> rm-set-match room rm-match /id get (m-1) eq (the room holds a match) check
+room /seat-0 (user-jerome) rm-seat room rm-save tick
+400 { room << /type /said /text (hello) >> rm-log } repeat 5 { tick } repeat
+room /instance get rm-log-state dup /queue get length 256 eq exch /probing get not and (a burst of 400 is bounded and nothing hangs) check
+room rm-leave tick
+gd-standin-n 0 eq (no request is left waiting) check
+count 0 eq countdictstack 3 eq and (stacks clean) check
+ok { (RESULT: PASS) } { (RESULT: FAIL) } ifelse =

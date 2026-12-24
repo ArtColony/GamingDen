@@ -1,0 +1,50 @@
+%!PS
+% tests/social/roomhost/app.ps: a small application that drives sdk/room.ps on the real
+% host. tests/social/room_host.sh copies it into a root of its own with sdk/, rooms/ and
+% personas/. --set room=ID picks the room; --set play=yes seats, logs a burst and sets a match.
+(sdk/base.ps) run (sdk/kernel.ps) run (sdk/memory.ps) run (sdk/characters.ps) run (sdk/room.ps) run
+/gd-layers [ /only ] def
+/room null def /now-ms 0 def /args << >> def
+/say { () exch { gd-str gd-concat } forall gd.log } def        % [ parts ] --
+
+/on-room { % room-or-null --
+  /room exch def
+  room null eq { [ (no room) ] say } {
+    /i room /instance get def
+    [ (room ) i /id get ( status=) room /status get ( reason=) room /reason get null eq { (none) } { room /reason get } ifelse
+      ( visits=) i /visits get ( seat=) i /seating get /seat-0 (nobody) gd-get
+      ( match=) room rm-match dup null eq { pop (none) } { /state get /points get 1 get } ifelse
+      ( residents=) room /residents get length ( matches=) room /residents get 0 get /stats get /matches get ] say
+    args /play (no) gd-get (yes) eq {
+      room /seat-0 (user-jerome) rm-seat
+      room << /schema 1 /id (m-1) /game (backgammon) /state << /points [ 1 0.5 -3 ] >> /log [ ] >> rm-set-match
+      room /residents get 0 get dup (user-jerome) true ch-note-match ch-save
+      1 1 100 { /n exch def room << /type /move /n n >> (m-1) rm-log-game } for
+    } if
+    % the deepest and largest things the library lets through must be taken by the host too
+    args /limits (no) gd-get (yes) eq {
+      room << /type /deep /data 1 10 { << /d 3 -1 roll >> } repeat >> rm-log
+      room << /type /large /text 3900 string dup 0 1 3899 { 97 put dup } for pop >> rm-log
+      room << /type /deeper /data 1 14 { << /d 3 -1 roll >> } repeat >> rm-log
+    } if
+  } ifelse
+} def
+
+/gd-init { % config --
+  dup /args << >> gd-get /args exch def
+  /catalog get gd-set-catalog
+  << /room args /room (den) gd-get /user << /id (user-jerome) /name (Jerome) /kind /human >>
+     /now { now-ms } >> { on-room } rm-enter
+} def
+/gd-dispatch { % event --
+  dup /Name get /Tick eq { dup /now get /now-ms exch def } if
+  gd-kernel-dispatch
+} def
+/gd-paint { } def
+/gd-save { % -- dict       what the application does at a quit
+  args /burst (no) gd-get (yes) eq { 100 { room << /type /late /text 3900 string dup 0 1 3899 { 97 put dup } for pop >> rm-log } repeat } if
+  room null ne { room << /type /said /text (good night) >> rm-log room rm-save } if
+  [ (alive at ) now-ms ( ms) ] say
+  << /schema 1 >>
+} def
+/gd-unload { } def
