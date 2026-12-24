@@ -17,6 +17,10 @@
 %                 proc: ( room-or-null -- ), called once and LATER, from a service event:
 %                 after one storage answer for the room and one for each resident that is not
 %                 live yet, one after another. null only when no manifest has that id.
+%   rm-character  ( characters persona-id proc -- )   a character that is not a resident (a
+%                                       visiting opponent), loaded or made as a resident is and
+%                                       added to characters. proc: ( instance-or-null -- ),
+%                                       called once: at once when it is live, else later
 %   rm-id         ( definition-id -- string )     (den) -> (room-den-1), the storage key
 %   rm-save       ( room -- )           storage ns (rooms). See "Not saved" below.
 %   rm-replace    ( room -- )           allow saving over a record that was refused, and save
@@ -334,7 +338,7 @@
 /rm-resident-add { % ctx instance --
   2 dict begin
     /.x exch def /.c exch def
-    .c /room get dup /residents get .x rm-append /residents exch put
+    .c /room get dup null eq { pop } { dup /residents get .x rm-append /residents exch put } ifelse
     rm-by-id .x /id get .x put             % /characters has one place for a persona
     .c /characters get .x /persona get gd-str cvn 2 copy known { pop pop } { .x put } ifelse
   end
@@ -351,10 +355,21 @@
     } loop
     .c exch
   end
-  { rm-enter-done } {
+  { dup /room get null eq { rm-character-done } { rm-enter-done } ifelse } {
     dup dup /ids get 1 index /i get get                 % ctx ctx id
     ch-ns exch 3 -1 roll [ exch /rm-resident-got cvx ] cvx rm-get pop
   } ifelse
+} bind def
+
+/rm-character { % characters persona-id proc --     the way of a resident, with no room
+  3 dict begin
+    /.pr exch def /.p exch gd-str def /.d exch def
+    << /proc /.pr load /characters .d /ids [ (char-) .p gd-concat (-1) gd-concat ] /i 0 /room null >>
+  end rm-resident-next
+} bind def
+
+/rm-character-done { % ctx --
+  dup /proc get exch dup /ids get 0 get rm-live not { null } if exch exec
 } bind def
 
 /rm-character? { % value id -- bool     may raise on a wrong shape

@@ -1,0 +1,152 @@
+%!PS
+% tests/app/rooms_test.ps: app.ps and its room on the scripted host of tests/social, for what
+% gdhost cannot be made to do: storage that answers late, refuses, or fails for one namespace.
+% Run by tests/integration.sh rooms. The rest is tested there, on the real host.
+(tests/social/harness.ps) run
+(sdk/room.ps) run
+(tests/social/roomstore.ps) run
+H /h.quiet-log true put
+/h-deliver { gd-dispatch } def                  % answers reach the application as on the host
+
+% the storage of roomstore.ps, but held back while /hold is true, and failing for /broken-ns
+/hold false def /held [ ] def /broken-ns null def
+h-responders /storage { % request id --
+  hold { 2 array astore userdict /held held 4 -1 roll rm-append put } {
+    1 index /payload get /ns () gd-get broken-ns eq { exch pop /failed h-err } { t-storage } ifelse
+  } ifelse
+} put
+/release { /hold false def held /held [ ] def { aload pop t-storage } forall h-pump } def
+
+/manifest { % id kind name entry extra-key extra-dict -- dict
+  8 dict begin /xd exch def /xk exch def /en exch def /nm exch def /kd exch def /id exch def
+    << /id id /kind kd /version (0.1.0) /name nm /entry en /root kd gd-str (s/) gd-concat id gd-concat (/) gd-concat
+       xk null ne { xk xd } if >> end
+} def
+/catalog [
+  (den) /room (The Den) (room.ps) /room << /residents [ (professor) (sophia) ] /games [ (backgammon) ] /theme (walnut) >> manifest
+  (terrace) /room (The Terrace) (room.ps) /room << /residents [ (sophia) ] /games [ (backgammon) ] /theme (seaside) >> manifest
+  (backgammon) /game (Backgammon) (game.ps) null null manifest
+  (professor) /persona (Professor Quill) (persona.ps) null null manifest
+  (sophia) /persona (Sophia) (persona.ps) null null manifest
+  (pekoe) /persona (Pekoe) (persona.ps) null null manifest
+] def
+
+/process { % snapshot-or-null args --      a new process of the application
+  /p-args exch def /p-snap exch def
+  t-restart (app.ps) run
+  << /catalog catalog /seed 7 /snapshot p-snap /args p-args >> gd-init h-pump
+} def
+/now 0 def
+/ticks { { /now now 33 add def << /Name /Tick /now now /ticks 1 >> gd-dispatch h-pump } repeat } def
+/save { % -- snapshot      as the host does it: gd-save, then the snapshot is stored
+  gd-save t-copy h-pump dup t-kv (app/snapshot) 3 -1 roll put
+} def
+/app { gdapp exch get } def                                                 % name -- value
+/in-app { gdapp begin exec end } def
+/wipe { t-kv { pop t-kv exch undef } forall t-logs { pop t-logs exch undef } forall } def
+/den { t-kv (rooms/room-den-1) get } def
+/types { (room:) exch gd-concat t-events [ exch { /type get } forall ] } def       % room-instance-id -- [types]
+/version { /match app dup null eq { pop -1 } { /version exch send } ifelse } def
+/bot << /seat0 (bot) >> def
+
+% ---- storage refuses everything
+/t-refuse true def null bot process 6 ticks
+/match app null ne (storage refused: a match starts) check
+200 ticks version 3 gt (and is played) check
+save /match get null ne t-kv length 1 eq and (the snapshot is returned all the same, and nothing else was stored) check
+/cast app length 2 eq (both residents are seated) check
+/t-refuse false def
+
+% ---- storage does not answer
+wipe /hold true def null bot process 100 ticks
+/match app null eq /cast app length 2 eq and (no answer yet, no snapshot: the room is open, the match waits) check
+{ (Hello there) app-user-said } in-app 5 ticks
+{ lobby-play } in-app
+/match app null ne (the user need not wait: Play starts a match) check
+100 ticks version 1 ge (which is played) check
+save pop /was version def
+release 2 ticks
+/visit app /room get /status get /new eq version was ge and /match app null ne and (the answer comes: the room is there, the match goes on) check
+(room:room-den-1) t-events 0 5 getinterval [ exch { dup /type get /said eq { /actor } { /type } ifelse get gd-str } forall ]
+[ (entered) (char-professor-1) (user-jerome) (char-professor-1) (match-started) ] bg-equal (what happened before the answer is in the log, in order) check
+(room:room-den-1) t-seqs t-rising? (with increasing /seq) check
+save pop den /active-match get /version get version eq (the match is kept in the room) check
+den /seating get dup /seat-0 get (user-jerome) eq exch /seat-1 get (char-professor-1) eq and den /spectators get 0 get (char-sophia-1) eq and (seats and spectators are the room's) check
+
+% ---- a snapshot with a match, and storage that does not answer
+/s save def /v version def
+/hold true def s bot process 50 ticks /match app null eq (a snapshot with a match gives the room two seconds) check
+save /s2 exch def s2 /game-id get (backgammon) eq s2 /match get s /match get bg-equal and s2 /table get s /table get bg-equal and
+s2 { snap-usable? } in-app and (closed while it waits: the snapshot is passed on whole) check
+20 ticks version v ge (then the match goes on without the room) check
+60 ticks release 5 ticks save pop
+den /active-match get /version get version eq version v gt and (the late room takes the match that is played) check
+
+% ---- leaving a room before it answered
+wipe /hold true def null bot process 5 ticks
+{ /pick-room (terrace) def /pick-opp (sophia) def lobby-play } in-app 5 ticks release 5 ticks
+(room-den-1) types aload length 2 eq { /left eq exch /entered eq and } { false } ifelse (the room left early was entered and left) check
+(room-terrace-1) types dup 0 get /entered eq exch 1 get /match-started eq and (the other one has the match) check
+/visit app /room get /instance get /id get (room-terrace-1) eq (and is the present one) check
+
+/go { /to exch def { /pick-room to def /pick-opp (sophia) def lobby-play } in-app 3 ticks } def
+wipe /hold true def null bot process 3 ticks (terrace) go (den) go (terrace) go (den) go release 5 ticks save pop
+/den-log (room-den-1) types def
+den-log den-log length 1 sub get /match-started eq den-log { /left ne and } forall den /visits get 1 eq and den /active-match get null ne and
+(to and fro before any room answers: one visit of the Den, not left, with the last match) check
+{ visits-due length 0 eq } in-app (no visit is left waiting) check
+
+wipe null bot process 60 ticks save pop t-kv (app/snapshot) undef
+den /active-match get null ne /hold true def null bot process 5 ticks
+{ /pick-room (terrace) def /pick-opp (sophia) def lobby-play } in-app 5 ticks release 5 ticks
+den /active-match get null eq and den /seating get length 0 eq and (the match and the seats of a room left early are given up, as when it had answered) check
+
+% ---- characters whose records cannot be read
+wipe null << /opponent (pekoe) >> process 3 ticks
+/cast app length 3 eq [ (professor) (sophia) (pekoe) ] { (characters/char-) exch gd-concat (-1) gd-concat t-kv exch known and } forall (residents and a visiting opponent are stored) check
+/three [ (characters/char-professor-1) (characters/char-sophia-1) (characters/char-pekoe-1) ] def
+three { t-kv exch get /stats get /matches 5 put } forall
+/untouched? { true three { t-kv exch get /stats get /matches get 5 eq and } forall } def
+/play-and-save { { cast { /character get dup (user-jerome) true ch-note-match ch-save } forall } in-app 3 ticks save pop } def
+/broken-ns (characters) def null << /opponent (pekoe) >> process 3 ticks play-and-save
+untouched? /match app null ne and (their records cannot be read: they play, and the records are left alone) check
+{ (characters/index) } { t-kv exch undef } forall
+/broken-ns null def null << /opponent (pekoe) >> process 3 ticks
+untouched? { cast { /character get /stats get /matches get 5 eq and } forall } in-app (the index is lost: the stored characters are read, not replaced) check
+{ true cast { /character get ch-stand-in? not and } forall } in-app (nobody is a stand-in) check
+
+% ---- a room that is refused
+wipe t-kv (rooms/room-den-1) << /schema 2 /id (room-den-1) >> put
+null bot process 100 ticks save /match get null ne version 1 gt and (a room of a newer version: a match is played and saved) check
+den length 2 eq den /schema get 2 eq and (and the stored room is left alone) check
+
+% ---- which match goes on: every order of the two records
+/m { % number version -- match-snapshot
+  << /version 3 -1 roll /id (m-) 6 -1 roll gd-str gd-concat /game (backgammon) /state << >> /log [ ] /seats [ ] >>
+} def
+/choose { % snapshot-or-null room-match-or-null -- [ /from ... ]
+  /c-room exch def gdapp /snap 3 -1 roll put
+  gdapp /visit << /room << /instance << /active-match c-room >> >> >> put
+  { boot-choices } in-app [ exch { /from get } forall ]
+} def
+/ss { % match-or-null match-n -- snapshot
+  << /match-n 3 -1 roll /match 5 -1 roll /game-id (backgammon) >>
+} def
+/expect { /e-label exch def bg-equal e-label check } def                    % got want label --
+gdapp /fresh-start false put
+null null choose [ ] (neither: a new match) expect
+null 1 40 m choose [ /room ] (no snapshot: the room's) expect
+1 40 m 1 ss null choose [ /snapshot ] (nothing in the room: the snapshot's) expect
+1 40 m 1 ss 1 40 m choose [ /snapshot /room ] (the same point: the snapshot's, which has the table, before the room's) expect
+1 40 m 1 ss 1 41 m choose [ /room /snapshot ] (the room's is further on) expect
+1 41 m 1 ss 1 40 m choose [ /snapshot /room ] (the snapshot's is further on) expect
+1 90 m 1 ss 2 3 m choose [ /room /snapshot ] (the room has a later match) expect
+10 3 m 10 ss 9 90 m choose [ /snapshot /room ] (the snapshot has a later match) expect
+null 1 ss 1 40 m choose [ ] (the snapshot says that match is over) expect
+null 1 ss 2 4 m choose [ /room ] (a match after the one that is over) expect
+null << /state 3 /log [ ] >> choose [ ] (a room's match of the wrong shape is not used) expect
+null << /id 7 /version (x) /game (backgammon) /state << >> /log [ ] >> choose [ /room ] (an odd id is number 0, no error) expect
+gdapp /fresh-start true put
+null 1 40 m choose [ ] (--fresh: neither) expect
+count 0 eq countdictstack 3 eq and (stacks clean) check
+h-result

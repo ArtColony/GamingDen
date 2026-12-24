@@ -306,6 +306,9 @@ import sqlite3, json, sys
 c = sqlite3.connect(sys.argv[1])
 d = json.loads(c.execute("select json from kv where ns='app' and key='snapshot'").fetchone()[0])
 exec(sys.argv[2])
+# these tests are about the snapshot alone: without this, the match that the room keeps too would
+# go on in place of a refused one (tests/integration.sh rooms tests that)
+c.execute("delete from kv where ns='rooms'")
 c.execute("update kv set json=? where ns='app' and key='snapshot'", (d if isinstance(d, str) else json.dumps(d),)); c.commit()
 PY
   gd "$TMP/s-$1" script "$TMP/t300.jsonl" --seed $SEED --data "$TMP/s-$1" --set seat0=bot --set trace=yes

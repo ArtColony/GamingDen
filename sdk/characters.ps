@@ -6,6 +6,8 @@
 %
 %   ch-new          ( persona-def name-or-null -- instance )   id (char-<persona>-1)
 %   ch-new-n        ( persona-def name-or-null n -- instance ) id (char-<persona>-<n>)
+%   ch-stand-in     ( persona-def name-or-null -- instance )   id (char-<persona>-1), for use
+%                   while the stored record has not been read: see "Stand-ins"
 %   ch-normalise    ( instance -- instance )    fill keys an older record lacks
 %   ch-migrate      ( instance persona-def -- instance )
 %                   on a /persona-version change: takes the new version (and the new
@@ -30,7 +32,9 @@
 % ch-new and ch-new-n make an instance with /stand-in true under that id. It works like any
 % other, and the mark goes with it into snapshots, but ch-save leaves the stored record
 % alone. The record is known to be unread after ch-load-all (sdk/characters.ps) or rm-enter
-% (sdk/room.ps) failed on it, until one of them reads it.
+% (sdk/room.ps) failed on it, until one of them reads it. ch-stand-in makes one before
+% anybody has looked; rm-enter or rm-character (sdk/room.ps) then reads the record, and the
+% same dictionary becomes the real character.
 %
 % Relationship numbers stay in 0..1. Familiarity only grows, towards 1, by a share of
 % what is left: +5% of the remainder per visit, +15% per match. Warmth starts at 0.3 and
@@ -75,6 +79,10 @@
 } bind def
 
 /ch-new { 1 ch-new-n } bind def
+
+/ch-stand-in { % persona name-or-null -- instance
+  1 ch-new-n dup /stand-in true put ch-unread 1 index /id get true put
+} bind def
 
 /ch-normalise { % instance -- instance
   dup /schema known not { dup /schema 1 put } if

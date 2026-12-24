@@ -2,7 +2,7 @@
 # tests/integration.sh: the application end to end, headless, through the real host.
 #
 #   bash tests/integration.sh            every group, then tests/security/run.sh
-#   bash tests/integration.sh match save one or more groups: match save chat lobby games packages security
+#   bash tests/integration.sh match save one or more groups: match save rooms chat lobby games packages security
 #   GD_TEST_TMP=DIR                      keep the working files there (default: a temp dir, removed on success)
 #
 # One PASS / FAIL / KNOWN line per test; exit status 1 when anything failed. KNOWN marks a
@@ -15,7 +15,7 @@ set -u
 . "$(dirname "$0")/lib.sh"
 [ -x "$G" ] || { echo "integration: $G not found; run bash scripts/setup.sh"; exit 2; }
 
-groups=("$@"); [ ${#groups[@]} -eq 0 ] && groups=(match save chat lobby games packages security)
+groups=("$@"); [ ${#groups[@]} -eq 0 ] && groups=(match save rooms chat lobby games packages security)
 want() { local g; for g in "${groups[@]}"; do [ "$g" = "$1" ] && return 0; done; return 1; }
 SEED=7
 snap() { # DATA PYTHON-EXPRESSION-OVER-d   print a value from the stored snapshot
@@ -351,6 +351,135 @@ if [ -d "$W" ]; then
   stored state "$TMP/waiting.json" "d['table']['strategies'][0]['state'] = {'rs': 'quit', 'plan': {'\$n': 'quit'}}"
   verdict "save: a strategy that cannot use its saved state starts afresh, and the match is played to the end"     $(clean "$TMP/o-state" && has "$TMP/o-state.out" '^app: restore: strategy state not taken, seat=0' && has "$TMP/o-state.out" '^app: match-over id=m-1 ' && echo 0 || echo 1) "$(grep restore "$TMP/o-state.out" | tr '\n' ' ') $(why "$TMP/o-state")"
 fi
+fi
+
+# ---------------------------------------------------------------------------------
+if want rooms; then
+echo "== rooms: the RoomInstance, its match and the room log across a restart"
+out="$("$PSCAT" --read-root "$ROOT" --headless tests/app/rooms_test.ps 2>&1)"
+verdict "rooms: storage that answers late, refuses or fails, on the scripted host ($(printf '%s\n' "$out" | grep -c '^PASS ') checks)" \
+  $(printf '%s\n' "$out" | tail -1 | grep -q '^RESULT: PASS$' && ! printf '%s\n' "$out" | grep -Eq '^FAIL|%%\[ Error' && echo 0 || echo 1) "$(printf '%s\n' "$out" | grep -v '^PASS ' | head -3 | tr '\n' ' ')"
+
+rdb() { # DATA PYTHON [ARG]     runs statements on the database, or prints an expression; for the names see below
+  python3 - "$1/gamingden.db" "$2" "${3:-}" <<'PY'
+import sqlite3, json, sys
+c = sqlite3.connect(sys.argv[1]); arg = sys.argv[3]
+def get(ns, key):
+    r = c.execute("select json from kv where ns=? and key=?", (ns, key)).fetchone(); return r and r[0]
+def put(ns, key, v): c.execute("insert or replace into kv (ns, key, json, at) values (?, ?, ?, 0)", (ns, key, v if isinstance(v, str) else json.dumps(v)))
+def drop(ns): c.execute("delete from kv where ns=?", (ns,))
+snap = json.loads(get('app', 'snapshot') or 'null')
+def inst(room): return json.loads(get('rooms', f'room-{room}-1'))
+def match(room): return inst(room)['active-match']
+def log(room):
+    rows = [json.loads(r[0]) for r in c.execute("select json from logs where log=? order by seq", (f'room:room-{room}-1',))]
+    return [e for r in rows for e in (r['events'] if r['type']['$n'] == 'batch' else [r])]
+def seqs(room): return [e['seq'] for e in log(room)]
+def types(room): return [e['type']['$n'] for e in log(room)]
+try: code = compile(sys.argv[2], 'q', 'eval')
+except SyntaxError: exec(sys.argv[2]); c.commit()
+else: print(eval(code)); c.commit()
+PY
+}
+same() { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1" "want: $3 | got: $2 | ${4:-}"; fi; }   # NAME GOT WANT [DETAIL]
+acts() { grep -hE '^app: v=' "$@" | sed -E 's/ t=[0-9]+$//'; }        # the actions, without tick stamps
+digest() { grep -E "^app: $2 v=" "$1.out" | sed -E "s/^app: $2 //; s/ (room|tick)=.*$//"; }     # OUT save|restore
+from_room() { has "$1.out" '^app: restore: the match of the room goes on'; }
+BOT="--set seat0=bot --set trace=yes"; ticks 1500 > "$TMP/r-half.jsonl"; ticks 9000 > "$TMP/r-rest.jsonl"; ticks 10500 > "$TMP/r-all.jsonl"
+again() { # NAME SAVED [PYTHON [ARG]]      a restart, by a process with another --seed, from an edited copy of a saved data directory
+  keep_copy "$TMP/$2" "$TMP/r-$1"; [ -n "${3:-}" ] && rdb "$TMP/r-$1" "$3" "${4:-}" > /dev/null
+  gd "$TMP/r-$1" script "$TMP/r-rest.jsonl" --seed 99 --data "$TMP/r-$1" $BOT ${room:+--set room=$room} --save-at-end
+}
+for where in den:professor terrace:sophia; do IFS=: read -r room who <<< "$where"
+  D="r-$room-d"; rm -rf "${TMP:?}/$D" "$TMP/r-$room-Ud"
+  gd "$TMP/r-$room-U" script "$TMP/r-all.jsonl" --seed $SEED --data "$TMP/r-$room-Ud" $BOT --set room=$room --set length=1
+  gd "$TMP/r-$room-A" script "$TMP/r-half.jsonl" --seed $SEED --data "$TMP/$D" $BOT --set room=$room --set length=1 --save-at-end
+  saved="$(digest "$TMP/r-$room-A" save)"; over="$(grep '^app: match-over' "$TMP/r-$room-U.out" | sed -E 's/ tick=.*//')"
+  same "rooms: $room: a save keeps the match in the room, as it is in the snapshot" "$(rdb "$TMP/$D" "match('$room') == snap['match'] and len(match('$room')['log']) > 20")" True "$(why "$TMP/r-$room-A")"
+  same "rooms: $room: the seats and members are in the RoomInstance" "$(rdb "$TMP/$D" "(inst('$room')['seating'], inst('$room')['members'], inst('$room')['visits'])")" "({'seat-0': 'user-jerome', 'seat-1': 'char-$who-1'}, ['user-jerome'], 1)"
+  n1="$(rdb "$TMP/$D" "len(log('$room'))")"
+
+  again "$room-B" "$D"; B="$TMP/r-$room-B"
+  same "rooms: $room: after a restart the match goes on to the same end, action for action" "$(clean "$B" && acts "$TMP/r-$room-A.out" "$B.out" | cmp -s - <(acts "$TMP/r-$room-U.out") && ! from_room "$B" && grep '^app: match-over' "$B.out" | sed -E 's/ tick=.*//')" "${over:-an end}" "$(why "$B")"
+  same "rooms: $room: the log went on with increasing /seq, 1 2 3 ... over both processes" "$(rdb "$B" "seqs('$room') == list(range(1, len(log('$room')) + 1)) and len(log('$room')) > $n1 > 20")" True
+  same "rooms: $room: it tells the story: entered, started; entered, resumed, over" "$(rdb "$B" "[t for t in types('$room') if t not in ('game', 'said')]")" "['entered', 'match-started', 'entered', 'match-resumed', 'match-over']"
+  games="[e['event'] for e in log('$room') if e['type']['\$n'] == 'game']"
+  same "rooms: $room: every event of the match is in it once: the same as in an uninterrupted run" "$(rdb "$B" "len($games) > 100 and $games")" "$(rdb "$TMP/r-$room-Ud" "$games")"
+  same "rooms: $room: a match that is over is no longer the room's" "$(rdb "$B" "(match('$room'), inst('$room')['visits'])")" "(None, 2)"
+
+  # the snapshot is lost, refused, or older: the room has the match
+  for c in "missing|c.execute(\"delete from kv where ns='app'\")" "refused|snap['schema'] = 99; put('app', 'snapshot', snap)" "unreadable|put('app', 'snapshot', '{ not json')"; do
+    again "$room-${c%%|*}" "$D" "${c#*|}"; o="$TMP/r-$room-${c%%|*}"
+    verdict "rooms: $room: the snapshot is ${c%%|*}: the match goes on from the room, against $who, to its end" \
+      $(clean "$o" && from_room "$o" && [ -n "$saved" ] && [ "$(digest "$o" restore)" = "$saved" ] && has "$o.out" "^app: restore .* cast=char-$who-1," && has "$o.out" '^app: match-over id=m-1 ' && echo 0 || echo 1) "$(grep -E 'restore|match-' "$o.out" | head -4 | tr '\n' ' ') $(why "$o")"
+  done
+done
+
+room=
+# two saves of one match, 300 ticks apart: the records of one with those of the other
+D="$TMP/r-den-d"; ticks 300 > "$TMP/r-300.jsonl"; keep_copy "$D" "$TMP/r-later"
+gd "$TMP/r-L" script "$TMP/r-300.jsonl" --seed 99 --data "$TMP/r-later" $BOT --save-at-end
+early="$(digest "$TMP/r-den-A" save)"; late="$(digest "$TMP/r-L" save)"
+rdb "$D" "get('app', 'snapshot')" > "$TMP/r-snap-early.json"; rdb "$D" "get('rooms', 'room-den-1')" > "$TMP/r-room-early.json"
+again older r-later "put('app', 'snapshot', open(arg).read())" "$TMP/r-snap-early.json"
+verdict "rooms: the snapshot is older than the room's match: the room's goes on" \
+  $(clean "$TMP/r-older" && from_room "$TMP/r-older" && [ "$early" != "$late" ] && [ "$(digest "$TMP/r-older" restore)" = "$late" ] && echo 0 || echo 1) "early: $early | late: $late | restored: $(digest "$TMP/r-older" restore) $(why "$TMP/r-older")"
+again newer r-later "put('rooms', 'room-den-1', open(arg).read())" "$TMP/r-room-early.json"
+verdict "rooms: the room's match is older than the snapshot: the snapshot goes on, with its table, action for action" \
+  $(clean "$TMP/r-newer" && ! from_room "$TMP/r-newer" && [ "$(digest "$TMP/r-newer" restore)" = "$late" ] && acts "$TMP/r-den-A.out" "$TMP/r-L.out" "$TMP/r-newer.out" | cmp -s - <(acts "$TMP/r-den-U.out") && echo 0 || echo 1) "$(why "$TMP/r-newer")"
+again ended r-den-B "put('rooms', 'room-den-1', open(arg).read())" "$TMP/r-room-early.json"
+verdict "rooms: the snapshot says the room's match is over: a new one starts" \
+  $(clean "$TMP/r-ended" && hasnt "$TMP/r-ended.out" '^app: restore' && has "$TMP/r-ended.out" '^app: match-start id=m-2 ' && echo 0 || echo 1) "$(why "$TMP/r-ended")"
+again broken r-den-d "snap['match']['state'] = {'bogus': 1}; snap['match']['version'] += 1; put('app', 'snapshot', snap)"
+verdict "rooms: the snapshot's match cannot be restored: the room's is tried" \
+  $(has "$TMP/r-broken.out" '^app: restore-failed' && from_room "$TMP/r-broken" && has "$TMP/r-broken.out" '^app: match-over id=m-1 ' && echo 0 || echo 1) "$(why "$TMP/r-broken")"
+again damaged r-den-d "snap['match']['state'] = {'bogus': 1}; put('app', 'snapshot', snap)"
+verdict "rooms: the same when both are at the same point and the snapshot's copy is damaged" \
+  $(has "$TMP/r-damaged.out" '^app: restore-failed' && from_room "$TMP/r-damaged" && [ "$(digest "$TMP/r-damaged" restore)" = "$early" ] && echo 0 || echo 1) "$(why "$TMP/r-damaged")"
+again otheropp r-den-d "i = inst('den'); m = i['active-match']; m['id'] = 'm-2'; m['seats'][1] = 'char-pekoe-1'; m['state'] = {'bogus': 1}; put('rooms', 'room-den-1', i)"
+verdict "rooms: a later room's match, against somebody else, cannot be restored: the snapshot's goes on against its own opponent" \
+  $(has "$TMP/r-otheropp.out" '^app: restore-failed' && has "$TMP/r-otheropp.out" '^app: restore v=.* id=m-1 room=den cast=char-professor-1,char-sophia-1, ' && echo 0 || echo 1) "$(grep '^app: restore' "$TMP/r-otheropp.out" | tr '\n' ' ') $(why "$TMP/r-otheropp")"
+again nonsense r-den-d "c.execute(\"delete from kv where ns='app'\"); i = inst('den'); i['active-match'] = {'id': 'm-1', 'version': 3, 'game': 'backgammon', 'state': {'bogus': 1}, 'log': []}; put('rooms', 'room-den-1', i)"
+verdict "rooms: a room's match that is nonsense is given up, and a new one starts" \
+  $([ $rc -eq 0 ] && has "$TMP/r-nonsense.out" '^app: restore-failed' && has "$TMP/r-nonsense.out" '^app: match-start ' && has "$TMP/r-nonsense.out" '^app: match-over' && echo 0 || echo 1) "$(why "$TMP/r-nonsense")"
+keep_copy "$D" "$TMP/r-fresh"; gd "$TMP/r-fresh" script "$TMP/r-300.jsonl" --seed $SEED --data "$TMP/r-fresh" $BOT --fresh
+verdict "rooms: --fresh is a new start: the room's match is not brought back either" \
+  $(clean "$TMP/r-fresh" && hasnt "$TMP/r-fresh.out" '^app: restore' && has "$TMP/r-fresh.out" '^app: match-start id=m-1 ' && echo 0 || echo 1) "$(why "$TMP/r-fresh")"
+again before r-den-d "drop('rooms'); c.execute('delete from logs')"
+verdict "rooms: a data directory from before rooms were stored: the snapshot loads and goes on action for action, and the room is made" \
+  $(clean "$TMP/r-before" && acts "$TMP/r-den-A.out" "$TMP/r-before.out" | cmp -s - <(acts "$TMP/r-den-U.out") && [ "$(rdb "$TMP/r-before" "(inst('den')['visits'], seqs('den')[0])")" = "(1, 1)" ] && echo 0 || echo 1) "$(why "$TMP/r-before")"
+again roomnew r-den-d "i = inst('den'); i['schema'] = 2; put('rooms', 'room-den-1', i)"
+verdict "rooms: a room of a newer version is refused: the snapshot goes on, and the stored room is left as it was" \
+  $(clean "$TMP/r-roomnew" && has "$TMP/r-roomnew.out" '^room: room-den-1 refused: schema' && has "$TMP/r-roomnew.out" '^app: match-over id=m-1 ' && [ "$(rdb "$TMP/r-roomnew" "(inst('den')['schema'], match('den') is not None, inst('den')['visits'])")" = "(2, True, 1)" ] && echo 0 || echo 1) "$(why "$TMP/r-roomnew")"
+
+# who the opponent was, when only the room knows
+rm -rf "$TMP/r-soph-d"; gd "$TMP/r-soph" script "$TMP/r-half.jsonl" --seed $SEED --data "$TMP/r-soph-d" $BOT --set opponent=pekoe --save-at-end
+again pekoe r-soph-d "c.execute(\"delete from kv where ns='app'\")"
+verdict "rooms: a visiting opponent is seated again from the room's match alone" \
+  $(clean "$TMP/r-pekoe" && from_room "$TMP/r-pekoe" && has "$TMP/r-pekoe.out" '^app: restore .* cast=char-pekoe-1,char-professor-1,char-sophia-1, ' && echo 0 || echo 1) "$(grep '^app: restore' "$TMP/r-pekoe.out" | tr '\n' ' ') $(why "$TMP/r-pekoe")"
+
+# stored characters are never written over by new ones
+chars="{k: json.loads(get('characters', k))['stats']['matches'] for k in ('char-professor-1', 'char-sophia-1')}"
+five="[put('characters', k, dict(json.loads(get('characters', k)), stats={'matches': 5})) for k in ('char-professor-1', 'char-sophia-1')]; c.execute(\"delete from kv where ns='app'\"); drop('rooms');"
+again index r-den-d "$five put('characters', 'index', '{ not json')"
+same "rooms: the index of the characters cannot be read: the opponent's record is read all the same and gains this match, the other's stays" "$(rdb "$TMP/r-index" "$chars")" "{'char-professor-1': 6, 'char-sophia-1': 5}" "$(why "$TMP/r-index")"
+again newerchar r-den-d "$five put('characters', 'char-professor-1', dict(json.loads(get('characters', 'char-professor-1')), schema=2))"
+same "rooms: a character's record of a newer version: a match is played to its end, and the record stays" "$(has "$TMP/r-newerchar.out" '^app: match-over' && rdb "$TMP/r-newerchar" "$chars")" "{'char-professor-1': 5, 'char-sophia-1': 5}" "$(why "$TMP/r-newerchar")"
+
+# from room to room
+rm -rf "$TMP/r-lobby-d"; gd "$TMP/r-lobby" script tests/app/lobby-terrace.jsonl --seed $SEED --data "$TMP/r-lobby-d" --set trace=yes --save-at-end; L="$TMP/r-lobby-d"
+same "rooms: the lobby: the Den was left, without a match, and the Terrace has the new one" \
+  "$(clean "$TMP/r-lobby" && rdb "$L" "([t for t in types('den') if t not in ('game', 'said')], match('den'), inst('den')['seating'], [t for t in types('terrace') if t not in ('game', 'said')], match('terrace')['id'])")" \
+  "(['entered', 'match-started', 'match-abandoned', 'left'], None, {}, ['entered', 'match-started'], 'm-2')" "$(why "$TMP/r-lobby")"
+again back r-lobby-d
+same "rooms: and the Terrace's match goes on after a restart" "$(clean "$TMP/r-back" && has "$TMP/r-back.out" '^app: restore .* id=m-2 room=terrace ' && rdb "$TMP/r-back" "types('terrace').count('match-resumed')")" 1 "$(why "$TMP/r-back")"
+
+# hidden information: dominoes
+rm -rf "$TMP/r-dom-d"; { ticks 60; click 1000 30; typed "Professor any hint for me"; key Return; ticks 900; } > "$TMP/r-dom.jsonl"
+gd "$TMP/r-dom" script "$TMP/r-dom.jsonl" --seed $SEED --data "$TMP/r-dom-d" $BOT --set game=dominoes --save-at-end
+same "rooms: dominoes: only events everybody may see are in the log, and talk during the match is /private" \
+  "$(clean "$TMP/r-dom" && has "$TMP/r-dom.out" '^app: private-event ' && rdb "$TMP/r-dom-d" "(sum(e['type']['\$n'] == 'game' for e in log('den')) > 10, [e for e in log('den') if e['type']['\$n'] == 'game' and e['event'].get('visible', {'\$n': 'all'}) != {'\$n': 'all'}], {e['visibility']['\$n'] for e in log('den') if e['type']['\$n'] == 'said' and e['seq'] > 2}, any(e.get('text') == 'Professor any hint for me' for e in log('den')))")" "(True, [], {'private'}, True)" "$(why "$TMP/r-dom")"
+same "rooms: in backgammon nothing is hidden, and talk is the room's" "$(rdb "$D" "{e['visibility']['\$n'] for e in log('den')}")" "{'room'}"
 fi
 
 # ---------------------------------------------------------------------------------
