@@ -126,15 +126,19 @@ A change to a game package must run the rules suite. Findings: `docs/qa-report.m
 
 What the headless suites cannot show. Run it once on a named machine before a release
 (#46), about 45 minutes with a match to 3. File an issue for each failure, with the item's
-number and the end of the log (`gdhost.log` in the data directory below). It uses its own data directory, so your saved room stays as it is:
+number and the end of the log (`gdhost.log` in the data directory below). It uses its own data directory, so your saved room stays as it is.
+Begin every run of the list with a directory that does not exist yet (here: `run1`):
 
 ```sh
-bash scripts/run.sh --data "$HOME/gamingden-check"
+bash scripts/run.sh --data "$HOME/gamingden-check/run1"
 ```
 
-Use the same command each time an item says "start again". In the log,
-`unfinished-dispatch`, `match-abandoned` or `failed` is a finding, even if nothing was
-visible.
+Use the same command and directory each time an item says "start again". At the end, look
+for errors in the log; a line printed here is a finding, even if nothing was visible:
+
+```sh
+grep -E '[^-]failed|handler-error|unfinished-dispatch|match-abandoned|Error:|panicked' "$HOME/gamingden-check/run1/gdhost.log"
+```
 
 | # | Do this | It passes when | Result |
 |---|---|---|---|
