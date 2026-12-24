@@ -124,13 +124,14 @@ The native operator list was checked the same day: `register_operators` in
 
 ### Private names of vendored libraries
 
-The libraries in `lib/` are not edited, and their public messages do not cover two needs. Both
-uses must be checked again when the pin moves (#23).
+The libraries in `lib/` are not edited, and their public messages do not cover three needs. All
+three uses must be checked again when the pin moves (#23).
 
 | Where | Private names | Why |
 |---|---|---|
 | `free-clock` in `app.ps` | Fields `ticking`, `doing`, `queue`, `dirty` of a `Timeline` (`lib/timeline.ps`) | A budget cut inside a tick leaves the clock refusing every later tick; no message repairs it (#96; the cause is #53) |
 | `bg--outside` and `Match` in `sdk/pkboardgame.ps` | `oop--state`, `oop--classmsgs` (`lib/oop.ps`) | Listeners run outside the match's own scope; `/restore` and `/replay` are class messages |
+| `bg--plain` in `sdk/pkboardgame.ps`, `mem-plain-at` in `sdk/memory.ps` | Keys `oop--isa`, `oop--class` (`lib/oop.ps`) | An object or a class is a dictionary, and must not pass as plain data |
 
 ## Assumptions and tradeoffs
 

@@ -202,7 +202,7 @@ deterministic record. The application logs a game event when it is applied, and 
 onlooker may see it (`/events-for`); `/said` with `/text` for each line spoken aloud,
 `/private` during a match of a game that hides something; and `/match-started
 /match-resumed /match-over /match-abandoned` with `/match` and `/game`; `/match-over` also has
-`/returns`. `/at` is the host's `/now`, which starts again at 0 in each session. After a crash the
+`/returns`. `/at` is the host's `/now`, which starts from 0 again each time the host is started. After a crash the
 match goes on from the last save, so events after that save are in the log twice, under new
 `/seq`.
 
