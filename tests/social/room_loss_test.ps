@@ -80,5 +80,19 @@ r /instance get dup /members get length 1 eq exch /seating get /seat-0 0 gd-get 
 t-clean /r t-enter def r 40 t-burst r rm-save r rm-save h-pump r rm-save h-pump r rm-leave h-pump
 /r t-enter def r rm-save t-quit /r t-enter def r rm-leave h-pump
 den t-numbers 40 t-upto? den t-seqs t-rising? and (5: saves, a new entry and a new process store no event again) check
+
+% ---- found in review
+/big 3900 string def 0 1 3899 { big exch 97 put } for
+t-clean /r t-enter def
+5 { 256 { r << /type /big /text big >> rm-log } repeat r rm-save h-pump } repeat r 3 t-burst r rm-save t-quit
+t-unreadable r 1 t-burst 30 { h-pump t-kernel-tick } repeat
+den t-events length 1 1280 add 3 add 1 add 1 add eq den t-seqs t-rising? and (a log whose last page is over 4 MiB: its end is found all the same) check
+t-clean /r t-enter def r rm-leave h-pump t-restart
+t-kv den-key get /pending [ << /type /old /seq 3 >> << /type /old /seq 4 >> ] put H /h.logs [ ] put
+/r t-enter def r rm-save h-pump
+(events lost: 2) t-logged? t-kv den-key get /pending known not and (waiting events of the first version of this library are reported) check
+H /h.logs [ ] put
+32 { /storage /get << /ns (x) /key (y) >> 5000 { pop } gd-call pop } repeat r rm-save
+(not saved: denied) t-logged? (a save refused in a quit says so at once) check t-quit
 countdictstack 3 eq (dictionary stack clean) check
 h-result

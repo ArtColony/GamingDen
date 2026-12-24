@@ -33,7 +33,8 @@
 %                                       /correlation /deterministic (true only for /game).
 %   rm-log-game   ( room game-event match-id -- )   the same, wrapped as /type /game
 %   rm-events     ( records -- events )  what storage read of a room log returned, as single
-%                                       RoomEvents (opens the /batch records)
+%                                       RoomEvents (opens the /batch records). A record may
+%                                       have 2 MiB and an answer 4: read few at a time
 %
 % The handle, for reading:
 %   /instance   the RoomInstance               /session    << /participant /room /since >>
@@ -81,7 +82,8 @@
 /rm-schema 1 def
 /rm-timeout 5000 def
 /rm-max-seq 1000000000 def        % a larger /seq or hint is not one of ours
-/rm-page 64 def                   % records read by one probe for the end of a log
+/rm-page 64 def                   % records read by one probe for the end of a log; 1 when that
+                                  % fails, as an answer over 4 MiB does (/batch records are large)
 /rm-window 8 def                  % appends in flight (the host allows 32 requests in all)
 /rm-queue-max 256 def             % events waiting; more are dropped and counted
 /rm-event-max 8192 def            % largest event, by rm-size. A full queue is then at most
@@ -440,8 +442,9 @@
       .l /next get null ne { .i /last-seq .l /next get 1 sub .l /queue get length add put } if
       .i .d rm-id .d rm-why-not dup null ne { (not saved: the instance is ) exch gd-str gd-concat rm-say } {
         pop /storage /put << /ns rm-ns /key .d rm-id /value .i >> rm-timeout {
-          dup /ok get { pop } { (not saved: ) exch /error /failed gd-get gd-str gd-concat rm-say } ifelse
-        } gd-call pop
+          dup /ok get 1 index /id get 0 lt or { pop } { (not saved: ) exch /error /failed gd-get gd-str gd-concat rm-say } ifelse
+        } gd-call
+        0 lt { (not saved: denied) rm-say } if         % now: in a quit no answer comes
       } ifelse
     } if
   end
@@ -520,7 +523,7 @@
         /name .n
         /next null                 % the /seq of the next append; null: end not found yet
         /hint .i /last-seq 0 gd-get
-        /probing false /from 0 /low 0 /high null /step 1 /last null
+        /probing false /page rm-page /from 0 /low 0 /high null /step 1 /last null
         /queue [ ] /flying 0
         /retry null                % id of the refused append whose answer sends the queue again
         /dropped 0                 % since the last report
@@ -532,8 +535,13 @@
 } bind def
 
 /rm-log-loaded { % instance --     the log may be in use already, if the room could not be read before
-  2 dict begin
-    /.h 1 index /last-seq 0 gd-get def /.l exch rm-log-state def
+  3 dict begin
+    /.i exch def /.h .i /last-seq 0 gd-get def /.l .i rm-log-state def
+    % the first version of this library kept waiting events here; no application used it
+    .i /pending [ ] gd-get dup type /arraytype eq { length } { pop 0 } ifelse dup 0 gt {
+      .l /lost-before 3 -1 roll (at most; saved by an older version) rm-lost
+    } { pop } ifelse
+    .i /pending undef
     .l /next get null eq { .l /hint get .h lt { .l /hint .h put } if } {
       .l /next get .h le { .l /next .h 1 add put } if
     } ifelse
@@ -606,7 +614,7 @@
     /.l exch def
     .l /next get null eq {
       .l /probing get .l /queue get length 0 eq or not {
-        .l /probing true put .l /low 0 put .l /high null put .l /step 1 put .l /last null put
+        .l /probing true put .l /page rm-page put .l /low 0 put .l /high null put .l /step 1 put .l /last null put
         .l .l /hint get 1 max rm-probe
       } if
     } {
@@ -682,12 +690,13 @@
 
 % Finding the end: storage has no "last record" op, so read a page at a position (positions
 % are 1, 2, 3 ... without gaps). A short page holds the end; a full one moves /low up and
-% the next look is further on; an empty one gives /high, and then halve between them.
+% the next look is further on; an empty one gives /high, and then halve between them. If a
+% page cannot be read, the search goes on with pages of one record, which always fit.
 /rm-probe { % log-state position --
   2 dict begin
     /.p exch def /.l exch def
     .l /from .p put
-    /storage /read << /log .l /name get /from .p /limit rm-page >> rm-timeout [ .l /rm-probed cvx ] cvx
+    /storage /read << /log .l /name get /from .p /limit .l /page get >> rm-timeout [ .l /rm-probed cvx ] cvx
   end gd-call pop
 } bind def
 
@@ -695,16 +704,18 @@
   6 dict begin
     /.l exch def /.e exch def /.next null def /.p .l /from get def
     .e /ok get { .e /payload null gd-get type /arraytype eq } { false } ifelse not {
-      % the events keep waiting (at most rm-queue-max); the next rm-log looks again
-      .l /probing false put
-      .l /name get (: log not readable: ) gd-concat .e /error /failed gd-get gd-str gd-concat rm-say
+      .e /error null gd-get /failed eq .l /page get 1 gt and { .l /page 1 put /.next .p def } {
+        % the events keep waiting (at most rm-queue-max); the next rm-log looks again
+        .l /probing false put
+        .l /name get (: log not readable: ) gd-concat .e /error /failed gd-get gd-str gd-concat rm-say
+      } ifelse
     } {
       /.a .e /payload get def
       .a length 0 gt {
         .l /low .p .a length add 1 sub put
         .l /last .a .a length 1 sub get put
       } { .l /high .p put } ifelse
-      .a length 0 gt .a length rm-page lt and
+      .a length 0 gt .a length .l /page get lt and
       .l /high get null ne { .l /high get .l /low get sub 1 le or } if {
         % found: go on after the newest of position, the last record's /seq and the hint
         .l /low get

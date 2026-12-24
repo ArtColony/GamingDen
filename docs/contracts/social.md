@@ -181,7 +181,8 @@ deterministic record.
 A save appends the events still waiting as one record, `<< /type /batch /seq n /events
 [RoomEvents] ... >>`, where `/seq` is that of its last event and `/visibility` is `/private`,
 whatever the events' own are. A reader opens these records with `rm-events`; `/batch` is
-not a type an event may have. An event is stored once, or its loss is logged; the cases in
+not a type an event may have. Such a record can have 2 MiB, and a `read` whose answer is over
+4 MiB fails, so a reader takes few records at a time. An event is stored once, or its loss is logged; the cases in
 which that is not possible are in the library's header.
 
 Participant: `<< /id (user-jerome) /kind /human|/character|/bot /name (...) >>`. Seats and

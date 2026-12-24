@@ -3,7 +3,8 @@
 % tests. Run it after harness.ps and sdk/room.ps.
 %   - values are copied both ways; append answers its own count; read returns records only
 %   - gd.request refuses what gdhost refuses (runtime contract sections 5 and 6): more than
-%     32 in flight, nesting over 16, a real that is not finite, a procedure, over 4 MiB
+%     32 in flight, nesting over 16, a real that is not finite, a procedure, over 4 MiB;
+%     and a read whose answer is over 4 MiB fails
 %   t-kv t-logs        what is stored: (ns/key) -> value, log name -> [records]
 %   t-down             op -> true: that op fails
 %   t-fault            ( op -- /ok | /fail | /late )   per request; /late: done, but reported failed
@@ -50,7 +51,8 @@
       .op /read eq {
         userdict /t-reads t-reads 1 add put
         /.a .p /log get t-log def /.f .p /from get 1 sub def
-        .id .f .a length ge { [ ] } { .a .f .a length .f sub .p /limit get min 1000 min getinterval t-copy } ifelse h-ok
+        .id .f .a length ge { [ ] } { .a .f .a length .f sub .p /limit get min 1000 min getinterval t-copy } ifelse
+        dup t-taken? { h-ok } { pop /failed h-err } ifelse
       } if
     } ifelse
   end
