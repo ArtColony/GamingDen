@@ -100,7 +100,7 @@ the rules text.
 
 - Remote play: reconnect, duplicate commands, authorisation, visibility (#26).
 - Push-to-talk, and real speech and audio devices (#15). A real model: tried by hand only.
-- The window itself: a person plays a whole match there before a release (#46).
+- The window itself: a person goes through section 7 before a release (#46).
 - A room that loops or raises an error while it loads (#85), and the flood of requests the
   host answers at once (#83): both tried by hand.
 
@@ -121,3 +121,46 @@ request; its `ci-ok` job is the check `main` requires.
 
 A change to `app.ps`, `sdk/kernel.ps` or `sdk/ui.ps` must run integration and security.
 A change to a game package must run the rules suite. Findings: `docs/qa-report.md`.
+
+## 7. Window checklist (for a person)
+
+What the headless suites cannot show. Run it once on a named machine before a release
+(#46), about 45 minutes with a match to 3. File an issue for each failure, with the item's
+number and the end of the log (`gdhost.log` in the data directory below). It uses its own data directory, so your saved room stays as it is.
+Begin every run of the list with a directory that does not exist yet (here: `run1`):
+
+```sh
+bash scripts/run.sh --data "$HOME/gamingden-check/run1"
+```
+
+Use the same command and directory each time an item says "start again". At the end, look
+for errors in the log; a line printed here is a finding, even if nothing was visible:
+
+```sh
+grep -E '[^-]failed|handler-error|unfinished-dispatch|match-abandoned|Error:|panicked' "$HOME/gamingden-check/run1/gdhost.log"
+```
+
+| # | Do this | It passes when | Result |
+|---|---|---|---|
+| W1 | Start with the command above | The Den opens, and a character greets you within a few seconds | |
+| W2 | Roll, then move by clicking a checker and a lit point | Only legal points light up; dice and checkers move smoothly | |
+| W3 | Move by dragging; also drop one on a point that is not lit | The first lands; the second goes back and nothing changes | |
+| W4 | Play one turn by keyboard: Space, Tab, arrows, Return, and U to undo | Each key does what the [play page](../site/play.html) says | |
+| W5 | Offer the cube once, and answer one if it is offered | The stake and the buttons are right | |
+| W6 | Type a question to the Professor while it is his turn | Your line and an answer appear; the game does not wait | |
+| W7 | Listen while a character speaks | You hear the voice and the mouth moves with it | |
+| W8 | Resize the window, make it full screen and go back, in the middle of a turn | The picture stays whole and clicks still land where you point | |
+| W9 | In the middle of the match press Save & exit, then start again | Same position, cube, score and conversation; the greeting is for somebody known | |
+| W10 | Close the window with its close button in the middle of a turn, then start again | As W9 | |
+| W11 | Finish the match | The winner named under the board is right; Games starts another match | |
+| W12 | Games: the Terrace, checkers, any opponent. Play some turns, exit, start again, finish | Capture chains work; the match is restored; the result is right | |
+| W13 | Games: dominoes. Play a hand, exit in the middle of it, start again | You see only your own tiles, before and after the restart | |
+| W14 | Exit. Put `GAMINGDEN_LLM=claude-cli` in front of the command and start again; ask a character about the position | A real answer in character; without one, an authored line after about 12 s, and the game goes on. This sends what you type and the state of the game to the model provider | |
+
+Known and not to be filed again: characters use backgammon wording in other games (#42),
+the lobby does not scroll (#67), a resized window looks soft because it is resampled, and
+voice input was never run (#15).
+
+| Run | Machine and system | Commit | By | Passed | Issues filed |
+|---|---|---|---|---|---|
+| none yet | | | | | |
