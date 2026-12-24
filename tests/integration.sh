@@ -404,8 +404,9 @@ o="$TMP/c-own"; cutrun "$o" board-own "$TMP/t1300.jsonl"
 verdict "cuts: a cut at the end of the board's own animation: the match goes on and no moving piece is left over the board" \
   $(one_cut "$o" board && sameplay "$o" "$TMP/c-ref" 20 && [ "$(probe "$o" left-over)" = 0 ] && echo 0 || echo 1) "$(cutwhy "$o")"
 
-# the match of the issue: another game, with another board and four seats
-for c in none actors-once board-own; do cutrun "$TMP/c-dom-$c" $c "$TMP/t1300.jsonl" --set game=dominoes; done
+# the match of the issue: another game, with another board and four seats. The run without a
+# cut is the last: `clean` reads its exit status, and a run with a cut has status 1
+for c in actors-once board-own none; do cutrun "$TMP/c-dom-$c" $c "$TMP/t1300.jsonl" --set game=dominoes; done
 verdict "cuts: dominoes with one cut on either clock goes on, action for action ($(count "$TMP/c-dom-none.out" '^app: v=') actions)" \
   $(clean "$TMP/c-dom-none" && one_cut "$TMP/c-dom-actors-once" actors && one_cut "$TMP/c-dom-board-own" board && sameplay "$TMP/c-dom-actors-once" "$TMP/c-dom-none" 20 && sameplay "$TMP/c-dom-board-own" "$TMP/c-dom-none" 20 && echo 0 || echo 1) "$(cutwhy "$TMP/c-dom-actors-once") $(cutwhy "$TMP/c-dom-board-own") $(why "$TMP/c-dom-none")"
 
