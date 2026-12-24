@@ -76,6 +76,8 @@ den /seating get dup /seat-0 get (user-jerome) eq exch /seat-1 get (char-profess
 % ---- a snapshot with a match, and storage that does not answer
 /s save def /v version def
 /hold true def s bot process 50 ticks /match app null eq (a snapshot with a match gives the room two seconds) check
+save /s2 exch def s2 /game-id get (backgammon) eq s2 /match get s /match get bg-equal and s2 /table get s /table get bg-equal and
+s2 { snap-usable? } in-app and (closed while it waits: the snapshot is passed on whole) check
 20 ticks version v ge (then the match goes on without the room) check
 60 ticks release 5 ticks save pop
 den /active-match get /version get version eq version v gt and (the late room takes the match that is played) check
@@ -86,6 +88,13 @@ wipe /hold true def null bot process 5 ticks
 (room-den-1) types aload length 2 eq { /left eq exch /entered eq and } { false } ifelse (the room left early was entered and left) check
 (room-terrace-1) types dup 0 get /entered eq exch 1 get /match-started eq and (the other one has the match) check
 /visit app /room get /instance get /id get (room-terrace-1) eq (and is the present one) check
+
+/go { /to exch def { /pick-room to def /pick-opp (sophia) def lobby-play } in-app 3 ticks } def
+wipe /hold true def null bot process 3 ticks (terrace) go (den) go (terrace) go (den) go release 5 ticks save pop
+/den-log (room-den-1) types def
+den-log den-log length 1 sub get /match-started eq den-log { /left ne and } forall den /visits get 1 eq and den /active-match get null ne and
+(to and fro before any room answers: one visit of the Den, not left, with the last match) check
+{ visits-due length 0 eq } in-app (no visit is left waiting) check
 
 wipe null bot process 60 ticks save pop t-kv (app/snapshot) undef
 den /active-match get null ne /hold true def null bot process 5 ticks

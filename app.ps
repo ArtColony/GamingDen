@@ -47,6 +47,8 @@ gdapp begin
 /shown-obs null def /qe-cur null def /qe-before null def /play-seed 0 def /table-live false def
 % The stay in the present room (enter-room): << /room the handle of sdk/room.ps, null until it
 % answers /answered bool /left bool /early [ events that happened before the answer ] >>
+% visits-due: room id -> its visit, for the rooms that have not answered yet.
+/visits-due 8 dict def
 /visit null def /now-ms 0 def /boot-wait 0 def /fresh-start false def
 /nseats 2 def /boot-pending false def /snap null def /in-dispatch false def /strikes 0 def /clean-ticks 0 def /faults-seen 0 def
 
@@ -198,13 +200,20 @@ gdapp begin
   /room gd.damage
   % The room is there to see and to play in from now on. What is stored of it arrives later,
   % or not at all: nothing but the choice of the first match (boot-ready?) waits for it.
-  /visit << /room null /answered false /left false /early [ ] >> def
-  << /room room-id /user user /characters characters /now { gdapp /now-ms get } >>
-  [ visit /room-answered cvx ] cvx app-proc rm-enter
+  visits-due room-id cvn known {
+    % back before it answered: the same visit goes on. Two handles of one room would write
+    % over each other's record.
+    /visit visits-due room-id cvn get def visit /left false put
+  } {
+    /visit << /room null /answered false /left false /early [ ] >> def
+    visits-due room-id cvn visit put
+    << /room room-id /user user /characters characters /now { gdapp /now-ms get } >>
+    [ room-id cvn /room-answered cvx ] cvx app-proc rm-enter
+  } ifelse
 } def
 
-/room-answered { % room-or-null visit --
-  /ra-v exch def /ra-r exch def
+/room-answered { % room-or-null room-id --
+  /ra-v visits-due 2 index get def visits-due exch undef /ra-r exch def
   ra-v /answered true put
   ra-r null ne {
     ra-v /room ra-r put
@@ -1252,7 +1261,8 @@ gdapp begin
   } { (save no-match) log } ifelse
   << /schema schema /user user /room-id room-id /opponent-id opponent-id /match-n match-n
      /characters [ characters { exch pop } forall ]
-     /game-id game-id
+     % a match still waiting for the room (boot-ready?) is passed on with all that belongs to it
+     /game-id boot-pending { snap null eq { null } { snap /game-id null gd-get } ifelse } { game-id } ifelse
      /match boot-pending { snap null eq { null } { snap /match null gd-get } ifelse } { sv-match } ifelse
      /table boot-pending { snap null eq { null } { snap /table null gd-get } ifelse } {
        match null eq ended or { null } { save-table } ifelse } ifelse
