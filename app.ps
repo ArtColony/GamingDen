@@ -841,6 +841,76 @@ gdapp begin
   } ifelse
 } def
 
+% Whose turn it is and who sits where, in words. Seats, sides and the turn are public in every
+% game. What the human can do now is not, where hands are hidden: that nothing can be played is
+% something only its holder knows.
+/seat-title { % seat -- string
+  dup 0 eq { pop user /name get } { chair-name } ifelse
+} def
+/acting-seats { % -- [seats]
+  match null eq { [ ] } {
+    /state match send dup /current game-def send dup /chance eq exch /terminal eq or { pop [ ] } {
+      [ exch /actors game-def send { dup type /integertype ne { pop } if } forall ]
+    } ifelse
+  } ifelse
+} def
+/human-hint { % -- string-or-null      what the board tells the human to do, when it does
+  null
+  queue length 0 eq pres null ne and {
+    /turn-hint /understands? pres send { pop /turn-hint pres send } if
+  } if
+  dup type /stringtype ne { pop null } if
+} def
+% These two read `hides` and `hint` of app-game-context, their only caller.
+/turn-text { % character-seat-or-null -- string      for the prompt
+  8 dict begin
+    /tt-me exch def /tt-acts acting-seats def
+    /tt-sides /meta game-def send /sides [ ] gd-get def
+    [ 0 1 nseats 1 sub {
+        /tt-s exch def
+        (Seat ) tt-s gd-str ( is ) tt-s seat-title
+        tt-s tt-me eq { (, that is you) } { tt-s 0 eq { (, the human player) } { () } ifelse } ifelse
+        tt-sides length tt-s gt { (, with ) tt-sides tt-s get gd-str gd-concat } { () } ifelse
+        (.\n)
+      } for
+      tt-acts length 0 eq { (Nobody has to act at this moment.) } {
+        false tt-acts { 0 eq { pop true } if } forall {
+          (The game is waiting for ) user /name get ( to act, and for nobody else.)
+          hides not {
+            ( What ) user /name get ( can do now:)
+            /tt-seen 8 dict def /tt-sep ( ) def
+            user /id get /legal-for match send {
+              /type get dup tt-seen exch known { pop } {
+                dup tt-seen exch true put tt-sep exch gd-str /tt-sep (, ) def
+              } ifelse
+            } forall (.)
+            hint dup null eq { pop } {
+              ( The line under the board says to ) exch user /name get exch (: ) exch (.) } ifelse
+          } if
+        } {
+          (The game is waiting for )
+          tt-acts 0 get dup tt-me eq { pop (you) } { seat-title } ifelse
+          ( to act. It is not the turn of ) user /name get (.)
+        } ifelse
+      } ifelse
+    ] mem-join
+  end
+} def
+/turn-line { % character-seat-or-null -- string-or-null      the same, said aloud to the human
+  6 dict begin
+    /tl-me exch def /tl-acts acting-seats def
+    tl-acts length 0 eq { null } {
+      false tl-acts { 0 eq { pop true } if } forall {
+        [ (It is your turn, ) user /name get (.)
+          hides { null } { hint } ifelse dup null eq { pop } { ( ) exch (.) } ifelse ] mem-join
+      } {
+        tl-acts 0 get dup tl-me eq { pop (It is my turn. One moment.) } {
+          [ exch (It is the turn of ) exch seat-title (.) ] mem-join } ifelse
+      } ifelse
+    } ifelse
+  end
+} def
+
 % What a character may know and say about the game: built from its own observation. Whatever a
 % character says is said aloud, to the whole room, so in a game that hides something
 % (game-hides?) every character, seated or not, gets the onlooker's view, no recommended move
@@ -848,17 +918,20 @@ gdapp begin
 % words. The moves do not come from here: a strategy sees its own seat's observation.
 /app-game-context { % character-id -- dict-or-null
   match null eq { pop null } {
-    5 dict begin /cid exch def
+    6 dict begin /cid exch def
     /hides game-hides? def
     /cseat cid seat-of-character { } { null } ifelse def
     /cobs hides { null } { cid } ifelse /observe match send def      % null: an onlooker
     /acts /state match send /actors game-def send def
+    /hint { human-hint } attempt not { null } if def
     <<
       /game-name /meta game-def send /name get
       /role cseat null eq { /spectator } { /opponent } ifelse
       /seat cseat
       /description { cobs /describe game-def send } attempt not { () } if
       /your-turn false acts { cseat eq { pop true } if } forall
+      /turn-text { cseat turn-text } attempt not { null } if
+      /turn-line { cseat turn-line } attempt not { null } if
       /evaluate-summary { cobs cseat null eq { 0 } { cseat } ifelse /evaluate game-def send /summary get } attempt not { null } if
       /recommend hides { null } { coach-advice } ifelse
       /hidden-hands hides
@@ -1193,6 +1266,7 @@ gdapp begin
 /app-tick { % n --
   4 min {
     /advance stage send
+    /input where { pop input null ne { ev /check-focus input send } if } if
     % lib/events.ps contains a failing handler (a click that raised) and keeps a record;
     % say so in the log, or a dead button is silent
     /errors ev send dup length faults-seen gt {

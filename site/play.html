@@ -104,7 +104,7 @@ bash scripts/run.sh       # builds if needed and opens the window</code></pre>
           <dt><kbd>D</kbd> · <kbd>T</kbd> · <kbd>P</kbd></dt><dd>Offer the cube · take · drop (pass)</dd>
           <dt><kbd>N</kbd></dt><dd>Next game of the match</dd>
         </dl>
-        <p class="fine">Keys reach the board when the text box does not have the focus. Read from the key handler in <code>games/backgammon/board.ps</code>.</p>
+        <p class="fine">The line under the board says what to do now. Whoever wins the opening roll plays those dice at once, so there is nothing to roll on that turn. Keys reach the board when the text box does not have the focus; an empty box hands <kbd>Tab</kbd>, <kbd>Space</kbd> and the arrows on. Read from the key handler in <code>games/backgammon/board.ps</code>.</p>
       </div>
     </div>
   </div>
@@ -114,7 +114,7 @@ bash scripts/run.sh       # builds if needed and opens the window</code></pre>
   <div class="wrap cols-2">
     <div>
       <h2>Talking to the characters</h2>
-      <p>Click the box under the conversation (<em>Click here and type to talk</em>), type, press <kbd>Return</kbd>. <kbd>Esc</kbd> gives the keyboard back to the board. Address a character by name to choose who answers; otherwise your opponent does.</p>
+      <p>Click the box under the conversation (<em>Click here and type to talk</em>), type, press <kbd>Return</kbd>. Then <kbd>Tab</kbd>, <kbd>Space</kbd> or an arrow key plays on the board again; <kbd>Esc</kbd> gives the keyboard back at any time. Address a character by name to choose who answers; otherwise your opponent does.</p>
       <p>There are three kinds of reply, and the game never waits for any of them:</p>
       <ul>
         <li><strong>Reactions</strong>: a glance at the board, a wince, a nod. Free, instant, always on.</li>

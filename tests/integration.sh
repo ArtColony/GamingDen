@@ -615,6 +615,13 @@ for p in sorted(glob.glob(sys.argv[2] + "/*.txt"), key=lambda p: int(os.path.bas
     rest = "\n".join(l for l in game.split("\n") if not l.startswith(("Line, left to right:", "Hands are hidden in this game", "Dominoes (double-six")))
     if "Hands are hidden in this game" not in game: bad.append("prompt %d: no word about hidden hands" % seen)
     if "recommend_action" in system or re.search(SECRET, rest): bad.append("prompt %d: %s" % (seen, re.search("recommend_action.*|.*(?:%s).*" % SECRET, rest).group(0)))
+    # the turn is public and must be right; what the human can do now is not (#113)
+    now = re.search(r"Seat (\d) is to play", game)
+    waits = re.search(r"The game is waiting for (.*?) to act", game)
+    names = dict(re.findall(r"^Seat (\d) is (.*?)(?:, .*)?\.$", game, re.M))
+    if len(names) != 4: bad.append("prompt %d: seats named: %s" % (seen, names))
+    elif now and (not waits or waits.group(1) not in ("you", names[now.group(1)])): bad.append("prompt %d: seat %s is to play, waiting for %s" % (seen, now.group(1), waits and waits.group(1)))
+    if "can do now" in game or "The line under the board" in game: bad.append("prompt %d: says what the human can do" % seen)
     if "evaluate_position: " in game: turns.append(re.search(r"Seat (\d) is to play", game).group(1))
 if len(turns) != 3: bad.append("%d prompts with an evaluation" % len(turns))
 if "0" not in turns or set(turns) == {"0"}: bad.append("to play at the questions: seats %s, wanted the human's and another" % turns)
@@ -639,6 +646,35 @@ for g in backgammon checkers; do
   verdict "chat: in $g, where nothing is hidden, the same question still gets a move" \
     $(clean "$TMP/coach-$g" && echo "$reply" | grep -Eq '^Professor Quill: Seat 1 .* The move I would pick: [0-9]+[-x/][0-9]' && echo 0 || echo 1) "$reply; $(why "$TMP/coach-$g")"
 done
+
+# whose turn it is (#113) and the keyboard after a message (#114). The human won the opening, so
+# the dice are rolled and the game waits for a move, not for a roll.
+{ ticks 400; ask "how do I roll" 300; ask "Sophia tell me what to do" 300; ask "prof can you move now" 300; key Tab; ticks 5; key Space; ticks 60; } > "$TMP/turn.jsonl"
+gd "$TMP/turn" script "$TMP/turn.jsonl" --seed $SEED --set trace=yes --deny inference
+answer() { grep -A1 -E "^app: say t=[0-9]+ Jerome: $1" "$2" | tail -1 | sed -E 's/^app: say t=[0-9]+ //'; }
+YOURS='^Professor Quill: It is your turn, Jerome\. Play [1-6]-[1-6]: click a ringed checker\.$'
+a1="$(answer "how do I roll" "$TMP/turn.out")"; a2="$(answer "Sophia tell me" "$TMP/turn.out")"; a3="$(answer "prof can you" "$TMP/turn.out")"
+verdict "chat: without a model, \"how do I roll\" and \"can you move now\" are answered with whose turn it is and what to do" \
+  $(clean "$TMP/turn" && echo "$a1" | grep -Eq "$YOURS" && echo "$a3" | grep -Eq "$YOURS" && echo 0 || echo 1) "$a1 | $a3 | $(why "$TMP/turn")"
+verdict "chat: \"tell me what to do\" gets a move" $(echo "$a2" | grep -Eq '^Sophia: .*The move I would pick: ' && echo 0 || echo 1) "$a2"
+verdict "chat: after a message is sent, Tab and Space play on the board without another click" \
+  $([ "$(count "$TMP/turn.out" ' a=move by=0 ')" -eq 1 ] && echo 0 || echo 1) "moves by the human: $(count "$TMP/turn.out" ' a=move by=0 ')"
+rm -rf "$TMP/turn-prompts"; mkdir -p "$TMP/turn-prompts"
+COACH_PROMPTS="$TMP/turn-prompts" PATH="$TMP/coach-bin:$PATH" GAMINGDEN_LLM=claude-cli GAMINGDEN_TTS=none \
+  gd "$TMP/turn-live" script "$TMP/turn.jsonl" --seed $SEED --set trace=yes --live-services --deny speech --deny audio --data "$TMP/turn-live-d" --fresh
+said="$(python3 - "$TMP/turn-prompts" <<'PY'
+import glob, sys
+files, bad = glob.glob(sys.argv[1] + "/*.txt"), []
+for p in files:
+    t = open(p).read()
+    for want in ("Seat 0 is Jerome", ", with the light checkers.", "Seat 1 is Professor Quill", ", with the dark checkers.",
+                 "The game is waiting for Jerome to act, and for nobody else. What Jerome can do now: move."):
+        if want not in t: bad.append("missing: " + want)
+print("; ".join(sorted(set(bad))) or ("ok" if len(files) >= 3 else "%d prompts" % len(files)))
+PY
+)"
+verdict "chat: every prompt says who sits where, with which checkers, and that the game waits for the human's move" \
+  $(clean "$TMP/turn-live" && [ "$said" = ok ] && echo 0 || echo 1) "$said; $(why "$TMP/turn-live")"
 
 for svc in inference speech memory storage audio clock; do
   gd "$TMP/deny-$svc" script tests/app/chat.jsonl --seed $SEED --set trace=yes --deny $svc

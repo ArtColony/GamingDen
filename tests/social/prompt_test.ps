@@ -144,6 +144,22 @@ d (Quill, what is in your hand?) h-say
 sys2 hidden-rule h-contains sys2 (evaluate_position) h-contains not and (hidden hands: the rule is there when nobody asks for advice) check
 300 h-ticks
 
+% whose turn it is: in the prompt with a model, said aloud without one
+sys (Who is at the table) h-contains not (nothing about the turn when the context has nothing) check
+H /h.ctx get (char-quill-1) << /game-name (Backgammon) /role /opponent /seat 1 /description (desc-TURN)
+  /turn-text (Seat 0 is Jerome. The game is waiting for Jerome.) /turn-line (It is your turn, Jerome.) >> put
+d (Quill, how do I roll?) h-say
+/sys2 H /h.last get /inference get /payload get /system get def
+sys2 (Seat 0 is Jerome. The game is waiting for Jerome.) h-contains sys2 (Never say that a move was made) h-contains and (the prompt says who sits where and whose turn it is) check
+300 h-ticks
+H /h.inf-mode /unavailable put
+d (Quill, how do I roll?) h-say 300 h-ticks
+d h-texts dup length 1 sub get (It is your turn, Jerome.) eq (without a model a question about the turn gets the turn) check
+H /h.ctx get (char-quill-1) get /turn-line null put
+d (Quill, whose turn is it?) h-say 300 h-ticks
+d h-texts dup length 1 sub get dup length 0 gt exch (It is your turn, Jerome.) eq not and (and an authored line when the turn is not known) check
+H /h.inf-mode /answer put
+
 % build-prompt for inspection
 (char-quill-1) [ << /text (note-X) >> ] /build-prompt d send /system get (note-X) h-contains (build-prompt shows the payload) check
 (char-nobody) [ ] /build-prompt d send null eq (build-prompt of an unknown character is null) check

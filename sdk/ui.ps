@@ -151,6 +151,8 @@ classend def
 
 % ---- UiInput ---------------------------------------------------------------
 % fields: text, placeholder, focused, on-submit { string -- }, limit
+% While the box is empty, Tab, Space and the arrows are not text: they give the focus back
+% and are posted again, so whatever else listens for keys (a board) gets them.
 /UiInput Canvas << /text () /placeholder (Say something...) /focused false /on-submit null /limit 200 /blink 0 >> classbegin
   /init { self /in << /Name [ /Down /Key ] >> ev-want } def
   /outline { 0 0 w h 10 ui-rrect } def
@@ -174,11 +176,27 @@ classend def
   /blur { % ( events -- )
     null exch /focus exch send /focused false def ui-damage
   } def
+  /check-focus { % ( events -- )     somebody else took the focus: stop showing the cursor
+    focused { /focused exch send self ne { /focused false def ui-damage } if } { pop } ifelse
+  } def
+  /play-key? { % event -- bool
+    text length 0 eq {
+      /Key get dup /Tab eq exch dup /Space eq exch dup /Left eq exch dup /Right eq exch dup /Up eq exch /Down eq
+      or or or or or
+    } { pop false } ifelse
+  } def
+  /hand-back { % event --
+    dup /Events get exch
+    << exch [ /Name /Key /Char /Mods ] { 2 copy known { 2 copy get 3 -1 roll } { pop } ifelse } forall pop >>
+    1 index /blur self send
+    exch /post exch send
+  } def
   /handle { % event -- taken?
     dup /Name get /Down eq {
       /Events get /focus-me self send true
     } {
       focused not { pop false } {
+      dup /play-key? self send { /hand-back self send true } {
         dup /Key get
         dup /Char eq {
           pop dup /Char get
@@ -206,6 +224,7 @@ classend def
             } ifelse
           } ifelse
         } ifelse
+      } ifelse
       } ifelse
     } ifelse
   } def

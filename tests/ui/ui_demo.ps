@@ -19,5 +19,13 @@
 clicked { (PASS click) } { (FAIL click) } ifelse =
 << /Name /Key /Key /Return >> /post ev send /advance screen send
 /sent where { pop sent (Hi !) eq { (PASS submit) } { (FAIL submit) } ifelse } { (FAIL no submit) } ifelse =
+% an empty box hands Tab, Space and the arrows on, once, and lets go of the focus
+/heard 0 def /last-key null def
+/board << /x 0 /y 100 /w 10 /h 10 >> /new Canvas send def board /adopt screen send
+board /b-key << /Name /Key >> { /Key get userdict exch /last-key exch put userdict /heard heard 1 add put true } ev-on
+<< /Name /Key /Key /Tab >> /post ev send 3 { /advance screen send } repeat
+heard 1 eq last-key /Tab eq and { focused } in send not and /focused ev send null eq and
+{ (PASS an empty box hands Tab on) } { (FAIL an empty box hands Tab on) } ifelse =
+ev /focus-me in send
 { /text (typing here) def } in send
 /paint screen send showpage
