@@ -94,7 +94,7 @@ PostScript (`bg-rng-next`), so replays do not depend on the interpreter's `rand`
 An object answering `/choose`: `observation legal context -- action`, where `context` is
 `<< /definition def /seat s /rng-seed n /budget-ms n >>`. `/budget-ms` is a hint
 that a strategy may use to limit its search; only the host's dispatch budget is enforced.
-`bg-play-step` gives 50, `app.ps` gives 300. It returns one of `legal`. It may
+`bg-play-step` gives 50, `app.ps` gives 300. `/choose` returns one of `legal`. It may
 use `/clone` and `/apply` on **its own state built from the observation**
 (`/from-observation` on the definition when the game supports it); it never sees the
 match. A strategy package registers `<< /id /name /games [ids] /levels [...] /make { config -- strategy } >>`.
@@ -163,7 +163,7 @@ Actions:
 |---|---|
 | `<< /type /chance /outcome [d1 d2] >>` | `/opening` (d1 != d2, d1 is seat 0's die; the higher die's seat moves first with both dice) and `/rolling`. |
 | `<< /type /roll >>` | `/roll` phase, by `/turn`. Leads to `/rolling` (chance). |
-| `<< /type /double >>` | `/roll` phase, by `/turn`, cube centred or owned by that seat, not the Crawford game, and winning at the present cube value would not already win the match (the last two do not apply to a money game). Leads to `/double-offered`, opponent to act. |
+| `<< /type /double >>` | `/roll` phase, by `/turn`, cube centred or owned by that seat, not the Crawford game, and a win at the present cube value would not already win the match (the last two do not apply to a money game). Leads to `/double-offered`, opponent to act. |
 | `<< /type /take >>` `<< /type /drop >>` | `/double-offered`, by the opponent. |
 | `<< /type /move /from f /to t /die d >>` | `/move` phase. `f`: index or `/bar`; `t`: index or `/off`. Only steps that begin some **maximal** turn: both dice must be played when possible; if only one can be, the higher when either could; doubles up to four. |
 | `<< /type /undo >>` | `/move` phase with `/steps` not empty. |
@@ -173,7 +173,7 @@ Actions:
 Extra definition messages for backgammon: `/turns` (`state -- [[step ...] ...]`, every
 distinct maximal turn from the current position, deduplicated by resulting position),
 `/turn-results` (`state -- [<< /steps [step ...] /position [28 ints] >> ...]`, the same turns
-with the position each leads to: the 24 points, `/bar` of seats 0 and 1, `/off` of seats 0 and 1),
+with the position each leads to: the 24 of `/board`, then the 2 of `/bar` and the 2 of `/off`),
 `/pips` (`state seat -- n`), `/from-observation` (`observation -- state`; the game has no
 hidden information).
 

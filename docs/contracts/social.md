@@ -1,7 +1,8 @@
 # Social contract v1: personas, characters, actors, director, memory, rooms
 
 Status: normative for GamingDen 0.1. Libraries: `sdk/actor.ps`, `sdk/director.ps`,
-`sdk/memory.ps`, `sdk/characters.ps`, `sdk/room.ps`. All PostScript on `lib/oop.ps`.
+`sdk/memory.ps`, `sdk/characters.ps`, `sdk/room.ps`. All PostScript; `Actor` and
+`Director` are classes on `lib/oop.ps`.
 
 ## 1. Persona package (`personas/<id>/`): the reusable definition
 

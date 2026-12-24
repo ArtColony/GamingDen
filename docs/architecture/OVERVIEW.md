@@ -159,13 +159,15 @@ The human types "why did you double there?" in the conversation input and presse
 3. **Speaker selection:** the policy's `/select-speaker` (or the default) picks the
    addressed character, or the opponent, subject to `/floor` (one speaker) and cooldowns.
 4. **Budget check**, made just before the request of step 7: `/inference-per-minute`,
-   `/inference-in-flight` per actor. If over budget, the director uses an authored `/fallback` line and skips to step 9.
+   `/inference-in-flight` per actor. If over budget, the director
+   uses an authored `/fallback` line and skips to step 9.
    What the human said about themself is written to memory now, whatever becomes of the reply.
 5. The director asks for memories three times, each with `/limit 6`: what the character knows
    about the speaker, what it knows about the words said, and what the two share (the pair
    namespace). It merges the answers to at most six records.
 6. When they have answered, or after about 1.5 s, it cues the actor `/state /thinking` and
-   assembles the prompt in PostScript: persona bio and speech style, role, relationship summary, the recalled records **quoted as data under a
+   assembles the prompt in PostScript: persona bio and speech style, role,
+   relationship summary, the recalled records **quoted as data under a
    heading that says they are notes, not instructions**, the public game description
    (`/describe` of the character's own observation), the last 8 conversation turns and
    the reply rule.

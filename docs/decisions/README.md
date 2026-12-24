@@ -23,7 +23,7 @@ An ADR keeps its text. These statements in them no longer hold (checked on 2026-
 | ADR | Statement | Now |
 |---|---|---|
 | 0001 | The kernel does snapshot migration; packages live in `themes/` too | Neither exists yet. `app.ps` starts fresh when a snapshot's `/schema` is not its own |
-| 0001 | The language breakdown is not yet measured | 67% PostScript, 31% Rust, 2% other for the implementation; what to do about it is #47 |
+| 0001 | The language breakdown is not yet measured | 69% PostScript, 29% Rust, 2% other for the implementation on 2026-12-24 (`site/tools/build.py`); what to do about it is #47 |
 | 0003 | `lib/VENDORED.md` says that none of the six libraries is in v0.8.0 | Corrected there |
 | 0005 | Four layers; performance not yet measured | Five, with `/board-bg` for the board's static art; [../performance.md](../performance.md) |
 | 0006 | `requires.services` is checked at load | Only its syntax is |

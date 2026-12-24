@@ -132,19 +132,19 @@ Keys, defaults and limits:
   an existing memory of the same owner replaces it.
 - `recall`: `/owner` is required, `/limit` default 6, at most 100. Each record gets `/id` and
   `/score`. An empty `/query` ranks by importance and recency.
-- `forget`: `/id`, or `/owner`. With both, the memory must belong to that owner; with `/owner` alone all
-  of that owner's memories go. `list` and `export` need `/owner`.
+- `forget`: `/id`, or `/owner`. With both, the memory must belong to that owner; with
+  `/owner` alone all of that owner's memories go. `list` and `export` need `/owner`.
 - `chat`: at least one message; `/role` is `user` or `assistant`; `/max-tokens` default 300,
   clamped to 1 to 8192. A tool is `<< /name /description /input-schema >>`, a tool call
   `<< /id /name /input >>`.
 - `speak`: `/text` at most 4000 bytes; `/voice` a name or the persona's
   `<< /engine /name /rate >>`, and `/engine` may also stand beside it; `/rate` default 1,
-  clamped to 0.25 to 4. The first part also has `/engine`, the one used. A new utterance of the same
-  `/actor` ends the one before it. An utterance that was ended finishes with
+  clamped to 0.25 to 4. The first part also has `/engine`, the one used. A new utterance of
+  the same `/actor` ends the one before it. An utterance that was ended finishes with
   `<< /done true /stopped true >>`.
 - `play`: plays `assets/sounds/<sound>.wav` of the application root. `/gain` default 1,
-  clamped to 0 to 2. A sound without a file is silent and also answers `true`; there are no sound
-  files in 0.1.
+  clamped to 0 to 2. A sound without a file is silent and also answers `true`; there are no
+  sound files in 0.1.
 
 `debug` exists to test timeout, cancel and backpressure. It is refused, and is not in
 `config /services`, unless the host is started with `--grant debug`.
@@ -197,9 +197,9 @@ and hands each manifest to the app as a dict with name keys and an added `/root`
 `policies/` under the application root, then the user package directory
 (the same five under `~/Library/Application Support/GamingDen/packages/`), mounted read-only.
 When two packages of one kind have the same id, the first in this order is used and the other
-is rejected. Of `[requires]` the host checks `contract` and `pscat`. `packages` and `services` are
-declarations: their syntax is checked, but nothing looks for the packages or holds a package
-to its services. No code loads a `theme` package yet.
+is rejected. Of `[requires]` the host checks `contract` and `pscat`. `packages` and `services`
+are declarations: their syntax is checked, but nothing looks for the packages or holds a
+package to its services. No code loads a `theme` package yet.
 
 Entry files are loaded with `run` inside a wrapper that gives the package a dictionary of
 its own (`gd-load-package` in `sdk/base.ps`); `gd-package` in `sdk/kernel.ps` finds the
@@ -218,8 +218,8 @@ overlays). All layers start damaged.
 
 The host sets interpreter limits per call: 200 M steps and 2 s for a dispatch, 400 M steps
 and 2 s for a paint, 512 MiB interpreter memory. `gd-save` and `gd-unload` have the budget of
-a dispatch. Loading `app.ps` and `gd-init` have 4 G steps and 60 s each. File reads are confined to the
-application root and the user package directory. There is no file write, network or
+a dispatch. Loading `app.ps` and `gd-init` have 4 G steps and 60 s each. File reads are
+confined to the application root and the user package directory. There is no file write, network or
 process operator. Packages share one interpreter, so a package can read another's
 dictionaries: **GamingDen 0.1 runs trusted local packages only.** See
 docs/security.md.
