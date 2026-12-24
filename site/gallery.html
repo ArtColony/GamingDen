@@ -260,6 +260,11 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
 <figcaption><span class="kind actual">actual render</span> <strong>Game over.</strong> The banner for a gammon in the Crawford game.
 <span class="how"><span class="label">Produced by</span> <code>scripts/gallery-board.sh  (pscat --read-root . --png, games/backgammon/tests/board_demo.ps, scene /win)</code></span>
 </figcaption></figure>
+<figure class="shot actual" id="board-win-bar">
+<a href="assets/gallery/board-win-bar.png"><img loading="lazy" src="assets/gallery/board-win-bar.png" alt="The board with two light and two dark checkers on the bar and, beside them, a banner reading Opponent wins, Single game, 1 point." width="1280" height="800"></a>
+<figcaption><span class="kind actual">actual render</span> <strong>Game over with checkers on the bar.</strong> The banner stands to the right of the bar, so it hides no checker.
+<span class="how"><span class="label">Produced by</span> <code>scripts/gallery-board.sh  (pscat --read-root . --png, games/backgammon/tests/board_demo.ps, scene /won-bar)</code></span>
+</figcaption></figure>
 <figure class="shot actual" id="board-seat1">
 <a href="assets/gallery/board-seat1.png"><img loading="lazy" src="assets/gallery/board-seat1.png" alt="The board drawn from the dark checkers&#x27; side." width="1280" height="800"></a>
 <figcaption><span class="kind actual">actual render</span> <strong>From the other seat.</strong> The same presentation with seat 1 as the local player.
@@ -575,7 +580,7 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
     <div>
       <p class="wordmark">GamingDen</p>
       <p>A PostScript game room in the PSCatLabs ecosystem. Development preview; not a stable release.</p>
-      <p class="fine">Built 2026-12-23 from the working tree. Engine <code>pscat</code> 0.8.0 (released crate); films <code>psanim</code> 0.3.0 (released).</p>
+      <p class="fine">Built 2026-12-24 from the working tree. Engine <code>pscat</code> 0.8.0 (released crate); films <code>psanim</code> 0.3.0 (released).</p>
     </div>
     <div>
       <h2>For people</h2>

@@ -4,11 +4,9 @@ Every command runs from the repository root. Run `bash scripts/setup.sh` once fi
 installs the pinned `pscat` 0.8.0 CLI into `.tools/` and builds `gdhost`.
 
 Results are recorded in [STATUS.md](STATUS.md), not here. The "Entry point" column was
-checked against the tree on 2026-12-22: **present** means the file existed on that date;
-**expected, verify** means the command is the agreed entry point but the file was not in
-the tree yet (another workstream owns it). On that date every entry point below was
-present; the application entry (`app.ps`, root `manifest.toml`) and `sdk/room.ps` were
-not, so `bash scripts/run.sh` is **expected, verify**.
+checked against the tree on 2026-12-24: **present** means the file existed on that date.
+`bash tests/run-all.sh` runs the suites of section 1 and the application and security
+suites of section 6; it fails if one of them is missing.
 
 ## 1. Suites
 
@@ -23,7 +21,7 @@ not, so `bash scripts/run.sh` is **expected, verify**.
 | Rules: match | `.tools/bin/pscat --read-root . --headless games/backgammon/tests/test-match.ps` | present | `Match`: who may act, submit errors, keys, forced and drawn chance, log and listeners, snapshot, restore, replay |
 | Rules oracle | `bash tests/oracle/run-diff.sh` | present | Differential test of legal maximal turns against the independent Python oracle over the generated corpus ([tests/oracle/README.md](../tests/oracle/README.md)) |
 | Host | `cd host && cargo test` | present (`host/src/*.rs` unit tests, `host/tests/e2e.rs`) | Lifecycle, snapshot across processes, budgets, read roots, services (capability, backpressure, timeout, cancel), storage, memory, manifests, plain-data codec, layers, headless modes |
-| Social | `bash tests/social/run.sh` (`--bench` adds timing) | present | Character instances, memory records, prompt assembly, the floor, budgets, behaviour when services fail, policy overrides, stand-in characters, rooms and their log (with a seeded random mix of restarts and storage failures); runs on the scripted host `tests/social/harness.ps` |
+| Social | `bash tests/social/run.sh` (`--bench` adds timing) | present | Character instances, memory records, prompt assembly, the floor, budgets, behaviour when services fail, policy overrides, stand-in characters, rooms and their log (with a seeded random mix of restarts and storage failures); runs on the scripted host `tests/social/harness.ps`; also needs a built `gdhost` and `python3` |
 | Actor | `bash tests/actor/run.sh` | present | Determinism for a seed, idle motion, cues, speech and visemes, four actors, personas on actors |
 | Actor benchmark | `bash tests/actor/run.sh --bench` | present | Prints timing; not pass/fail |
 | Personas | `.tools/bin/pscat --read-root . --headless tests/personas/check.ps` | present | Every `personas/<id>/` against social contract section 1 |
@@ -35,18 +33,16 @@ A PostScript suite passes when its output ends with a `PASS` / `RESULT: PASS` li
 contains no `FAIL` line and no PostScript error. The shell wrappers turn that into an
 exit status; a bare `pscat` invocation does not, so read the output.
 
-Run everything that is present:
+Run everything:
 
 ```sh
 bash scripts/setup.sh
-bash tests/run-rules.sh
-bash tests/oracle/run-diff.sh
-bash tests/social/run.sh
-bash tests/actor/run.sh
-.tools/bin/pscat --read-root . --headless tests/personas/check.ps
-.tools/bin/pscat --read-root . --headless tests/sdk/kernel_test.ps
-(cd host && cargo test)
+bash tests/run-all.sh          # --quick skips the host's cargo tests and the oracle
 ```
+
+The host cuts a call that takes more than 2 s of wall time, so on a very busy machine the
+application suites can fail without a defect (#94). Repeat such a failure on an idle
+machine or read the CI run before you look for a cause in the code.
 
 ## 2. Host headless modes (runtime contract section 10)
 
@@ -102,25 +98,26 @@ the rules text.
 
 ## 5. Tests that do not exist yet
 
-Tracked in [roadmap/issues.md](roadmap/issues.md): security tests S2, S5, S13 to S15
-([security.md](security.md) section 6, GD-16); the second storage and memory adapter
-test (GD-21); the end-to-end application script with save and restart (GD-13); the
-performance baseline (GD-17); remote tests (GD-26).
+- Remote play: reconnect, duplicate commands, authorisation, visibility (#26).
+- Push-to-talk, and real speech and audio devices (#15). A real model: tried by hand only.
+- The window itself: a person plays a whole match there before a release (#46).
+- A room that loops or raises an error while it loads (#85), and the flood of requests the
+  host answers at once (#83): both tried by hand.
 
 CI (`.github/workflows/ci.yml`) runs every suite of `tests/run-all.sh` on each pull
 request; its `ci-ok` job is the check `main` requires.
 
-## Added after QA (2026-12-22)
+## 6. Application suites
 
-| Suite | Command | Result on `e809765` |
+| Suite | Command | Notes |
 |---|---|---|
-| Everything | `bash tests/run-all.sh` (`--quick` skips cargo and the oracle) | PASS |
-| Rules, three games and the SDK | `bash tests/run-rules.sh` (includes `games/checkers/tests`, `games/dominoes/tests`) | 18 of 18 files |
-| Application, headless | `bash tests/integration.sh [match save cuts rooms chat lobby games packages security]` (`cuts`, added later and also a part of `save`: a dispatch cut inside a tick of the actors' or the board's clock, planted by `tests/app/cuts.ps` in a scratch copy; `rooms`, added later: the RoomInstance, its match, the room log and the characters across restarts, for the Den and the Terrace, with `tests/app/rooms_test.ps`) | 61 passed, 5 known limitations |
-| Security | `bash tests/security/run.sh [budgets files manifests services prompt gaps snapshot outbound]` | 84 passed, 5 known gaps (`budgets` has since gained `evil-tweenloop`: an animation step that never returns) |
-| Screenshots of the app | `bash tests/app/shots.sh` (into `gallery/app/`) | looked at by hand |
-| Performance | `bash tests/app/perf.sh`, `bash tests/app/perf.sh soak` | `docs/performance.md` |
-| Checkers pictures | `bash games/checkers/tests/gallery.sh` | PASS |
+| Everything | `bash tests/run-all.sh` (`--quick` skips cargo and the oracle; names select suites) | Prints a summary table |
+| Rules, three games and the SDK | `bash tests/run-rules.sh` (includes `games/checkers/tests`, `games/dominoes/tests`) | |
+| Application, headless | `bash tests/integration.sh [match save cuts rooms chat lobby games packages security]` (`cuts`, added later and also a part of `save`: a dispatch cut inside a tick of the actors' or the board's clock, planted by `tests/app/cuts.ps` in a scratch copy; `rooms`, added later: the RoomInstance, its match, the room log and the characters across restarts, for the Den and the Terrace, with `tests/app/rooms_test.ps`) | Known limitations are printed as `KNOWN` and do not fail the run |
+| Security | `bash tests/security/run.sh [budgets files manifests services prompt gaps snapshot outbound]` | `KNOWN` lines are open defects ([security.md](security.md) section 6) |
+| Screenshots of the app | `bash tests/app/shots.sh` (into `gallery/app/`) | Look at them by hand |
+| Performance | `bash tests/app/perf.sh`, `bash tests/app/perf.sh soak` | Results: `docs/performance.md` |
+| Checkers pictures | `bash games/checkers/tests/gallery.sh` | Look at them by hand |
 
 A change to `app.ps`, `sdk/kernel.ps` or `sdk/ui.ps` must run integration and security.
 A change to a game package must run the rules suite. Findings: `docs/qa-report.md`.

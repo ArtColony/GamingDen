@@ -93,14 +93,15 @@ bash tests/run-rules.sh           # every rules test of every game package</code
   <div class="wrap">
     <h2>Test suites</h2>
     <p class="prose">Most of the system is tested without a window: the PostScript suites run under the plain <code>pscat</code> 0.8.0 CLI, and the host has deterministic headless modes in which time advances only with tick events and the services are fakes. The output below is from one recorded run. The official record is on the <a href="status.html#suites">Status page</a>.</p>
-    <figure class="code"><figcaption><span class="kind actual">actual output</span> Run 2026-12-22 19:22 on the working tree, Darwin arm64, pscat 0.8.0 <span class="how"><span class="label">Produced by</span> <code>scripts/build-site.sh --tests</code></span></figcaption><pre tabindex="0" class="tests"><code>$ bash tests/run-rules.sh
-ok    sdk/tests/test-pkboardgame.ps                  PASS 8/8 (71 assertions)
+    <figure class="code"><figcaption><span class="kind actual">actual output</span> Run 2026-12-24 01:10 on the working tree, Darwin arm64, pscat 0.8.0 <span class="how"><span class="label">Produced by</span> <code>scripts/build-site.sh --tests</code></span></figcaption><pre tabindex="0" class="tests"><code>$ bash tests/run-rules.sh
+ok    sdk/tests/test-pkboardgame.ps                  PASS 9/9 (97 assertions)
 ok    games/backgammon/tests/test-cube.ps            PASS 10/10 (115 assertions)
 ok    games/backgammon/tests/test-legal-closure.ps   PASS 5/5 (129 assertions)
 ok    games/backgammon/tests/test-match.ps           PASS 9/9 (115 assertions)
 ok    games/backgammon/tests/test-moves.ps           PASS 19/19 (174 assertions)
 ok    games/backgammon/tests/test-opening.ps         PASS 7/7 (82 assertions)
 ok    games/backgammon/tests/test-playout.ps         PASS 7/7 (2871 assertions)
+ok    games/backgammon/tests/test-result-plate.ps    PASS 7/7 (182 assertions)
 ok    games/checkers/tests/test-board.ps             PASS 9/9 (268 assertions)
 ok    games/checkers/tests/test-match.ps             PASS 5/5 (91 assertions)
 ok    games/checkers/tests/test-perft.ps             PASS 3/3 (16 assertions)
@@ -112,7 +113,7 @@ ok    games/dominoes/tests/test-match.ps             PASS 7/7 (111 assertions)
 ok    games/dominoes/tests/test-play.ps              PASS 9/9 (124 assertions)
 ok    games/dominoes/tests/test-playout.ps           PASS 6/6 (47 assertions)
 ok    games/backgammon/tests/data/positions-sample.ps dump matches the recorded output
-RESULT: PASS (18 of 18)
+RESULT: PASS (19 of 19)
 $ bash tests/oracle/run-diff.sh
 positions compared: 3436 of 3436 expected
 mismatching: 0 (of which same set but order/duplicates differ: 0)
@@ -126,7 +127,7 @@ ok    quartet (20 checks)
 ok    personas (8 checks)
 RESULT: PASS
 $ bash tests/social/run.sh
-ok    characters_test.ps (37 checks)
+ok    characters_test.ps (41 checks)
 ok    memory_test.ps (65 checks)
 ok    prompt_test.ps (41 checks)
 ok    floor_test.ps (39 checks)
@@ -134,15 +135,21 @@ ok    budget_test.ps (23 checks)
 ok    services_test.ps (54 checks)
 ok    policy_test.ps (33 checks)
 ok    integration_test.ps (17 checks)
+ok    room_test.ps (120 checks)
+ok    room_loss_test.ps (16 checks)
+ok    room_random_test.ps (12 checks)
+ok    room_standin_test.ps (9 checks)
+ok    room_character_test.ps (11 checks)
+ok    room_host.sh (26 checks)
 RESULT: PASS
 $ .tools/bin/pscat --read-root . --headless tests/personas/check.ps
 RESULT PASS
 $ .tools/bin/pscat --read-root . --headless tests/sdk/kernel_test.ps
 RESULT: PASS
 $ (cd host &amp;&amp; cargo test)
-test result: ok. 39 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+test result: ok. 41 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.80s
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
-test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.54s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.46s
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s</code></pre></figure>
     <div class="table-wrap" tabindex="0" role="region" aria-label="Test suites">
       <table>
@@ -219,7 +226,7 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
         <ul>
           <li><strong>No way out of the interpreter.</strong> PostScript has no operator for writing files, opening sockets or starting processes. File reads are confined to the application root and the user package directory.</li>
           <li><strong>Budgets.</strong> 200 million steps and 2 seconds per event; 400 million steps and 2 seconds per paint; 512 MiB of memory. A runaway event handler is cut off and the application carries on; a game that loops while painting is not closed, and the host's error screen covers everything, the Games button included. <code>quit</code> in a package still ends the session.</li>
-          <li><strong>Five operators, capability-checked services.</strong> A service that is not granted raises an error; more than 32 requests waiting for a worker are refused, and those time out.</li>
+          <li><strong>Five operators, capability-checked services.</strong> A service that is not granted raises an error; at most 32 requests can be unfinished at a time, and they time out; more are refused.</li>
           <li><strong>Inert data.</strong> Only plain data crosses the boundary or is stored (at most 16 levels deep and 4 MiB). Procedures are refused. Nothing persisted is ever executed.</li>
           <li><strong>Manifest validation</strong> before any package code runs: ids, versions, entry paths, symlinks out of the package.</li>
           <li><strong>Credentials stay in the host.</strong> Provider keys never enter the interpreter, a command line or a log.</li>
@@ -257,7 +264,7 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
     <div>
       <p class="wordmark">GamingDen</p>
       <p>A PostScript game room in the PSCatLabs ecosystem. Development preview; not a stable release.</p>
-      <p class="fine">Built 2026-12-23 from the working tree. Engine <code>pscat</code> 0.8.0 (released crate); films <code>psanim</code> 0.3.0 (released).</p>
+      <p class="fine">Built 2026-12-24 from the working tree. Engine <code>pscat</code> 0.8.0 (released crate); films <code>psanim</code> 0.3.0 (released).</p>
     </div>
     <div>
       <h2>For people</h2>

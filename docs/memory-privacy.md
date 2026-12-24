@@ -63,7 +63,7 @@ Provenance sources written by the SDK today:
 
 | Namespace | Example | Holds | Read by |
 |---|---|---|---|
-| A character's own | `char-professor-1` | What this individual knows: facts about people it met, its match results, its promises. | That character only. |
+| A character's own | `char-professor-1` | What this individual knows: facts about people it met, its match results, its promises. | That character only (by convention, see below). |
 | A pair | `pair:char-professor-1\|user-jerome` | What two participants share: a running joke, a standing bet. The two ids are sorted, so both sides compute the same name (`mem-pair-ns`). | The two of them. |
 | A room | `room:room-den-1` | What everybody present may know: the house rules, last week's tournament. (`mem-room-ns`) | Anyone in that room. |
 
@@ -76,10 +76,11 @@ from **its pair** namespace with the speaker: never from another character's. Tw
 characters in one room do not share what you told one of them unless it was written to
 the pair or room namespace. In 0.1 nothing is written to a room namespace by the SDK.
 
-The host enforces access by namespace prefix: an app session may read the namespaces
-granted to the room it is running (its residents, their pairs with its members, the room
-itself). In 0.1 the application is one trusted principal (runtime contract section 9), so
-this is a guard against mistakes, not a security boundary between packages.
+"Read by" is what the SDK does, not what the host enforces. The host can refuse a request
+for a namespace outside a list of granted prefixes, but in 0.1 `gdhost` grants every
+namespace: the application is one trusted principal (runtime contract section 9), and any
+package running in it can read or delete any character's memories. Granting only what the
+room needs (its residents, their pairs with its members, the room itself) is #75.
 
 Relationship numbers (familiarity, warmth, matches, wins, losses, last seen) are not
 memory records: they are part of the CharacterInstance (`sdk/characters.ps`, storage

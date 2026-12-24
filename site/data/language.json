@@ -2,32 +2,32 @@
  "cuts": [
   {
    "lines": {
-    "Configuration": 321,
-    "PostScript": 11677,
-    "Rust": 5421
+    "Configuration": 322,
+    "PostScript": 12900,
+    "Rust": 5494
    },
    "name": "Implementation",
    "what": "app.ps, sdk/, the packages (games, personas, rooms, policies, GamingDen's own cast/), host/src, manifests; no tests"
   },
   {
    "lines": {
-    "Configuration": 746,
-    "PostScript": 22398,
-    "Python": 717,
-    "Rust": 5944,
-    "Shell": 1399
+    "Configuration": 786,
+    "PostScript": 24980,
+    "Python": 1049,
+    "Rust": 6358,
+    "Shell": 1899
    },
    "name": "Implementation and tests",
    "what": "the above plus tests/, package tests, host/tests, the Python rules oracle and scripts/"
   },
   {
    "lines": {
-    "Configuration": 945,
-    "HTML/CSS/JS": 1293,
-    "PostScript": 23274,
-    "Python": 1224,
-    "Rust": 5944,
-    "Shell": 1639
+    "Configuration": 985,
+    "HTML/CSS/JS": 1292,
+    "PostScript": 25856,
+    "Python": 1556,
+    "Rust": 6358,
+    "Shell": 2139
    },
    "name": "Everything GamingDen wrote",
    "what": "the above plus this site's sources, the film sources and their scripts"
@@ -36,19 +36,19 @@
  "games": {
   "backgammon": {
    "Configuration": 22,
-   "PostScript": 2017,
-   "PostScript (tests)": 1610,
+   "PostScript": 2037,
+   "PostScript (tests)": 1802,
    "Shell (tests)": 10
   },
   "checkers": {
    "Configuration": 22,
-   "PostScript": 1536,
+   "PostScript": 1544,
    "PostScript (tests)": 1480,
    "Shell (tests)": 59
   },
   "dominoes": {
    "Configuration": 22,
-   "PostScript": 1565,
+   "PostScript": 1570,
    "PostScript (tests)": 1393
   }
  },
