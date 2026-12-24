@@ -21,6 +21,14 @@
       room /residents get 0 get dup (user-jerome) true ch-note-match ch-save
       1 1 100 { /n exch def room << /type /move /n n >> (m-1) rm-log-game } for
     } if
+    args /sophia (no) gd-get (plays) eq {
+      room /residents get 1 get dup (user-jerome) true ch-note-match dup ch-save
+      [ (sophia stand-in=) 2 index ch-stand-in? ( matches=) 4 index /stats get /matches get ] say pop
+    } if
+    args /inf (no) gd-get (yes) eq {
+      room << /type /inf /v 1e300 1e300 mul >> rm-log room << /type /after >> rm-log
+      room << /id (m-1) /v 1e300 1e300 mul >> rm-set-match room /seat-0 /user-jerome rm-seat
+    } if
     % the deepest and largest things the library lets through must be taken by the host too
     args /limits (no) gd-get (yes) eq {
       room << /type /deep /data 1 10 { << /d 3 -1 roll >> } repeat >> rm-log
@@ -42,7 +50,9 @@
 } def
 /gd-paint { } def
 /gd-save { % -- dict       what the application does at a quit
-  args /burst (no) gd-get (yes) eq { 100 { room << /type /late /text 3900 string dup 0 1 3899 { 97 put dup } for pop >> rm-log } repeat } if
+  args /burst (no) gd-get (yes) eq {
+    1 1 100 { 50 eq { room << /type /late /data 1 10 { << /d 3 -1 roll >> } repeat >> rm-log } { room << /type /late /text 3900 string dup 0 1 3899 { 97 put dup } for pop >> rm-log } ifelse } for
+  } if
   room null ne { room << /type /said /text (good night) >> rm-log room rm-save } if
   [ (alive at ) now-ms ( ms) ] say
   << /schema 1 >>

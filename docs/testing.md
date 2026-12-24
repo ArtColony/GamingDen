@@ -23,7 +23,7 @@ not, so `bash scripts/run.sh` is **expected, verify**.
 | Rules: match | `.tools/bin/pscat --read-root . --headless games/backgammon/tests/test-match.ps` | present | `Match`: who may act, submit errors, keys, forced and drawn chance, log and listeners, snapshot, restore, replay |
 | Rules oracle | `bash tests/oracle/run-diff.sh` | present | Differential test of legal maximal turns against the independent Python oracle over the generated corpus ([tests/oracle/README.md](../tests/oracle/README.md)) |
 | Host | `cd host && cargo test` | present (`host/src/*.rs` unit tests, `host/tests/e2e.rs`) | Lifecycle, snapshot across processes, budgets, read roots, services (capability, backpressure, timeout, cancel), storage, memory, manifests, plain-data codec, layers, headless modes |
-| Social | `bash tests/social/run.sh` (`--bench` adds timing) | present | Character instances, memory records, prompt assembly, the floor, budgets, behaviour when services fail, policy overrides; runs on the scripted host `tests/social/harness.ps` |
+| Social | `bash tests/social/run.sh` (`--bench` adds timing) | present | Character instances, memory records, prompt assembly, the floor, budgets, behaviour when services fail, policy overrides, rooms and their log (with a seeded random mix of restarts and storage failures); runs on the scripted host `tests/social/harness.ps` |
 | Actor | `bash tests/actor/run.sh` | present | Determinism for a seed, idle motion, cues, speech and visemes, four actors, personas on actors |
 | Actor benchmark | `bash tests/actor/run.sh --bench` | present | Prints timing; not pass/fail |
 | Personas | `.tools/bin/pscat --read-root . --headless tests/personas/check.ps` | present | Every `personas/<id>/` against social contract section 1 |
@@ -93,7 +93,7 @@ the rules text.
 | `games/backgammon/rules.ps`, `sdk/pkboardgame.ps` | `bash tests/run-rules.sh` and the oracle differential |
 | `games/backgammon/board.ps`, `themes.ps` | `bash scripts/gallery-board.sh` and look at the result |
 | `sdk/actor.ps`, `cast/` | `bash tests/actor/run.sh` |
-| `sdk/director.ps`, `sdk/memory.ps`, `sdk/characters.ps`, `policies/` | `bash tests/social/run.sh` |
+| `sdk/director.ps`, `sdk/memory.ps`, `sdk/characters.ps`, `sdk/room.ps`, `policies/` | `bash tests/social/run.sh` |
 | `personas/` | The personas check and `bash tests/actor/run.sh` |
 | `sdk/base.ps`, `sdk/kernel.ps` | The kernel test, then everything (all suites load them) |
 | `host/` | `cd host && cargo test` |

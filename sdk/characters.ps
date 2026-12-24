@@ -12,7 +12,11 @@
 %                   persona name unless the user named the character). Keeps /id,
 %                   /memory-ns, /relationships, /stats, /created. Same dict returned.
 %   ch-save         ( instance -- )             storage ns (characters), key = id;
-%                                               also keeps the id list under key (index)
+%                                               also keeps the id list under key (index).
+%                                               A stand-in is not saved; that is logged
+%   ch-stand-in?    ( instance -- bool )        see "Stand-ins"
+%   ch-replace      ( instance -- )             make a stand-in the real one and save it, over
+%                                               whatever is stored
 %   ch-load-all     ( proc -- )                 proc: ( instances -- ), called once,
 %                                               later, from a service event; [ ] on error
 %   ch-rel          ( instance other-id -- reldict )   the live dict, made with defaults
@@ -21,6 +25,12 @@
 %   ch-rel-summary  ( instance other-id other-name -- string )  one to four short
 %                                               sentences in the second person, for prompts
 %   ch-known?       ( instance other-id -- bool )      met before (for greet-new/known)
+%
+% Stand-ins. When the stored record of an id could not be read or used in this session,
+% ch-new and ch-new-n make an instance with /stand-in true under that id. It works like any
+% other, and the mark goes with it into snapshots, but ch-save leaves the stored record
+% alone. The record is known to be unread after ch-load-all (sdk/characters.ps) or rm-enter
+% (sdk/room.ps) failed on it, until one of them reads it.
 %
 % Relationship numbers stay in 0..1. Familiarity only grows, towards 1, by a share of
 % what is left: +5% of the remainder per visit, +15% per match. Warmth starts at 0.3 and
@@ -31,6 +41,10 @@
 /ch-ns (characters) def
 /ch-index-key (index) def
 /ch-known-ids 16 dict def          % ids this session has saved or loaded (index union)
+
+/ch-unread 16 dict def             % ids whose stored record could not be read or used
+
+/ch-stand-in? { /stand-in false gd-get true eq } bind def
 
 /ch-clamp01 { dup 0 lt { pop 0.0 } if dup 1 gt { pop 1.0 } if } bind def
 
@@ -56,6 +70,7 @@
     >>
     dup /stats 4 -1 roll put
     dup /relationships 4 -1 roll put
+    ch-unread .id known { dup /stand-in true put } if
   end
 } bind def
 
@@ -200,14 +215,22 @@
   } { ch-log-error } ifelse
 } bind def
 
+/ch-replace { % instance --
+  dup /stand-in undef ch-unread 1 index /id get undef ch-save
+} bind def
+
 /ch-save { % instance --
   dup type /dicttype ne { pop (characters: ch-save needs an instance) gd.log } {
+  dup ch-stand-in? {
+    (characters: ) exch /id get gd-concat ( is a stand-in, not saved) gd-concat gd.log
+  } {
     ch-normalise
     dup /id get ch-known-ids exch true put
     1 dict begin /.i exch def
       /storage /put << /ns ch-ns /key .i /id get /value .i >> 5000 { ch-log-error }
     end gd-call pop
     /storage /get << /ns ch-ns /key ch-index-key >> 5000 { ch-index-merge } gd-call pop
+  } ifelse
   } ifelse
 } bind def
 
@@ -222,10 +245,14 @@
 
 /ch-load-one { % event ctx i --
   3 -1 roll
+  2 index /ids get 2 index get ch-unread exch true put      % until it proves readable
   dup /ok get {
     /payload null gd-get dup type /dicttype eq {
-      dup /id known { ch-normalise dup /id get ch-known-ids exch true put } { pop null } ifelse
-    } { pop null } ifelse
+      dup /id known { ch-normalise dup /stand-in undef dup /id get dup ch-known-ids exch true put ch-unread exch undef } { pop null } ifelse
+    } {
+      null eq { ch-unread 2 index /ids get 2 index get undef } if      % nothing is stored
+      null
+    } ifelse
   } { ch-log-error null } ifelse
   % ctx i value
   2 index /slots get 3 1 roll put
@@ -242,6 +269,7 @@
     } { ch-log-error [ ] } ifelse
     /.ids exch def
     .ids length 0 eq { .c end ch-load-finish } {
+      .c /ids .ids put
       .c /slots .ids length array put
       .c /left .ids length put
       [ 0 1 .ids length 1 sub {

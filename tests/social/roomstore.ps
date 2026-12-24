@@ -1,0 +1,118 @@
+%!PS
+% tests/social/roomstore.ps: the harness's storage as strict as the real host, for the room
+% tests. Run it after harness.ps and sdk/room.ps.
+%   - values are copied both ways; append answers its own count; read returns records only
+%   - gd.request refuses what gdhost refuses (runtime contract sections 5 and 6): more than
+%     32 in flight, nesting over 16, a real that is not finite, a procedure, over 4 MiB
+%   t-kv t-logs        what is stored: (ns/key) -> value, log name -> [records]
+%   t-down             op -> true: that op fails
+%   t-fault            ( op -- /ok | /fail | /late )   per request; /late: done, but reported failed
+%   t-late             events stored by appends that were reported as failed
+%   t-silent           events whose append failed in a t-quit or t-crash, where nobody hears it;
+%   t-silent-end       how many of them are after the last one that was stored
+%   t-refuse           true: every request is refused
+%   t-restart          what a new process forgets, and answers that will never come
+%   t-quit             the host's quit: what was requested is done, no answer is delivered
+%   t-crash            ( n -- )   the first n waiting requests are done, the rest never
+%   t-events           ( log -- [RoomEvents] )   batches opened; t-seqs ( log -- [seq] )
+/t-kv 32 dict def /t-logs 8 dict def /t-down 4 dict def /t-reads 0 def /t-refuse false def
+/t-fault { pop /ok } def /t-late 0 def /t-silent 0 def /t-silent-end 0 def /t-ending false def
+/t-add { userdict 3 1 roll 1 index userdict exch get add put } def                 % name n --
+/t-in { dup /type null gd-get /batch eq { /events get length } { pop 1 } ifelse } def      % record -- n
+/t-copy { % any -- any'
+  dup type dup /dicttype eq { pop dup length 1 add dict exch { t-copy 2 index 3 1 roll put } forall } {
+    /arraytype eq { [ exch { t-copy } forall ] } if } ifelse
+} def
+/t-log { t-logs exch 2 copy known { get } { pop pop [ ] } ifelse } def
+/t-do { % request --        the write a /late answer hides
+  8 dict begin
+    /.r exch def /.p .r /payload get def /.op .r /op get def
+    .op /put eq { t-kv [ .p /ns get (/) .p /key get ] mem-join .p /value get t-copy put } if
+    .op /append eq { t-logs .p /log get [ .p /log get t-log aload pop .p /record get t-copy ] put } if
+  end
+} def
+/t-storage { % request id --
+  8 dict begin
+    /.id exch def /.r exch def /.p .r /payload get def /.op .r /op get def
+    /.how t-down .op known { /fail } { .op t-fault } ifelse def
+    .op /append eq {
+      .how /late eq t-ending not and { /t-late .p /record get t-in t-add } if
+      t-ending {
+        .how /fail eq { /t-silent /t-silent-end } { userdict /t-silent-end 0 put } ifelse
+        .how /fail eq { .p /record get t-in t-add .p /record get t-in t-add } if
+      } if
+    } if
+    .how /ok ne { .how /late eq { .r t-do .id /timeout h-err } { .id /failed h-err } ifelse } {
+      .r t-do
+      .op /put eq { .id true h-ok } if
+      .op /get eq { .id t-kv [ .p /ns get (/) .p /key get ] mem-join null gd-get t-copy h-ok } if
+      .op /append eq { .id .p /log get t-log length h-ok } if
+      .op /read eq {
+        userdict /t-reads t-reads 1 add put
+        /.a .p /log get t-log def /.f .p /from get 1 sub def
+        .id .f .a length ge { [ ] } { .a .f .a length .f sub .p /limit get min 1000 min getinterval t-copy } ifelse h-ok
+      } if
+    } ifelse
+  end
+} def
+h-responders /storage { t-storage } put
+
+/t-bytes { % value depth -- n     encoded size; stops at what the host refuses
+  1 index type
+  dup /arraytype eq {
+    pop dup 16 ge 2 index xcheck or { stop } if
+    2 3 -1 roll { 2 index 1 add t-bytes add 1 add } forall exch pop
+  } {
+    dup /dicttype eq {
+      pop dup 16 ge { stop } if
+      2 3 -1 roll { 3 index 1 add t-bytes exch gd-str length add 4 add add } forall exch pop
+    } {
+      exch pop
+      dup /stringtype eq { pop 2 exch { dup 32 lt { pop 6 } { dup 34 eq exch 92 eq or { 2 } { 1 } ifelse } ifelse add } forall } {
+        dup /nametype eq { pop dup xcheck { stop } if gd-str length 9 add } {
+          dup /realtype eq { pop dup sub 0 ne { stop } if 20 } {
+            dup /integertype eq 1 index /booleantype eq or exch /nulltype eq or not { stop } if pop 12
+          } ifelse
+        } ifelse
+      } ifelse
+    } ifelse
+  } ifelse
+} def
+/t-taken? { % request -- bool
+  1 dict begin count /.n exch def
+    { 0 t-bytes } stopped { count .n 1 sub sub { pop } repeat false } { 4194304 le } ifelse
+  end
+} def
+/t-request /gd.request load def
+/gd.request {
+  t-refuse H /h.q get length H /h.out get length add 32 ge or { stop } if
+  dup t-taken? not { stop } if
+  t-request
+} def
+
+/t-restart { % --
+  H /h.q [ ] put H /h.out [ ] put
+  gd-k /calls 64 dict put gd-k /answered gd-k /refused get put
+  [ rm-logs rm-characters rm-by-id /ch-unread where { /ch-unread get } if ] { dup { pop 1 index exch undef } forall pop } forall
+} def
+/t-crash { % n --
+  userdict /t-silent 0 put userdict /t-silent-end 0 put userdict /t-ending true put
+  H /h.q get dup length 3 -1 roll min 0 exch getinterval
+  { aload pop dup /service get /storage eq { exch t-storage } { pop pop } ifelse } forall
+  userdict /t-ending false put
+  t-restart
+} def
+/t-quit { 1000 t-crash } def
+/t-kernel-tick { << /Name /Tick /now 0 /ticks 1 >> gd-kernel-dispatch h-pump } def
+
+/t-events { % log -- [events]
+  t-log [ exch { dup /type null gd-get /batch eq { /events get aload pop } if } forall ]
+} def
+/t-seqs { t-events [ exch { /seq get } forall ] } def
+/t-rising? { true exch 0 exch { 2 copy ge { 3 -1 roll pop false 3 1 roll } if exch pop } forall pop } def
+/t-count { % log type -- n
+  0 3 -1 roll t-events { /type get 2 index eq { 1 add } if } forall exch pop
+} def
+/t-logged? { % text -- bool
+  false H /h.logs get { 2 index h-contains or } forall exch pop
+} def

@@ -59,6 +59,10 @@ Plain data, stored under storage ns `characters`, key = instance id:
 A persona upgrade keeps the instance; `sdk/characters.ps` migrates on `/persona-version`
 change by re-reading the definition (identity, memories and relationships are untouched).
 
+Stand-in: when the stored record of an id could not be read or used, the instance made in its
+place has `/stand-in true` (`ch-stand-in?`). `ch-save` does not store it, so the record is not
+written over; `ch-replace` makes it the real one and does. A stored record has no such key.
+
 ## 3. Actor (live embodiment): class `Actor` in `sdk/actor.ps`
 
 One per character present in a room. Independent animation state, voice and cancellation.
@@ -148,16 +152,18 @@ RoomInstance (plain data, storage ns `rooms`, key = its id `(room-<definition>-1
 `/schema /id /definition /definition-version /name /members [participant ids] /permissions
 << id [/play /chat /admin] >> /residents [character ids] /installed-games [ids] /theme
 /active-match (what `Match /snapshot` returns, or null) /seating << seat participant-id >>
-/spectators [ids] /history [<< /at /what ... >>] /visits n /last-seq n /pending [RoomEvents]`. `/last-seq` is a
-hint of where the room log ends; the log itself decides. `/pending` holds the events that
-were waiting to be appended at the save; the next session appends those whose `/seq` is
-past the end of the log.
+/spectators [ids] /history [<< /at /what ... >>] /visits n /last-seq n`. `/last-seq` is the
+last `/seq` given out at the save. It is a hint of where the room log ends; the log itself
+decides, and when it ends earlier, events were lost and the library logs how many. Participant
+ids are strings; the library takes names too and converts them.
 
 Entering loads the instance, or creates it from the manifest when none is stored. A stored
 instance of the wrong shape or of a newer `/schema` is refused: the caller gets a working
 room for the session, and the stored one is not written over unless the caller asks for
 that. The same holds when storage cannot be read. Residents are CharacterInstances
-(section 2): the live one is reused, else the stored one is loaded, else one is made. When
+(section 2): the live one is reused, else the stored one is loaded, else one is made: a
+stand-in if there is a record that could not be read or used. Each entry reads a stand-in's
+record again, and on success the same dictionary becomes the real character. When
 `/definition-version` changes, the package's new games and residents are added and nothing
 is taken away.
 
@@ -168,7 +174,13 @@ RoomEvent: `<< /seq n /room id /at ms /actor participant-id-or-null /type name /
 /room|/private /correlation id-or-null /deterministic bool ... >>` appended to storage log
 `room:<id>`, the instance's id (`room:room-den-1`). `/seq` is in the record, because storage `read` returns records only.
 It always increases, across restarts too; a failed append may leave a gap. One process at a
-time writes a room log. GameEvents are wrapped (`/type /game`, `/event`, `/match`). Social
+time writes a room log.
+
+A save appends the events still waiting as one record, `<< /type /batch /seq n /events
+[RoomEvents] ... >>`, where `/seq` is that of its last event and `/visibility` is `/private`,
+whatever the events' own are. A reader opens these records with `rm-events`; `/batch` is
+not a type an event may have. An event is stored once, or its loss is logged; the cases in
+which that is not possible are in the library's header. GameEvents are wrapped (`/type /game`, `/event`, `/match`). Social
 events (speech text, entries) are marked `/deterministic false`; game log entries are the
 deterministic record.
 

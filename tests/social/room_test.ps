@@ -2,46 +2,8 @@
 % sdk/room.ps on the scripted host: load or create, refusal, residents, the log's /seq.
 (tests/social/harness.ps) run
 (sdk/room.ps) run
+(tests/social/roomstore.ps) run
 H /h.quiet-log true put
-
-% ---- a storage responder that behaves as the host's store: values are copied both ways,
-% append answers its own count, read returns records only and at most 1000 of them
-/t-copy { % any -- any'
-  dup type dup /dicttype eq { pop dup length 1 add dict exch { t-copy 2 index 3 1 roll put } forall } {
-    /arraytype eq { [ exch { t-copy } forall ] } if } ifelse
-} def
-/t-kv 32 dict def /t-logs 8 dict def /t-down 4 dict def /t-reads 0 def
-/t-log { t-logs exch 2 copy known { get } { pop pop [ ] } ifelse } def
-/t-storage { % request id --
-  8 dict begin
-    /.id exch def /.r exch def /.p .r /payload get def /.op .r /op get def
-    t-down .op known { .id /failed h-err } {
-      .op /put eq { t-kv [ .p /ns get (/) .p /key get ] mem-join .p /value get t-copy put .id true h-ok } if
-      .op /get eq { .id t-kv [ .p /ns get (/) .p /key get ] mem-join null gd-get t-copy h-ok } if
-      .op /append eq {
-        t-logs .p /log get [ .p /log get t-log aload pop .p /record get t-copy ] put
-        .id .p /log get t-log length h-ok
-      } if
-      .op /read eq {
-        userdict /t-reads t-reads 1 add put
-        /.a .p /log get t-log def /.f .p /from get 1 sub def
-        .id .f .a length ge { [ ] } { .a .f .a length .f sub .p /limit get min 1000 min getinterval t-copy } ifelse h-ok
-      } if
-    } ifelse
-  end
-} def
-h-responders /storage { t-storage } put
-
-/t-restart { % --     what a new process forgets
-  rm-logs { pop rm-logs exch undef } forall
-  rm-characters { pop rm-characters exch undef } forall
-  /rm-by-id where { pop rm-by-id { pop rm-by-id exch undef } forall } if
-} def
-/t-seqs { t-log [ exch { /seq get } forall ] } def              % log -- [seq]
-/t-rising? { true exch 0 exch { 2 copy ge { 3 -1 roll pop false 3 1 roll } if exch pop } forall pop } def
-/t-logged? { % text -- bool
-  false H /h.logs get { 2 index h-contains or } forall exch pop
-} def
 
 /man-den << /id (den) /kind (room) /version (0.1.0) /name (The Den) /root (tests/social/none/)
   /room << /residents [ (professor) (sophia) ] /games [ (backgammon) ] /theme (walnut) >> >> def
@@ -95,8 +57,9 @@ i /seating get length 1 eq i /spectators get length 1 eq and (one place for a pa
 r /seat-0 null rm-seat i /seating get length 0 eq (null vacates a seat) check
 r /seat-0 (user-jerome) rm-seat
 /snap << /schema 1 /id (m-1) /game (backgammon) /state << /points [ 1 2 3 ] >> /log [ ] >> def
-r snap rm-set-match r rm-match snap eq (the active match) check
-r << /bad { 1 } >> rm-set-match r rm-match snap eq (a snapshot that is not plain data is refused) check
+r snap rm-set-match r rm-match /id get (m-1) eq (the active match) check
+r << /bad { 1 } >> rm-set-match r rm-match /id get (m-1) eq (a snapshot that is not plain data is refused) check
+/m2 << /v [ 1 ] >> def r m2 rm-set-match m2 /v get 0 9 put r rm-match /v get 0 get 1 eq (the match is a copy) check r snap rm-set-match
 r << /what /match-started /match (m-1) >> rm-history
 120 { r << /what /filler >> rm-history } repeat
 i /history get dup length 100 eq exch 99 get /at get 5000 eq and (history is stamped and bounded) check
@@ -153,8 +116,8 @@ i /residents get length 2 eq (known residents are not doubled) check
   2 dict begin /.h exch def /.n exch def
     t-restart userdict /t-reads 0 put
     t-logs (room:room-bare-1) [ 1 1 .n { /.i exch def << /type /x /seq .i >> } for ] put
-    << /id (room-bare-1) /last-seq .h >> rm-log-state dup rm-window rm-pump
-    dup /queue [ << /type /probe >> ] put dup rm-window rm-pump h-pump
+    << /id (room-bare-1) /last-seq .h >> rm-log-state
+    dup /queue [ << /type /probe >> ] put dup rm-pump h-pump
     /next get t-reads
   end
 } def
@@ -177,7 +140,7 @@ t-restart t-logs (room:room-bare-1) [ << /type /x /seq 41 >> ] put t-kv (rooms/r
 r /instance get rm-log-state dup /flying get 0 eq exch /queue get length 0 eq and (nothing is left waiting) check
 t-down /append true put r << /type /lost >> rm-log h-pump t-down /append undef
 r << /type /after >> rm-log h-pump
-(room:room-bare-1) t-seqs dup t-rising? exch dup length 1 sub get 144 eq and (event not recorded) t-logged? and (a failed append leaves a gap, never a repeat, and is reported) check
+(room:room-bare-1) t-seqs dup t-rising? exch dup length 1 sub get 144 eq and (events lost: 1 \(failed\)) t-logged? and (a failed append leaves a gap, never a repeat, and is reported) check
 t-logs (room:room-bare-1) [ (room:room-bare-1) t-log aload pop 60 { << /type /x /seq 1 >> } repeat ] put
 r << /type /a >> rm-log h-pump r << /type /b >> rm-log h-pump
 (another process) t-logged? (another writer is noticed) check
@@ -193,9 +156,6 @@ r << /type /go >> rm-log 20 { h-pump } repeat
 (room:room-den-1) t-seqs dup length n0 256 add eq exch t-rising? and (and they are stored in order once it can) check
 
 % ---- the host refuses requests (too many in flight, or storage not granted)
-/t-request /gd.request load def /t-refuse false def
-/gd.request { t-refuse { stop } { t-request } ifelse } def
-/t-kernel-tick { << /Name /Tick /now 0 /ticks 1 >> gd-kernel-dispatch h-pump } def
 /n0 (room:room-den-1) t-log length def
 /t-refuse true def 3 { r << /type /held >> rm-log } repeat t-kernel-tick
 /t-refuse false def r << /type /go >> rm-log h-pump
@@ -203,42 +163,64 @@ r << /type /go >> rm-log 20 { h-pump } repeat
 /n0 (room:room-den-1) t-log length def
 t-restart /t-refuse true def /r null def /n1 calls def
 << /room (den) /user jerome >> { /r exch def /calls calls 1 add def } rm-enter
-t-kernel-tick t-kernel-tick
+4 { t-kernel-tick } repeat
 calls n1 1 add eq r null ne and { r /status get /unavailable eq r /residents get length 2 eq and } { false } ifelse (storage refused: the caller still gets a room with its residents) check
 /t-refuse false def r << /type /go >> rm-log h-pump
 (room:room-den-1) t-seqs dup length n0 2 add eq exch t-rising? and (and the log goes on once requests are taken) check
 
-% ---- a quit with events still waiting: the instance carries them
-t-restart /r (den) t-enter def h-pump /n0 (room:room-den-1) t-log length def
-100 { r << /type /burst >> rm-log } repeat r rm-save
-r /instance get /pending get length 92 eq (what is waiting at a save is saved) check
-/t-later H /h.q get def H /h.q t-later 0 8 getinterval put h-pump      % only 8 appends ran
-t-kv (rooms/room-den-1) r /instance get t-copy put                    % and the save
-t-restart /r (den) t-enter def 20 { h-pump } repeat
-(room:room-den-1) t-seqs dup length n0 101 add eq exch t-rising? and (the next session stores them once, in order) check
-(room:room-den-1) t-log dup length 1 sub get /type get /entered eq (and before its own events) check
-r rm-save h-pump t-kv (rooms/room-den-1) get /pending get length 0 eq (then nothing is pending) check
+% ---- a save with events still waiting: they go in one record
+/n0 0 def t-restart /r (den) t-enter def h-pump /n0 (room:room-den-1) t-events length def
+50 { r << /type /burst >> rm-log } repeat 1 { r << /type /secret /visibility /private >> rm-log } repeat r rm-save
+r /instance get rm-log-state /queue get length 0 eq (after a save nothing waits) check
+h-pump
+(room:room-den-1) t-log dup length 1 sub get
+  dup /type get /batch eq 1 index /events get length 43 eq and 1 index /visibility get /private eq and
+  1 index /seq get 2 index /events get 42 get /seq get eq and exch /room get (room-den-1) eq and (43 behind the 8 in flight: one private record with the /seq of its last event) check
+(room:room-den-1) t-log rm-events length n0 51 add eq (room:room-den-1) t-seqs t-rising? and (rm-events opens it) check
+r << /type /one >> rm-log r << /type /two >> rm-log h-pump
+(room:room-den-1) t-seqs dup t-rising? exch length n0 53 add eq and (and the log goes on after it) check
+r << /type /batch /events [ ] >> rm-log h-pump
+(room:room-den-1) t-seqs length n0 53 add eq (an event may not call itself a batch) check
 
 % the largest events, as many as may wait: all of them survive the quit
-t-restart /r (den) t-enter def h-pump /n0 (room:room-den-1) t-log length def
+t-restart /r (den) t-enter def h-pump /n0 (room:room-den-1) t-events length def
 /big 3900 string def 0 1 3899 { big exch 97 put } for
-256 { r << /type /big /text big >> rm-log } repeat r rm-save
-/t-later H /h.q get def H /h.q t-later 0 8 getinterval put h-pump
-t-kv (rooms/room-den-1) r /instance get t-copy put
-t-restart /r (den) t-enter def 40 { h-pump } repeat
-(room:room-den-1) t-seqs dup length n0 257 add eq exch t-rising? and (a full queue of the largest events survives a quit) check
+264 { r << /type /big /text big >> rm-log } repeat r rm-save t-quit
+/r (den) t-enter def
+(room:room-den-1) t-seqs dup length n0 265 add eq exch t-rising? and (a full queue of the largest events survives a quit) check
 
-% a save with the queue completely full: the next session must look for the end of the log
-% although it has no room for an event of its own yet
-r rm-save h-pump t-restart t-down /read true put /r (den) t-enter def
-300 { r << /type /full >> rm-log } repeat h-pump t-down /read undef
-r /instance get rm-log-state dup /next 1000000 put dup rm-pending r /instance get exch /pending exch put /next null put
-t-kv (rooms/room-den-1) r /instance get t-copy put
-r /instance get /pending get length 256 eq (a full queue is saved whole) check
-/n0 (room:room-den-1) t-log length def
-t-restart /r (den) t-enter def 40 { h-pump } repeat
-r << /type /new >> rm-log h-pump
-(room:room-den-1) t-log dup length n0 257 add eq exch dup length 1 sub get /type get /new eq and (and does not stop the log for ever) check
+% the save is refused while too many requests are in flight
+/n0 (room:room-den-1) t-events length def
+32 { /storage /get << /ns (x) /key (y) >> 5000 { pop } gd-call pop } repeat
+3 { r << /type /held >> rm-log } repeat r rm-save
+(events not stored yet: 3) t-logged? (a save that could not send its events says so) check
+h-pump t-kernel-tick
+(room:room-den-1) t-events length n0 3 add eq (and they are sent on the next tick, without another call) check
+
+% an append that fails in the quit itself, where nobody hears the answer
+/n0 (room:room-den-1) t-events length def 20 { r << /type /x >> rm-log } repeat h-pump
+20 { r << /type /x >> rm-log } repeat r rm-save t-down /append true put t-quit t-down /append undef
+H /h.logs [ ] put /r (den) t-enter def
+(events lost: 20 \(of an earlier session\)) t-logged? (events lost in a quit are reported by the next session) check
+(room:room-den-1) t-seqs dup t-rising? exch length n0 21 add eq and (and /seq goes on) check
+(events lost) H /h.logs [ ] put r rm-save h-pump t-restart (den) t-enter pop t-logged? not (once) check
+
+% the room is read at last, after the log was found without it: its /last-seq still counts
+r rm-save h-pump t-restart t-kv (rooms/room-den-1) get /last-seq 5000 put
+t-down /get true put /r (den) t-enter def t-down /get undef r rm-leave h-pump
+/r (den) t-enter def r << /type /x >> rm-log h-pump
+(room:room-den-1) t-seqs dup t-rising? exch dup length 1 sub get 5000 gt and (a /last-seq read late still raises /seq) check
+
+% dropped events are counted
+t-restart t-down /read true put /r (den) t-enter def H /h.logs [ ] put
+300 { r << /type /x >> rm-log } repeat r rm-save (events lost: 45 \(too many were waiting\)) t-logged?
+(events not stored yet: 256) t-logged? and (a save reports what was dropped and what still waits) check
+t-down /read undef r << /type /x >> rm-log 40 { h-pump } repeat
+
+% a room that would be refused when loaded is not written
+/r (den) t-enter def h-pump r /instance get /members [ 7 ] put r rm-save h-pump
+(not saved: the instance is malformed) t-logged? t-kv (rooms/room-den-1) get /members get 0 get 7 ne and (an instance the next load would refuse is not saved) check
+t-restart /r (den) t-enter def r /status get /loaded eq (so the stored room stays good) check
 
 % ---- another instance of a resident's persona is live already
 t-restart /mine 8 dict def
@@ -263,7 +245,7 @@ r 12 t-deep rm-set-match r rm-match dup null eq { pop true } { /type known not }
   5 dict begin
     /.lb exch def /.w exch def /.v exch def
     t-restart t-kv (rooms/room-den-1) .v put
-    /.n (room:room-den-1) t-log length def /.before calls def
+    /.n (room:room-den-1) t-events length def /.before calls def
     /.r (den) t-enter def
     calls .before 1 add eq .r /status get /refused eq and .r /reason get .w eq and
     .r /instance get /visits get 1 eq and .r /residents get length 2 eq and
@@ -284,7 +266,7 @@ good t-copy dup /members undef /malformed (a missing key is refused) t-refused
 [ [ /schema (1) ] [ /schema 0 ] [ /schema 1.0 ] [ /id (room-terrace-1) ] [ /definition (terrace) ] [ /definition-version 3 ] [ /name null ] [ /members (user-jerome) ]
   [ /members [ 1 ] ] [ /residents [ << >> ] ] [ /permissions [ ] ] [ /permissions << /u /admin >> ]
   [ /seating << /a 1 >> ] [ /theme 4 ] [ /active-match [ ] ] [ /history [ 1 ] ] [ /history null ]
-  [ /visits -1 ] [ /visits (3) ] [ /last-seq (9) ] [ /pending 3 ] [ /pending [ << /type /x >> ] ] [ /last-seq 2000000000 ] [ /spectators null ] [ /installed-games << >> ]
+  [ /visits -1 ] [ /visits (3) ] [ /last-seq (9) ] [ /last-seq 2000000000 ] [ /spectators null ] [ /installed-games << >> ]
 ] { aload pop 1 index exch t-with /malformed 3 -1 roll gd-str (refused: a bad /) exch gd-concat t-refused } forall
 t-restart t-kv (rooms/room-den-1) (text) put
 /r (den) t-enter def r rm-replace h-pump t-restart
@@ -298,8 +280,21 @@ t-kv (rooms/room-den-1) get good eq (and the stored one is untouched) check
 
 % a character's record that cannot be used
 t-restart /bad << /id (char-sophia-1) /persona 12 >> def t-kv (characters/char-sophia-1) bad put
-/r (den) t-enter def
-r /residents get length 2 eq t-kv (characters/char-sophia-1) get bad eq and (a malformed character: one for the session, the record left alone) check
+/r (den) t-enter def /sophia r /residents get 1 get def
+r /residents get length 2 eq sophia ch-stand-in? and r /residents get 0 get ch-stand-in? not and sophia mem-plain? and (a malformed character: a stand-in for the session) check
+sophia (user-jerome) true ch-note-match sophia ch-save h-pump
+t-kv (characters/char-sophia-1) get bad eq (is a stand-in, not saved) t-logged? and (ch-save leaves the record alone) check
+r rm-leave /r (den) t-enter def r /residents get 1 get sophia eq sophia ch-stand-in? and (still unreadable: the same stand-in) check
+/good-sophia sophia t-copy def good-sophia /stand-in undef good-sophia /stats get /matches 41 put
+t-kv (characters/char-sophia-1) good-sophia put
+r rm-leave /r (den) t-enter def r /residents get 1 get sophia eq sophia ch-stand-in? not and sophia /stats get /matches get 41 eq and (readable again: the real one, in the same dictionary) check
+sophia (user-jerome) true ch-note-match sophia ch-save h-pump
+t-kv (characters/char-sophia-1) get /stats get /matches get 42 eq (which is saved as usual) check
+t-restart t-kv (characters/char-sophia-1) bad put /r (den) t-enter def /sophia r /residents get 1 get def
+sophia ch-replace h-pump t-kv (characters/char-sophia-1) get dup /persona get /sophia eq exch /stand-in known not and sophia ch-stand-in? not and (ch-replace writes over it) check
+t-restart t-kv (characters/char-sophia-1) undef t-down /get true put /r (den) t-enter def t-down /get undef
+/sophia r /residents get 1 get def r rm-leave /r (den) t-enter def
+sophia ch-stand-in? not t-kv (characters/char-sophia-1) known and (nothing was stored after all: the stand-in is the real one, and saved) check
 t-restart t-kv (characters/char-sophia-1)
   << /id (char-sophia-1) /persona /sophia /persona-version (0.0.1) /name (Sophia) /named null >> put
 /n1 calls def /r (den) t-enter def
