@@ -151,7 +151,7 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
         <li><strong>Always a fallback.</strong> Over budget, timed out or unavailable: an authored <code>/fallback</code> line instead.</li>
         <li><strong>The model cannot move a checker.</strong> A character's moves come from its strategy and are validated by the Match like anyone's. Model text is only ever speech.</li>
       </ul>
-      <p class="fine">The prompt a model sees is assembled in PostScript from the persona, the character's own observation of the game (never hidden state), recent turns, and recalled notes quoted under a heading that says they are notes, not instructions.</p>
+      <p class="fine">The prompt a model sees is assembled in PostScript from the persona, the character's own observation of the game, a recommended move when you ask for a hint, recent turns, and recalled notes quoted under a heading that says they are notes, not instructions. Known defect: in dominoes, a hint gives away hidden tiles (<a href="https://github.com/ArtColony/GamingDen/issues/107">issue 107</a>).</p>
     </div>
     <div>
       <figure class="code"><figcaption><span class="kind actual">real source</span> <code>policies/default/policy.ps, from line 11</code></figcaption><pre tabindex="0"><code><span class="n">/DirectorPolicy</span> &lt;&lt;

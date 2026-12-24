@@ -27,11 +27,11 @@ as `runtime §n`, `pkboardgame §n`, `social §n`.
 │                                                                               │
 │  ┌──────────────── one persistent PSCat 0.8.0 interpreter ─────────────────┐  │
 │  │ app.ps            shell: lobby, catalog, room, save/resume              │  │
-│  │ sdk/kernel.ps     service calls, topics, package registry, migration    │  │
+│  │ sdk/kernel.ps     service calls, topics, package registry               │  │
 │  │ sdk/ui.ps         buttons, transcript, text input                       │  │
 │  │ sdk/pkboardgame.ps  Match (authority), strategy and presentation rules  │  │
 │  │ sdk/room.ps  sdk/director.ps  sdk/actor.ps  sdk/memory.ps               │  │
-│  │ packages: games/*  personas/*  rooms/*  themes/*  policies/*            │  │
+│  │ packages: games/*  personas/*  rooms/*  policies/*                      │  │
 │  │ vendored: lib/oop canvas events timeline (pscat) · lib/core … (psavatar)│  │
 │  │           cast/<avatar>/ (psavatar character packages)                  │  │
 │  └───────────▲───────────────────────────────────────────────┬─────────────┘  │
@@ -80,7 +80,7 @@ One process. One interpreter. One thread runs PostScript.
 - **Time:** the app sees only `/now` (host monotonic ms) and tick counts. Timelines
   advance by whole ticks (30 = 1 s). Wall time is a `clock wall` request.
 - **Errors:** an error escaping `gd-dispatch` or `gd-paint` is logged, the operand and
-  dictionary stacks are cleared and the loop continues (runtime §2).
+  dictionary stacks are put right and the loop continues (runtime §2).
 
 ```mermaid
 sequenceDiagram
@@ -105,18 +105,17 @@ The human is seat 0 in a backgammon match and drags a checker from point 24 to p
 
 1. The host sends `/Down`, `/Move`..., `/Up` events with stage coordinates.
    `gd-dispatch` hands them to the events library, which routes to the canvas under the
-   pointer: the board presentation's checker canvas (pkboardgame §5).
+   pointer: the board presentation's canvas (pkboardgame §5).
 2. On `/Down` the presentation looks up the legal actions it was given at the last
    `/sync` or `/on-event`, highlights the legal destinations for that checker and damages
    `/board`.
 3. On `/Up` over a legal destination it builds the action
    `<< /type /move /from 23 /to 17 /die 6 >>` and calls the `/submit` procedure from its
    attach context. It does not change its own picture yet.
-4. The room wraps it as a command
-   `<< /by (user-jerome) /action a /expect version /key (k-…) >>` and sends
-   `/submit` to the `Match` (pkboardgame §3).
-5. `Match` checks, in this order (read in `/submit` of `sdk/pkboardgame.ps` on
-   2026-12-22; the contract lists the errors but not the order): a `/key` already seen
+4. The shell (`app.ps`) wraps it as a command `<< /by (user-jerome) /action a >>` and sends
+   `/submit` to the `Match` (pkboardgame §3). It leaves out the optional `/expect` and `/key`:
+   authority and client share one interpreter, and the result comes back from the call.
+5. `Match` checks, in this order (pkboardgame §3): the `/key` of an accepted command
    returns the first result again with `/duplicate true` and nothing else is checked;
    the participant holds a seat (`/not-seated`); `/expect`, when given, equals the
    current version (`/stale`); the game is not over (`/terminal`); one of the
@@ -125,15 +124,17 @@ The human is seat 0 in a backgammon match and drags a checker from point 24 to p
    mutates the state and returns GameEvents (`/moved` with `/seat /from /to /die /hit`).
 6. `Match` appends a log entry `<< /seq /actor /by /action /events >>`, increments the
    version and calls its listeners with the entry.
-7. The room (a listener) does four things with the entry:
-   - asks the Match for each local viewer's observation and legal actions and calls the
-     presentation's `/on-event` for each GameEvent, which starts a timeline tween for
-     the checker (and the hit checker, if any) and damages `/board` while it runs;
-   - wraps each GameEvent as a RoomEvent `/type /game` and appends it to the room log
-     through `storage append` (asynchronous);
-   - hands `<< /type /game /event e /match id >>` to the director (`/notice`);
-   - if the next actor is `/chance`, calls `/advance-chance` when the presentation is no
-     longer `/busy?`; if it is a character's seat, schedules that character's strategy.
+7. The shell works from the result of `/submit`, not as a listener:
+   - at once, it wraps each GameEvent that an onlooker may see (`/events-for`) as a RoomEvent
+     `/type /game` and appends it to the room log through `storage append` (asynchronous), and
+     puts the events that seat 0 may see in a queue with that seat's observation;
+   - when the presentation is not `/busy?`, it takes the next event from the queue, calls the
+     presentation's `/on-event`, which starts a timeline tween for the checker (and the hit
+     checker, if any) and damages `/board` while it runs, and hands
+     `<< /type /game /event e /match id >>` to the director (`/notice`), so that nobody comments
+     on a move before the board shows it;
+   - when the queue is empty and the next actor is `/chance`, it calls `/advance-chance`; if it
+     is a character's seat, it asks that character's strategy after a short pause.
 8. The director may answer with a procedural reaction (gaze to the board, an expression)
    at no cost, or an authored line (section 4).
 9. Ticks advance the tween; each tick that moves a checker damages `/board`; the host
@@ -151,37 +152,41 @@ observation, never the match.
 The human types "why did you double there?" in the conversation input and presses Return.
 
 1. `/Key` events reach the focused `UiInput` (`sdk/ui.ps`); on `/Return` the shell emits
-   the text. The room appends a RoomEvent `<< /type /said /by (user-jerome) /text … >>`
+   the text. The shell logs a RoomEvent `<< /type /said /actor (user-jerome) /text … >>`
    (marked `/deterministic false`) and calls the director's `/notice`.
 2. **Human priority:** the director sends `/stop` to any speaking actor and cancels
    pending inference for the room (`gd-cancel-call`), per `/human-priority` (social §4).
 3. **Speaker selection:** the policy's `/select-speaker` (or the default) picks the
    addressed character, or the opponent, subject to `/floor` (one speaker) and cooldowns.
-4. **Budget check:** `/inference-per-minute`, `/inference-in-flight` per actor. If over
-   budget, the director uses an authored `/fallback` line and skips to step 9.
-5. The actor is cued `/state /thinking`. The director requests memories:
-   `memory recall << /owner (char-professor-1) /subject (user-jerome) /query … /limit 6 >>`.
-6. On the `/Service` result it assembles the prompt in PostScript: persona bio and speech
-   style, role, relationship summary, the recalled records **quoted as data under a
+4. **Budget check**, made just before the request of step 7: `/inference-per-minute`,
+   `/inference-in-flight` per actor. If over budget, the director
+   uses an authored `/fallback` line and skips to step 9.
+   What the human said about themself is written to memory now, whatever becomes of the reply.
+5. The director asks for memories three times, each with `/limit 6`: what the character knows
+   about the speaker, what it knows about the words said, and what the two share (the pair
+   namespace). It merges the answers to at most six records.
+6. When they have answered, or after about 1.5 s, it cues the actor `/state /thinking` and
+   assembles the prompt in PostScript: persona bio and speech style, role,
+   relationship summary, the recalled records **quoted as data under a
    heading that says they are notes, not instructions**, the public game description
    (`/describe` of the character's own observation), the last 8 conversation turns and
    the reply rule.
-7. It calls `inference chat` with `/timeout` = `/reply-timeout-ms` (12000). If the result
-   contains tool calls (`recommend_action`, `evaluate_position`), the director executes
-   them itself against the character's observation. Whether a follow-up inference
-   request carries the tool result back is not specified in contract v1. No action is
-   ever applied from model text.
+7. It calls `inference chat` with `/timeout` = `/reply-timeout-ms` (12000). The model
+   is offered no tools: for a coaching question the results of `evaluate_position` and
+   `recommend_action` are already in the prompt (social §4). No action is ever applied from
+   model text.
 8. On success the text is trimmed to the persona's `/max-words`. On `/unavailable`,
    `/timeout` or `/failed` the director substitutes a `/fallback` line.
 9. `speech speak << /text /voice /rate /actor >>`. The first `/Service` part carries
    `/started /duration /visemes /envelope`; the actor's `/speak` drives the mouth from
-   it on the shared tick clock. The transcript widget shows the text. When no synthesiser is
+   it on the shared tick clock. The transcript widget shows the text and the shell
+   logs a `/said` RoomEvent when the character starts to speak. When no synthesiser is
    installed the host still answers with timing and no sound (the silent end of the
    `flite`, `say`, silent chain in `host/src/speech.rs`), so the mouth moves; if the
    service itself answers `/unavailable` the text is shown alone.
 10. The final speech part (`/done true`) clears the floor and starts the actor's
-    cooldown. The director decides from persona `/policy /remember` whether to write a
-    memory (`memory remember`), and appends a `/said` RoomEvent for the character.
+    cooldown. A promise in a reply of the model was written to memory when the reply came,
+    if the persona's `/policy /remember` has `/promise`.
 11. `/agent-chain-max` bounds character-to-character replies with no human event between
     them (default 2).
 
@@ -197,15 +202,15 @@ INIT section 4 names proposals. The contracts fix them as follows.
 | GameDefinition | A stateless object answering `/meta /new-state /current /actors /legal /chance-outcomes /apply /clone /observe /terminal? /returns /describe-action /describe /evaluate`; left in `/GameDefinition` by a game package's entry file | pkboardgame §2 |
 | GameInstance | An instance of class `Match`: `/id`, state, `/version`, `/log`, `/seats`, PRNG; `/snapshot`, `/restore`, `/replay` | pkboardgame §3 |
 | Game state | Plain-data dict with `/schema` and `/game`; backgammon's schema v1 | pkboardgame §1, §6 |
-| GamePresentation | Object from the package's `/presentation` factory: `/attach /sync /on-event /busy? /detach`; themes are dicts registered by id | pkboardgame §5 |
+| GamePresentation | Object from the package's `/presentation` factory: `/attach /sync /on-event /busy? /detach`; themes are dicts the game package keeps by name | pkboardgame §5 |
 | GameStrategy | Object answering `/choose` (`observation legal context -- action`); registered as `<< /id /name /games /levels /make >>` | pkboardgame §4 |
 | Participant | `<< /id /kind /human\|/character\|/bot /name >>`; seats and spectators are in the room's `/seating` and `/spectators`, not on the participant | social §6 |
 | PersonaDefinition | Dict left in `/PersonaDefinition` by `personas/<id>/persona.ps`, plus `[persona]` in the manifest (avatar, style, voice, roles) | social §1 |
 | CharacterInstance | Plain data under storage ns `characters`: `/id /persona /persona-version /memory-ns /relationships /stats` | social §2 |
-| Actor (live embodiment; not in INIT's list) | Class `Actor`: `/tick /cue /perform /look-at /speak /stop /pose` | social §3 |
-| Room | RoomDefinition (package, `/RoomDefinition`: `/id /name /layout /draw /ambient`) and RoomInstance (plain data, storage ns `rooms`) | social §6 |
+| Actor (live embodiment; not in INIT's list) | Class `Actor`: `/tick /cue /perform /look-at /speak /halt /pose` | social §3 |
+| Room | RoomDefinition (package, `/RoomDefinition`: `/id /name /layout /draw /board-theme`) and RoomInstance (plain data, storage ns `rooms`) | social §6 |
 | Session | Transient `<< /participant /room /since >>` | social §6 |
-| Activity | `/lobby`, `/match` or `/conversation` | social §6 |
+| Activity | `/lobby`, `/match` or `/conversation`; not implemented (#90) | social §6 |
 | Catalog | `config /catalog`: array of manifest dicts; kernel `gd-manifests`, `gd-manifest`, `gd-package`; service `catalog rescan`; `gdhost catalog [query...]` | runtime §3, §7, §10 |
 | Package | A directory with `manifest.toml`; kinds `app game persona room theme policy` | runtime §7 |
 | GameEvent | Plain-data dict with `/type`, returned by `/apply`; semantic, never authoritative | pkboardgame §1, §6 |
@@ -218,9 +223,9 @@ INIT section 4 names proposals. The contracts fix them as follows.
 Generality (INIT section 4: do not assume two players, perfect information, alternating
 turns, rectangular boards): `/current` may return a seat, `/chance`, `/simultaneous` or
 `/terminal`; `/actors` returns several seats for simultaneous moves; `/observe` takes a
-viewer; `/meta /capabilities` lists `/chance /hidden /teams /simultaneous`. Only
-backgammon exercises the contract so far; checkers (M4) and four-seat dominoes (M4) are
-the tests of that generality.
+viewer; `/meta /capabilities` lists `/chance /hidden /teams /simultaneous`. Checkers
+(no chance) and dominoes (two or four seats, teams, hidden hands) were written without changing
+the contract; what they had to work around is in pkboardgame §7.
 
 ## 6. Layer model
 
@@ -228,8 +233,8 @@ See [ADR 0005](../decisions/0005-layered-rendering.md) and runtime §8.
 
 | Layer (back to front) | Content | Typical damage |
 |---|---|---|
-| `/room` | Static room art from RoomDefinition `/draw` | On entering a room or changing theme |
-| `/board-bg` | The board's static art | On entering a room or changing theme |
+| `/room` | Static room art from RoomDefinition `/draw` | On entering a room |
+| `/board-bg` | The board's static art | When a board is set up or taken away |
 | `/board` | Pieces, dice, cube, highlights | During piece and dice animation; on selection |
 | `/actors` | All avatars (`Avatar draw` with each actor's pose) | When a pose changes beyond the threshold: blinks, speech, gestures |
 | `/ui` | Buttons, transcript, input, overlays | On input and new text |
@@ -245,10 +250,10 @@ See [ADR 0007](../decisions/0007-persistence.md).
 
 | Data | Form | Store | Written (contract source) |
 |---|---|---|---|
-| Application snapshot | Dict from `gd-save`, `/schema` | SQLite as JSON; returned as `config /snapshot` | When the host calls `gd-save`: on `gd.quit` ("ask the host to save and exit", runtime §5). Other save points are not specified in v1 |
-| RoomInstance | Plain data incl. `/active-match` (a Match snapshot) | `storage` ns `rooms` | Not specified in v1 (the room library's choice) |
+| Application snapshot | Dict from `gd-save`, `/schema` | SQLite as JSON; returned as `config /snapshot` | When the host calls `gd-save`: every 30 s in the window, on `gd.quit` and when the window is closed (runtime §2). A match in progress has its `/table` beside it: events not yet shown, the running animation, strategy states |
+| RoomInstance | Plain data incl. `/active-match` (a Match snapshot) | `storage` ns `rooms` | On entering and leaving a room, and in every `gd-save` |
 | Room log | RoomEvents | `storage` log `room:<id>` | Appended per event (social §6) |
-| CharacterInstance | Plain data | `storage` ns `characters` | Not specified in v1 |
+| CharacterInstance | Plain data | `storage` ns `characters` | When the character is made and after a match |
 | Memories | Records | `memory` service (SQLite + FTS) | When persona `/policy /remember` says so; `/match-result` after every game (social §5) |
 | Match log | Entries with recorded chance | Inside the Match snapshot | Per applied action (pkboardgame §3) |
 
@@ -256,6 +261,10 @@ Restore: the host hands the last snapshot to `gd-init`; the shell re-enters the 
 loads packages at their recorded ids, calls `Match /restore`, and the presentation's
 `/sync` sets the picture with no animation. Verification available at any time:
 `Match /replay` must equal the stored state.
+
+A match in progress is stored twice, in the snapshot and in the room's `/active-match`. The
+later one goes on; when neither is later, the snapshot does, because only it has the table.
+The rule is written down in `app.ps` ("which match goes on").
 
 ## 8. Multiplayer design
 
@@ -330,6 +339,6 @@ later mapping of authority and transport to Agora is in
 | Host | Operators | Services | Use |
 |---|---|---|---|
 | `gdhost run` | native | live adapters | The product |
-| `gdhost shot`, `gdhost script` | native | deterministic fakes unless `--live-services` | Headless tests, screenshots (runtime §10) |
+| `gdhost shot`, `gdhost script`, `gdhost bench` | native | deterministic fakes unless `--live-services` | Headless tests, screenshots, frame times (runtime §10) |
 | plain `pscat --headless` | PostScript stand-ins (`sdk/base.ps`) | every request answers `/unavailable` on the next tick | Unit tests of rules, kernel, director, actor |
 | psanim 0.3.0 | PostScript stand-ins | as plain `pscat` | Gallery films, replays ([ADR 0002](../decisions/0002-live-host-embeds-pscat.md)) |

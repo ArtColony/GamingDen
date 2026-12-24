@@ -69,13 +69,19 @@ strategies = ["random"]       # ids of the strategies the package registers
 | `/state` `/version` `/log` | | Read access for the authority side only. |
 | `/snapshot` | `-- dict` | Plain data: `/schema /id /game /game-version /config /seed /rng /state /version /log /seats /keys`. |
 | `/restore` | class message: `definition dict -- match` | |
-| `/replay` | class message: `definition dict -- match` | Rebuild from `/config`, `/seats` and `/log` only, forcing recorded chance outcomes; the result's state must equal the snapshot's `/state`. |
+| `/replay` | class message: `definition dict -- match` | Play the game again from `/config`, `/seats` and `/log` only, forcing recorded chance outcomes; the result's state must equal the snapshot's `/state`, else the error is `/bg-replay-mismatch`. Then `/rng` and `/keys` are taken from the snapshot, so that the match can go on. |
 | `/listen` | `proc --` | `proc`: `entry --`, called after each applied action. |
+| `/participant` | `seat -- id-or-null` | Who sits there. |
+| `/game` | `-- definition` | |
 
 `result` is `<< /ok true /version n /events [...] /entry e >>` or
 `<< /ok false /error name /version n >>` with errors `/not-seated /not-your-turn /illegal
 /stale /terminal /not-chance`. A repeated `/key` returns the first result again
-(`/duplicate true`) and applies nothing.
+(`/duplicate true`) and applies nothing. Only the key of an accepted command is kept: a
+refused command can be sent again with its key.
+
+`/submit` checks in this order and reports the first that fails: the `/key` (a known one
+returns at once), `/not-seated`, `/stale`, `/terminal`, `/not-your-turn`, `/illegal`.
 
 A log entry: `<< /seq n /actor seat-or-/chance /by id-or-null /action a /events [...] >>`.
 Versions count applied actions from 0.
@@ -86,7 +92,9 @@ PostScript (`bg-rng-next`), so replays do not depend on the interpreter's `rand`
 ## 4. Strategy
 
 An object answering `/choose`: `observation legal context -- action`, where `context` is
-`<< /definition def /seat s /rng-seed n /budget-ms n >>`. It returns one of `legal`. It may
+`<< /definition def /seat s /rng-seed n /budget-ms n >>`. `/budget-ms` is a hint
+that a strategy may use to limit its search; only the host's dispatch budget is enforced.
+`bg-play-step` gives 50, `app.ps` gives 300. `/choose` returns one of `legal`. It may
 use `/clone` and `/apply` on **its own state built from the observation**
 (`/from-observation` on the definition when the game supports it); it never sees the
 match. A strategy package registers `<< /id /name /games [ids] /levels [...] /make { config -- strategy } >>`.
@@ -114,14 +122,17 @@ An object created by the game package's `/presentation` factory:
 
 | Message | Stack | Meaning |
 |---|---|---|
-| `/attach` | `context --` | `context`: `/parent` canvas (the board layer's area), `/timeline`, `/events`, `/theme` dict, `/submit` proc (`action --`), `/seat` the local human seat or null, `/damage` proc. |
+| `/attach` | `context --` | `context`: `/parent` canvas (the board layer's area), `/timeline`, `/events`, `/theme` a name, a dict or null, `/submit` proc (`action --`), `/seat` the local human seat or null, `/damage` proc. |
 | `/sync` | `observation legal --` | Set the picture to this observation, no animation. |
 | `/on-event` | `game-event observation legal --` | Animate one event toward the new observation. |
 | `/busy?` | `-- bool` | True while an animation that should hold the next event is running. |
 | `/detach` | `--` | Cancel its timeline group, drop its canvases. |
 
 It draws only from observations, so a spectator view cannot leak. Themes are dicts of
-colours, procedures and sizes; a theme package registers one by id.
+colours, procedures and sizes, kept by the game package under a name. `app.ps` passes the
+room's `/board-theme` name; a name the game does not have gives the board's default. Packages
+of kind `theme` are not loaded by anything yet. A presentation may split its painting into a
+static and a dynamic part (runtime contract section 11).
 
 ## 6. Backgammon state schema v1 (`games/backgammon`)
 
@@ -152,7 +163,7 @@ Actions:
 |---|---|
 | `<< /type /chance /outcome [d1 d2] >>` | `/opening` (d1 != d2, d1 is seat 0's die; the higher die's seat moves first with both dice) and `/rolling`. |
 | `<< /type /roll >>` | `/roll` phase, by `/turn`. Leads to `/rolling` (chance). |
-| `<< /type /double >>` | `/roll` phase, by `/turn`, cube centred or owned by that seat, not the Crawford game, match not already won at the doubled value by rule. Leads to `/double-offered`, opponent to act. |
+| `<< /type /double >>` | `/roll` phase, by `/turn`, cube centred or owned by that seat, not the Crawford game, and a win at the present cube value would not already win the match (the last two do not apply to a money game). Leads to `/double-offered`, opponent to act. |
 | `<< /type /take >>` `<< /type /drop >>` | `/double-offered`, by the opponent. |
 | `<< /type /move /from f /to t /die d >>` | `/move` phase. `f`: index or `/bar`; `t`: index or `/off`. Only steps that begin some **maximal** turn: both dice must be played when possible; if only one can be, the higher when either could; doubles up to four. |
 | `<< /type /undo >>` | `/move` phase with `/steps` not empty. |
@@ -161,12 +172,14 @@ Actions:
 
 Extra definition messages for backgammon: `/turns` (`state -- [[step ...] ...]`, every
 distinct maximal turn from the current position, deduplicated by resulting position),
+`/turn-results` (`state -- [<< /steps [step ...] /position [28 ints] >> ...]`, the same turns
+with the position each leads to: the 24 of `/board`, then the 2 of `/bar` and the 2 of `/off`),
 `/pips` (`state seat -- n`), `/from-observation` (`observation -- state`; the game has no
 hidden information).
 
 Events: `/opening-roll (/dice /seat)`, `/rolled (/seat /dice)`, `/moved (/seat /from /to /die /hit)`,
 `/undone (/seat /from /to /die /hit)`, `/no-move (/seat)`, `/turn-ended (/seat)`,
-`/doubled (/seat /value)`, `/taken`, `/dropped`, `/game-won (/seat /kind /points /score)`,
+`/doubled (/seat /value)`, `/taken (/seat /value)`, `/dropped (/seat)`, `/game-won (/seat /kind /points /score)`,
 `/match-won (/seat /score)`, `/game-started (/game-number /crawford)`.
 
 Scoring: single 1, gammon 2 (loser bore off none), backgammon 3 (loser bore off none and

@@ -282,7 +282,7 @@ same boundary numbers.
 | AG-64 | Keyword and tag search over manifests | extension needed | Registry begins with "a local index"; no query is described. |
 | AG-65 | Semantic search across a marketplace | new service needed | Not in the Agora design ("no public marketplace required"). Oracle embeddings are a possible building block. |
 | AG-66 | Digest, signer and provenance per bundle | already supported (the gap is on GamingDen's side) | Registry bundle: `{name, version, digest, signer, runtime, dependencies, requested_grants, state_schema}` (`A:briefs/agora-registry-brief.md`). `manifest.toml` (runtime §7) has id, version, requires, state schema, but no digest and no signer. |
-| AG-67 | Rollback restores matching code and state | already supported | "Rollback restores the matching code and state pair". GamingDen's `gd-migrate` only migrates forward; see migration B6. |
+| AG-67 | Rollback restores matching code and state | already supported | "Rollback restores the matching code and state pair". GamingDen has no snapshot migration yet, and the `gd-migrate` that ADR 0007 decides on only goes forward; see migration B6. |
 
 - **Identity and permissions:** today any directory under a package root is trusted
   (ADR 0006). Target: a signer the owner approved, and `requested_grants` approved at

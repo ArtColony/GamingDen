@@ -15,6 +15,9 @@ specifies it), **future** (on the roadmap).
 | [PRD.md](PRD.md) | Users, journeys (the flagship journey step by step), requirements GD-R-001 onward with milestone and status. |
 | [architecture/OVERVIEW.md](architecture/OVERVIEW.md) | Components, process model, data flow for one human move and one character reply, domain model mapped to contract names, layers, persistence, multiplayer design. |
 | [testing.md](testing.md) | Every test suite with its exact command, headless host modes, what a change must run. |
+| [merge-checklist.md](merge-checklist.md) | What to check before and after a merge. |
+| [performance.md](performance.md) | Frame time, latency and memory for one to four avatars on named hardware. |
+| [qa-report.md](qa-report.md) | Findings of the independent test of 2026-12-22, with reproductions. |
 
 ## Contracts (normative)
 
@@ -52,6 +55,7 @@ specifies it), **future** (on the roadmap).
 |---|---|
 | [audit/compatibility.md](audit/compatibility.md) | Releases, pins and the capability matrix for pscat, psanim, psavatar and Agora, with probes. |
 | [audit/upstream-issues.md](audit/upstream-issues.md) | Issues and comments filed for pscat, psavatar and psanim on 2026-12-22, with links. |
+| [audit/drift-2026-12-24.md](audit/drift-2026-12-24.md) | The code compared with the ADRs, the contracts, the decision log and the overview: each drift with its resolution, and what was not checked. |
 | [../lib/VENDORED.md](../lib/VENDORED.md) | What is vendored, from which commit, and when it can be removed. |
 
 ## Agora
@@ -66,7 +70,7 @@ specifies it), **future** (on the roadmap).
 | Document | What it is |
 |---|---|
 | [roadmap/ROADMAP.md](roadmap/ROADMAP.md) | Milestones M0 to M7, critical path, dependency graph, effort estimates with stated uncertainty. |
-| [roadmap/issues.md](roadmap/issues.md) | The work ledger: GD-1 onward with acceptance criteria, dependencies, owner role, repositories, test plan, status. Stands in for GitHub issues until the repository exists. |
+| [roadmap/issues.md](roadmap/issues.md) | The text the first forty GitHub issues were filed from, with an index of their status. The ledger itself is the GitHub issue list. |
 
 ## Elsewhere in the tree
 
@@ -78,5 +82,4 @@ specifies it), **future** (on the roadmap).
 ## Not written yet
 
 Package authoring guide (SDK); service API reference beyond the contract; release
-instructions (GD-31); performance baseline
-(GD-17); the human HTML site in `site/` (GD-14).
+instructions (#31).

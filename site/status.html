@@ -171,7 +171,7 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
 <td>AC6</td>
 <td>A four-seat game demonstrates multiplayer abstractions and hidden-information isolation</td>
 <td><span class="badge partial">partly</span></td>
-<td>Four-seat dominoes runs in the app with events filtered per viewer (<code>bash tests/integration.sh match games</code>; <code>games/dominoes/tests/test-hidden.ps</code>, 2026-12-24, <code>aa2aa96</code>). In-memory isolation between packages is by convention</td>
+<td>Four-seat dominoes runs in the app with events filtered per viewer (<code>bash tests/integration.sh match games</code>; <code>games/dominoes/tests/test-hidden.ps</code>, 2026-12-24, <code>aa2aa96</code>). A hint asked of an opponent gives away hidden tiles in both directions (#107). In-memory isolation between packages is by convention</td>
 </tr>
 <tr>
 <td>AC7</td>
@@ -759,6 +759,7 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
       </ul></div>
       <div class="card wine-top"><h3>Known defects</h3><ul>
         <li>During checkers and dominoes the characters' idle talk and greetings still name backgammon things: persona lines are not keyed by game yet.</li>
+        <li>Asking an opponent for a hint in dominoes gives away hidden tiles, yours and theirs.</li>
         <li>A slow memory rise in very long runs (9 MiB over 1.4 million ticks), not yet located.</li>
         <li>Two ways round the framing of untrusted text in a model prompt; a package can end the session with <code>quit</code>.</li>
         <li>The lobby does not scroll and truncates descriptions.</li>

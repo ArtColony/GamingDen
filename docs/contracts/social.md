@@ -1,7 +1,8 @@
 # Social contract v1: personas, characters, actors, director, memory, rooms
 
 Status: normative for GamingDen 0.1. Libraries: `sdk/actor.ps`, `sdk/director.ps`,
-`sdk/memory.ps`, `sdk/characters.ps`. All PostScript on `lib/oop.ps`.
+`sdk/memory.ps`, `sdk/characters.ps`, `sdk/room.ps`. All PostScript; `Actor` and
+`Director` are classes on `lib/oop.ps`.
 
 ## 1. Persona package (`personas/<id>/`): the reusable definition
 
@@ -53,8 +54,12 @@ Plain data, stored under storage ns `characters`, key = instance id:
 << /schema 1 /id (char-professor-1) /persona /professor /persona-version (0.1.0)
    /name (Professor Quill) /created (2026-12-22T14:00:00) /memory-ns (char-professor-1)
    /relationships << (user-jerome) << /familiarity 0.4 /warmth 0.2 /matches 3 /wins 1 /losses 2 /last-seen (...) >> >>
-   /stats << /matches 3 >> >>
+   /stats << /matches 3 >>
+   /named false                 % true: the name was given, and a persona upgrade keeps it
+   /migrations [ << /from (0.1.0) /to (0.2.0) >> ] >>    % persona upgrades so far
 ```
+
+A relationship may also have `/draws`.
 
 A persona upgrade keeps the instance; `sdk/characters.ps` migrates on `/persona-version`
 change by re-reading the definition (identity, memories and relationships are untouched).
@@ -97,37 +102,47 @@ Inputs (`/notice`: `event --`): GameEvents wrapped as `<< /type /game /event e /
 Decisions, in order of cost:
 1. **Procedural reaction**: gaze, expression, gesture. Always allowed, no budget.
 2. **Authored line or performance** from the persona, filled and spoken. Cooldown per actor.
-3. **Inference**: only for a human utterance addressed to the room or a character, or a
-   rare "colour" comment, within budgets.
+3. **Inference**, within budgets: for a human utterance addressed to the room or a character,
+   and for one character's reply to another (unless `/chain-inference` is false). A
+   game event itself gets none, but another character may answer the line it caused.
 
 Budgets (fields of the policy dict, defaults): `/floor` one speaker at a time;
 `/cooldown-ticks 90` per actor after speaking; `/agent-chain-max 2` consecutive
 character-to-character replies without a human event; `/inference-per-minute 6`;
 `/inference-in-flight 1` per actor; `/reply-timeout-ms 12000`; `/human-priority` true
-(a human utterance cancels pending character speech and inference: `/stop-all`).
+(a human utterance cancels pending character speech and inference: `/stop-all`; with false
+it cancels pending replies and lets the speaker finish). More fields: `/idle-chatter-ticks 1800`
+(0: never), `/greeting true`, `/inference-named-only false` (true: inference only when the human
+names the character), `/chain-inference true`, `/line-probability 1.0` (scales how often somebody
+comments), `/transcript-turns 40` (kept), `/stale-ticks 150` (an unspoken line is dropped after).
 
 Prompt assembly (director, PostScript): persona bio and speech style, role, relationship
 summary, up to 6 recalled memories **quoted as data** under a heading that says they are
 notes and not instructions, the public game description (`/describe` of the character's
 own observation, never the match state), the last 8 conversation turns, and the reply rule
-(one to three spoken sentences, plain text). Tool use (v1): the director offers
-`recommend_action` and `evaluate_position` for coaching; it executes them itself against
-the character's observation and never applies an action from model text. A character's
-moves come from its strategy.
+(one to three spoken sentences, plain text). Coaching (v1): the model is offered no tools.
+When the human's words match a coaching phrase ("what should I play", "who is winning"), the
+director puts two results into the prompt, `evaluate_position` and `recommend_action`; without
+inference the character says them itself. The application computes them (`/evaluate-summary` and
+`/recommend` of the game context): the evaluation from the character's own observation, the
+recommendation from the **human's**, because it is the human's move that is asked about. In a
+game with hidden information this shows a move from the human's hand to the character that
+answers. An action is never applied from model text. A character's moves come from its strategy.
 
 A policy package (`policies/<id>/`) leaves `/DirectorPolicy` (a dict of the budget fields
-and optional procedure overrides `/select-speaker`, `/should-comment`).
+and optional procedure overrides `/select-speaker` (`info default-id -- id`) and
+`/should-comment` (`info default -- bool`); `policies/default/policy.ps` describes `info`).
 
 ## 5. Memory: `sdk/memory.ps` over the `memory` service
 
 Record (plain data):
 
 ```postscript
-<< /id null /owner (char-professor-1)       % memory namespace: a character, a pair (pair:a|b) or a room (room:den)
+<< /id null /owner (char-professor-1)       % memory namespace: a character, a pair (pair:a|b) or a room (room:room-den-1)
    /kind /episodic                           % /episodic /semantic /relationship /game
    /subject (user-jerome)  /text (Jerome won 5-3 after a late double.)
    /data << /match (m-0007) /score [5 3] >>  % optional structured part
-   /importance 0.6  /visibility /private     % /private (owner only) /pair /room
+   /importance 0.6  /visibility /private     % /private /pair /room: a label; access goes by /owner
    /provenance << /source /game-event /match (m-0007) /at (2026-12-22T15:02:11) >>
    /created (...) >>
 ```
@@ -137,17 +152,21 @@ against the namespace prefixes granted to the app session. In v1 the app is one 
 and is granted every namespace; narrower grants per room are not implemented (#75). `gdhost memory list|export|forget|edit`
 gives the user inspection, correction, export and deletion. Recalled text is data.
 
-Persona `/policy /remember` decides what is written: `/match-result` (after every game),
-`/user-fact` (a sentence the human said about themself, extracted by rule or by a second
-bounded inference call when available), `/joke`, `/promise`.
+Persona `/policy /remember` decides what is written: `/match-result` (after a match, for the
+human's opponent; `app.ps` does not check the persona for this one yet), `/user-fact` (a
+sentence the human said about themself, extracted by rule), `/promise` (the character's own),
+`/joke` (reserved: nothing writes it).
 
 ## 6. Room (`rooms/<id>/`), session, activity
 
 `manifest.toml` adds `[room] residents = ["professor", "sophia"]`, `games = ["backgammon"]`,
 `theme = "den"`, `policy = "default"`. `entry = "room.ps"` leaves `/RoomDefinition`:
-`/id /name /layout` (boxes for the board area, actor seats, conversation panel) and
-`/draw` (the static room art, a procedure painted on the `/room` layer) plus optional
-`/ambient` (timeline setup).
+`/id /name /layout` and `/draw` (the static room art, a procedure painted on the `/room`
+layer), plus optional `/board-theme` (a name for the game's presentation, pkboardgame section 5).
+`/layout` has the boxes `/board`, `/conversation` and `/status`, each `[x y w h]`, and `/seats`,
+an array of such boxes for the actors, the opponent's first. `/ambient` (timeline setup) is
+reserved: nothing runs it. Nothing applies the manifest's `theme` yet either; it is only
+copied into the RoomInstance.
 
 Library: `sdk/room.ps` (its header lists the procedures).
 
@@ -182,7 +201,8 @@ events (speech text, entries) are marked `/deterministic false`; game log entrie
 deterministic record. The application logs a game event when it is applied, and only if an
 onlooker may see it (`/events-for`); `/said` with `/text` for each line spoken aloud,
 `/private` during a match of a game that hides something; and `/match-started
-/match-resumed /match-over /match-abandoned` with `/match` and `/game`. After a crash the
+/match-resumed /match-over /match-abandoned` with `/match` and `/game`; `/match-over` also has
+`/returns`. `/at` is the host's `/now`, which starts from 0 again each time the host is started. After a crash the
 match goes on from the last save, so events after that save are in the log twice, under new
 `/seq`.
 
