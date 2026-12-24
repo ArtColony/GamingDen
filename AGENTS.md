@@ -72,6 +72,10 @@ suite you did not run as passing.
 | `cast/<id>/` exported by psavatar (see `lib/VENDORED.md` for which) | psavatar character packages at a pinned commit | Same. A character authored in this repository under `cast/` is GamingDen's own and may be edited by its owner workstream |
 | Sibling checkouts (`../pscat`, `../psanim`, `../psavatar`, `../agora`) | Other repositories with their own SDLC | Read only. Never commit, push or edit there from a GamingDen task |
 
+Licences: code is MIT OR Apache-2.0, art and visual design CC0-1.0, by path in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Add no third-party image, font, sound or
+code without its source and licence there.
+
 Also: do not file upstream issues, create the GitHub repository or cut a release. Those
 are owner actions (see [docs/decisions/README.md](docs/decisions/README.md)).
 
@@ -79,6 +83,7 @@ are owner actions (see [docs/decisions/README.md](docs/decisions/README.md)).
 
 ```
 INIT.md  AGENTS.md  CLAUDE.md  README.md  SDLC.md
+LICENSE-*  THIRD_PARTY_NOTICES.md
 app.ps  manifest.toml      application entry and manifest (see docs/STATUS.md)
 sdk/        GamingDen's own PostScript libraries: base, kernel, ui, pkboardgame,
             actor, director, memory, characters (and room, per the social contract)

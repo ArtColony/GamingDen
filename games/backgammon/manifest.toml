@@ -5,7 +5,7 @@ version = "0.1.0"
 name = "Backgammon"
 summary = "The classic race game with the doubling cube."
 tags = ["board", "dice", "two-player"]
-license = "MIT OR Apache-2.0"
+license = "(MIT OR Apache-2.0) AND CC0-1.0"
 entry = "game.ps"
 
 [requires]

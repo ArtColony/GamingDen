@@ -105,5 +105,9 @@ Read [docs/architecture/OVERVIEW.md](docs/architecture/OVERVIEW.md) for the desi
 
 ## License
 
-Package manifests declare `MIT OR Apache-2.0`. Vendored files keep their upstream
-licenses (`lib/VENDORED.md`). A top-level license file is not yet present.
+The code is licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your
+option. The images and the look and feel (characters, rooms, board themes, pictures,
+films and the site's styling) are dedicated to the public domain under
+[CC0-1.0](LICENSE-CC0). CC0 grants no rights in the GamingDen name or logo.
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists what is under which terms,
+including the files copied from pscat and psavatar.
