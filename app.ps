@@ -45,6 +45,8 @@ gdapp begin
 % animation runs (null when none), qe-before what the board showed before it; play-seed
 % the seed the strategies' contexts carry; table-live true while restored entries are shown.
 /shown-obs null def /qe-cur null def /qe-before null def /play-seed 0 def /table-live false def
+% The two clocks (build-stage); board-stale: the board's was cut in a tick, so show it afresh.
+/tl null def /board-tl null def /board-stale false def
 % The stay in the present room (enter-room): << /room the handle of sdk/room.ps, null until it
 % answers /answered bool /left bool /early [ events that happened before the answer ] >>
 % visits-due: room id -> its visit, for the rooms that have not answered yet.
@@ -177,9 +179,7 @@ gdapp begin
   /ev << /surface stage >> /new Events send def
   /tl << /rate 30 >> /new Timeline send def
   stage /attach tl send
-  % the board has a clock of its own, so a restore can take its animation up where it was
-  /board-tl << /rate 30 >> /new Timeline send def
-  stage /attach board-tl send
+  new-board-clock
   /L-room << /w 1280 /h 800 /pickable false /clips false
              /draw { gdapp /room-def get /draw get exec } >> /new Canvas send def
   /L-board << /w 1280 /h 800 /pickable false /clips false >> /new Canvas send def
@@ -187,6 +187,15 @@ gdapp begin
   /L-ui << /w 1280 /h 800 /pickable false /clips false >> /new Canvas send def
   [ L-room L-board L-actors L-ui ] { /adopt stage send } forall
   /layer-of << /room L-room /board L-board /actors L-actors /ui L-ui >> def
+} def
+
+% The board has a clock of its own, so a restore can take its animation up where it was. It
+% gets a new one when a match is left: nobody ticks what that game still has on the old.
+/new-board-clock {
+  board-tl null ne { stage /release board-tl send } if
+  /board-tl << /rate 30 >> /new Timeline send def
+  stage /attach board-tl send
+  /board-stale false def
 } def
 
 % ---- room ------------------------------------------------------------------
@@ -455,6 +464,7 @@ gdapp begin
   pres null ne { /detach pres send /pres null def } if
   board-canvas null ne { board-canvas /detach exch send /board-canvas null def } if
   /match null def /queue [ ] def /qe-cur null def /ended false def /coach null def
+  new-board-clock
   /board gd.damage /board-bg gd.damage
   place-seats
 } def
@@ -767,8 +777,15 @@ gdapp begin
   } ifelse
 } def
 
+/show-again { % --      what the board shows, without animation; the queue goes on from there
+  shown-obs queue length 0 eq { user /id get /legal-for match send } { [ ] } ifelse /sync pres send
+  /board gd.damage
+} def
+
 /pump {
   match null ne pres null ne and {
+    % the flag goes last: a board that cannot do this either uses up its strikes
+    board-stale { show-again /board-stale false def } if
     /busy? pres send not {
       /qe-cur null def
       queue length 0 gt { next-queued } { /table-live false def drive } ifelse
@@ -1183,10 +1200,43 @@ gdapp begin
 % ---- when the host cuts a dispatch (a package ran past the budget) -------------------
 % The host stops the call where it stands; nothing in PostScript can catch that, so
 % whatever was half done stays half done. `in-dispatch` is still true at the next
-% event: that is how the app knows. Two repairs: the Events object, when the cut fell
-% inside a delivery (it stays "busy" and refuses every later tick), and the match, when
-% a game keeps failing (three unfinished dispatches during one match, or one inside a
-% delivery, where the presentation's event wiring is lost with the old Events).
+% event: that is how the app knows. Three repairs: a clock, when the cut fell inside one
+% of its ticks (it stays "ticking" and refuses every later one); the Events object, when it
+% fell inside a delivery (it stays "busy", likewise); and the match, when a game keeps
+% failing (three unfinished dispatches during one match, or one inside a delivery, where
+% the presentation's event wiring is lost with the old Events).
+
+% Put a Timeline right after a cut inside a tick. The actors and the board hold on to it and
+% to what they have on it, so it is repaired and not replaced. That needs four of its private
+% fields (lib/timeline.ps: ticking, doing, queue, dirty); no message of it does this. What was
+% cut, /doing, goes on as follows:
+%   a tween has its turn on the next tick;
+%   a call that was to run once is over, like one that raised: it may have done half its work;
+%   the beat of a repeating call is run again on the next tick, unless the next beat is
+%     already in the list.
+% With drop, all that waits on the timeline is cancelled: the strikes are used up, and what was
+% cut may have scheduled itself again under another id.
+/free-clock { % drop timeline -- was-ticking
+  {
+    ticking {
+      { cancelall } {
+        /doing load null eq { false } { /doing load /kind get /call eq } ifelse {
+          /doing load /every get null eq
+          queue {
+            dup /seq get /doing load /seq get eq exch /at get /doing load /at get gt and or
+          } forall
+          { /doing load /dead true put /dirty true def } if
+        } if
+      } ifelse
+      /ticking false def /doing null def true
+    } { pop false } ifelse
+  } exch send
+} def
+
+/free-clocks { % --      both, before anything else is sent to them
+  strikes 3 ge tl free-clock { (clock-freed actors) log } if
+  strikes 3 ge board-tl free-clock { (clock-freed board) log /board-stale match null ne def } if
+} def
 
 /abandon-match { % reason --
   (match-abandoned id=) match-id gd-concat ( game=) gd-concat game-id gd-str gd-concat ( reason=) gd-concat exch gd-concat log
@@ -1195,6 +1245,7 @@ gdapp begin
   /match null def /pres null def /queue [ ] def /qe-cur null def /ended false def /coach null def /strikes 0 def
   place-seats
   board-canvas null ne { board-canvas /detach exch send /board-canvas null def } if
+  new-board-clock
   /board gd.damage /board-bg gd.damage
   (That game stopped responding and was closed. Press Games to choose another.) set-status
   % last, because this is the game's own code again: if it is cut too, nothing is left to undo
@@ -1206,6 +1257,7 @@ gdapp begin
   /by-table table-live match null ne and def /table-live false def
   by-table not { /strikes strikes 1 add def } if
   (unfinished-dispatch strikes=) strikes gd-str gd-concat log
+  free-clocks
   mark { /drain ev send } stopped { true } { false } ifelse /stuck exch def cleartomark
   stuck {
     /ev << /surface stage >> /new Events send def /faults-seen 0 def

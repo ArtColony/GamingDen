@@ -73,7 +73,7 @@ suite social      tests/social/run.sh             fast bash tests/social/run.sh
 suite personas    tests/personas/check.ps         fast ps_suite tests/personas/check.ps
 suite rooms       rooms                           fast room_suite
 suite host        host/Cargo.toml                 slow cargo test --release --manifest-path host/Cargo.toml
-suite integration tests/integration.sh            fast env GD_TEST_TMP="$LOGS/integration" bash tests/integration.sh match save rooms chat lobby games packages
+suite integration tests/integration.sh            fast env GD_TEST_TMP="$LOGS/integration" bash tests/integration.sh match save cuts rooms chat lobby games packages
 suite security    tests/security/run.sh           fast env GD_TEST_TMP="$LOGS/security" bash tests/security/run.sh
 suite contracts   tests/contracts.py              fast python3 tests/contracts.py
 

@@ -116,8 +116,8 @@ request; its `ci-ok` job is the check `main` requires.
 |---|---|---|
 | Everything | `bash tests/run-all.sh` (`--quick` skips cargo and the oracle) | PASS |
 | Rules, three games and the SDK | `bash tests/run-rules.sh` (includes `games/checkers/tests`, `games/dominoes/tests`) | 18 of 18 files |
-| Application, headless | `bash tests/integration.sh [match save rooms chat lobby games packages security]` (`rooms`, added later: the RoomInstance, its match, the room log and the characters across restarts, for the Den and the Terrace, with `tests/app/rooms_test.ps`) | 61 passed, 5 known limitations |
-| Security | `bash tests/security/run.sh [budgets files manifests services prompt gaps snapshot outbound]` | 84 passed, 5 known gaps |
+| Application, headless | `bash tests/integration.sh [match save cuts rooms chat lobby games packages security]` (`cuts`, added later: a dispatch cut inside a tick of the actors' or the board's clock, planted by `tests/app/cuts.ps` in a scratch copy; `rooms`, added later: the RoomInstance, its match, the room log and the characters across restarts, for the Den and the Terrace, with `tests/app/rooms_test.ps`) | 61 passed, 5 known limitations |
+| Security | `bash tests/security/run.sh [budgets files manifests services prompt gaps snapshot outbound]` | 84 passed, 5 known gaps (`budgets` has since gained `evil-tweenloop`: an animation step that never returns) |
 | Screenshots of the app | `bash tests/app/shots.sh` (into `gallery/app/`) | looked at by hand |
 | Performance | `bash tests/app/perf.sh`, `bash tests/app/perf.sh soak` | `docs/performance.md` |
 | Checkers pictures | `bash games/checkers/tests/gallery.sh` | PASS |

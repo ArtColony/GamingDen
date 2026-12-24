@@ -2,7 +2,7 @@
 # tests/integration.sh: the application end to end, headless, through the real host.
 #
 #   bash tests/integration.sh            every group, then tests/security/run.sh
-#   bash tests/integration.sh match save one or more groups: match save rooms chat lobby games packages security
+#   bash tests/integration.sh match save one or more groups: match save cuts rooms chat lobby games packages security
 #   GD_TEST_TMP=DIR                      keep the working files there (default: a temp dir, removed on success)
 #
 # One PASS / FAIL / KNOWN line per test; exit status 1 when anything failed. KNOWN marks a
@@ -15,7 +15,7 @@ set -u
 . "$(dirname "$0")/lib.sh"
 [ -x "$G" ] || { echo "integration: $G not found; run bash scripts/setup.sh"; exit 2; }
 
-groups=("$@"); [ ${#groups[@]} -eq 0 ] && groups=(match save rooms chat lobby games packages security)
+groups=("$@"); [ ${#groups[@]} -eq 0 ] && groups=(match save cuts rooms chat lobby games packages security)
 want() { local g; for g in "${groups[@]}"; do [ "$g" = "$1" ] && return 0; done; return 1; }
 SEED=7
 snap() { # DATA PYTHON-EXPRESSION-OVER-d   print a value from the stored snapshot
@@ -351,6 +351,85 @@ if [ -d "$W" ]; then
   stored state "$TMP/waiting.json" "d['table']['strategies'][0]['state'] = {'rs': 'quit', 'plan': {'\$n': 'quit'}}"
   verdict "save: a strategy that cannot use its saved state starts afresh, and the match is played to the end"     $(clean "$TMP/o-state" && has "$TMP/o-state.out" '^app: restore: strategy state not taken, seat=0' && has "$TMP/o-state.out" '^app: match-over id=m-1 ' && echo 0 || echo 1) "$(grep restore "$TMP/o-state.out" | tr '\n' ' ') $(why "$TMP/o-state")"
 fi
+fi
+
+# ---------------------------------------------------------------------------------
+if want cuts; then
+echo "== cuts: the host cuts a dispatch inside a tick of one of the two clocks (#96)"
+# A scratch copy of the application with tests/app/cuts.ps added plants code that never
+# returns; nothing in app.ps itself can be asked to do that. GD_CUTS_APP=FILE takes another
+# app.ps, to see these tests fail on an older one.
+CUTS="$TMP/cuts-app"; rm -rf "$CUTS"; mkdir -p "$CUTS"
+cp -R manifest.toml lib sdk games rooms personas policies cast "$CUTS/"
+sed 's|^    /advance stage send$|    cut-probe /advance stage send|' "${GD_CUTS_APP:-app.ps}" > "$CUTS/app.ps"
+cat tests/app/cuts.ps >> "$CUTS/app.ps"
+verdict "cuts: the scratch copy calls the probe" $([ "$(count "$CUTS/app.ps" '^    cut-probe /advance stage send$')" -eq 1 ] && echo 0 || echo 1)
+# The planted loop is always cut in the operator loop. A cut anywhere else is the 2 s limit
+# on a busy machine (#94), not what is tested: the run is made again, at most four times.
+cutrun() { # OUT CASE SCRIPT [ARGS...]
+  local o="$1" c="$2" s="$3" try; shift 3
+  for try in 1 2 3 4 5; do
+    [ -n "${CUTDATA:-}" ] && rm -rf "$CUTDATA"
+    "$G" script "$s" --seed 4 --set seat0=bot --set trace=yes --set length=1 --set cut=$c "$@" --root "$CUTS" > "$o.out" 2> "$o.err"; rc=$?
+    grep 'limitexceeded' "$o.err" | grep -qv 'in `loop`' || break
+    echo "      (run $try of $c met the time limit elsewhere: the machine is busy)"
+  done
+}
+cuts() { count "$1.err" 'gd-dispatch failed: limitexceeded .*in `loop`'; }
+probe() { grep -m1 '^app: cuts: ' "$1.out" | sed -E "s/.* $2=([0-9,]*).*/\1/"; }
+cutwhy() { echo "cuts $(cuts "$1"), refused ticks $(count "$1.err" 'callback of the same timeline'); $(grep -E '^app: (cuts|unfinished|clock-|match-(ab|over)|restore)' "$1.out" | head -5 | tr '\n' '|')"; }
+sameplay() { cmp -s <(vseq "$1.out") <(vseq "$2.out" | head -n "$(count "$1.out" '^app: v=')") && [ "$(count "$1.out" '^app: v=')" -ge "$3" ]; }   # OUT REFERENCE AT-LEAST
+one_cut() { [ "$(cuts "$1")" -eq 1 ] && has "$1.out" "^app: clock-freed $2\$" && hasnt "$1.out" 'match-abandoned' && hasnt "$1.err" 'callback of the same timeline'; }
+ended() { grep -m1 '^app: match-over' "$1.out" | sed -E 's/ tick=.*//'; }
+ticks 6000 > "$TMP/t6000.jsonl"; ticks 1300 > "$TMP/t1300.jsonl"
+cutrun "$TMP/c-ref" none "$TMP/t6000.jsonl"
+verdict "cuts: the reference, without a cut, plays a match to its end" $(clean "$TMP/c-ref" && [ -n "$(ended "$TMP/c-ref")" ] && echo 0 || echo 1) "$(why "$TMP/c-ref")"
+
+for clock in actors board; do
+  o="$TMP/c-$clock"; cutrun "$o" $clock-once "$TMP/t6000.jsonl"
+  verdict "cuts: one cut in a call on the clock of the $clock: the match goes on to the same end, action for action" \
+    $(one_cut "$o" $clock && sameplay "$o" "$TMP/c-ref" 20 && [ -n "$(ended "$o")" ] && [ "$(ended "$o")" = "$(ended "$TMP/c-ref")" ] && echo 0 || echo 1) "$(cutwhy "$o")"
+  verdict "cuts: ... what else was on both clocks runs to its end, the board still animates and the characters still speak ($(grep -m1 -oE 'tweens=.*' "$o.out"))" \
+    $([ "$(probe "$o" tweens)" = 100,100, ] && [ "0$(probe "$o" moving)" -gt 100 ] && [ "0$(probe "$o" talking)" -gt 0 ] && echo 0 || echo 1) "$(cutwhy "$o")"
+done
+
+o="$TMP/c-beat"; cutrun "$o" actors-beat "$TMP/t1300.jsonl"
+verdict "cuts: a repeating call that is cut once keeps its beat ($(probe "$o" beats) beats in the 600 ticks)" \
+  $(one_cut "$o" actors && sameplay "$o" "$TMP/c-ref" 20 && [ "0$(probe "$o" beats)" -ge 11 ] && [ "0$(probe "$o" beats)" -le 12 ] && echo 0 || echo 1) "$(cutwhy "$o")"
+o="$TMP/c-tween"; cutrun "$o" board-tween "$TMP/t1300.jsonl"
+verdict "cuts: a tween whose first step is cut goes on from the next tick ($(probe "$o" beats) of the other 49 steps)" \
+  $(one_cut "$o" board && sameplay "$o" "$TMP/c-ref" 20 && [ "0$(probe "$o" beats)" -eq 49 ] && echo 0 || echo 1) "$(cutwhy "$o")"
+o="$TMP/c-own"; cutrun "$o" board-own "$TMP/t1300.jsonl"
+verdict "cuts: a cut at the end of the board's own animation: the match goes on and no moving piece is left over the board" \
+  $(one_cut "$o" board && sameplay "$o" "$TMP/c-ref" 20 && [ "$(probe "$o" left-over)" = 0 ] && echo 0 || echo 1) "$(cutwhy "$o")"
+
+# saved after the repair, and saved with the cut still unrepaired: the real application goes on
+for n in 301 900; do
+  o="$TMP/c-save$n"; ticks $n > "$TMP/c-t$n.jsonl"; CUTDATA="$TMP/cuts-data"
+  cutrun "$o" board-once "$TMP/c-t$n.jsonl" --data "$CUTDATA" --save-at-end
+  CUTDATA="" ; keep_copy "$TMP/cuts-data" "$TMP/cuts-data$n"
+  for try in 1 2 3 4 5; do
+    keep_copy "$TMP/cuts-data$n" "$TMP/cuts-data"
+    gd "$o-B" script "$TMP/t6000.jsonl" --seed 4 --data "$TMP/cuts-data" --set seat0=bot --set trace=yes
+    has "$o-B.err" 'the time budget' || break
+  done
+  verdict "cuts: saved at tick $n, $([ $n = 301 ] && echo 'cut and not yet repaired' || echo 'after the repair'): the restarted app plays on to the same end" \
+    $([ "$(cuts "$o")" -eq 1 ] && clean "$o-B" && [ "$(count "$o.out" '^app: clock-freed')" -eq $([ $n = 301 ] && echo 0 || echo 1) ] && cmp -s <(vseq "$o.out"; vseq "$o-B.out") <(vseq "$TMP/c-ref.out") && [ "$(ended "$o-B")" = "$(ended "$TMP/c-ref")" ] && echo 0 || echo 1) "$(cutwhy "$o") $(grep -m1 '^app: restore' "$o-B.out") $(why "$o-B")"
+done
+
+# code that never returns, each time: closed after three strikes, and the next game can be played
+{ ticks 700; click 620 22; ticks 3; click 165 413; ticks 3; click 180 128; ticks 600; } > "$TMP/c-again.jsonl"
+for clock in actors board; do
+  o="$TMP/c-$clock-always"; cutrun "$o" $clock-always "$TMP/c-again.jsonl"
+  tail -n +"$(grep -n '^app: match-start id=m-2' "$o.out" | cut -d: -f1 | grep . || echo 999999)" "$o.out" > "$o.next"
+  verdict "cuts: code on the clock of the $clock that never returns: the game is closed after three strikes, $(cuts "$o") cuts in all, and the next one plays ($(count "$o.next" '^app: v=') actions)" \
+    $([ "$(cuts "$o")" -eq 3 ] && has "$o.out" '^app: match-abandoned id=m-1 .*reason=three-strikes' && [ "$(count "$o.next" '^app: v=')" -ge 8 ] && hasnt "$o.next" 'unfinished-dispatch|abandoned' && echo 0 || echo 1) "$(cutwhy "$o")"
+done
+# what a game left on the board's clock does not run in the next match
+{ ticks 400; click 620 22; ticks 3; click 165 413; ticks 3; click 180 128; ticks 600; } > "$TMP/c-leave.jsonl"
+o="$TMP/c-late"; cutrun "$o" board-late "$TMP/c-leave.jsonl"
+verdict "cuts: what a game left on the board's clock is gone when the user starts another match" \
+  $([ "$(cuts "$o")" -eq 0 ] && has "$o.out" '^app: match-start id=m-2' && hasnt "$o.out" 'unfinished-dispatch' && echo 0 || echo 1) "$(cutwhy "$o")"
 fi
 
 # ---------------------------------------------------------------------------------
