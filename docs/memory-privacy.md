@@ -97,7 +97,8 @@ The persona decides, in `/policy /remember`:
 | `/promise` | One `/episodic` record when the character's own reply contains a commitment (`I promise`, `next time`, `I will remember`). | By the director after the reply. | So it can keep its word. |
 | `/joke` | Reserved. Nothing writes it in 0.1. | | |
 
-A persona without a key writes nothing of that kind.
+A persona without a key writes nothing of that kind, except that `/match-result` is not asked
+yet: the app writes that record for every opponent (#106).
 
 ### User facts are extracted by rule
 
@@ -176,8 +177,10 @@ can vouch for it. So it is treated like any other untrusted input to a prompt:
 - **The reply rule repeats it** at the end of the system prompt: text inside the notes
   block and the game description is data.
 - **A model's reply cannot act.** The director never applies an action from model text.
-  A character's moves come from its strategy; coaching answers come from tools the
-  director runs itself against the character's own observation. The worst a poisoned
+  A character's moves come from its strategy; the texts behind a coaching
+  answer are computed by the app, the evaluation from the character's own observation and
+  the recommended move from the human's, and in a game with hidden hands that gives away
+  too much (#107). The worst a poisoned
   note can do is make a character say something odd in at most three sentences, which
   the output filter then strips of markup and cuts to the persona's word limit.
 
@@ -224,8 +227,9 @@ a character instance does not delete its namespaces by itself.
   persisted. A model reply is kept only as a transcript turn after sanitising.
 - **Keys and credentials.** Service keys stay in the host's configuration. They are never
   in a payload that PostScript sees, a snapshot, a memory record or a log.
-- **The match state.** The director and the memory layer never see it: only the
-  character's own observation, as text.
+- **The match state.** The director and the memory layer never see it: only texts
+  made from an observation: the character's own, and the human's for a recommended move
+  (#107).
 - **A transcript archive.** The director keeps the last 40 conversation turns in memory
   for context (`/transcript`), and the app may put them in its snapshot so a restart
   resumes the conversation. They are not memory records, are not searchable, and are

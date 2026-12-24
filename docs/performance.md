@@ -102,8 +102,8 @@ steady scenario fits the 33.3 ms frame at both scales, on average.
 0.05 to 0.4 ms on average. Its maximum grows with the cast: 8.4, 17.3, 25.5 and 32.9 ms
 for 1 to 4 avatars in a bot match, the same at both scales. That is about 8 ms per
 character in one tick. The application builds a game context for every character when a
-game event is given to the director (a description, an evaluation and the coach's advice
-from the character's own observation), which fits a cost per character; the peak was not profiled further.
+game event is given to the director (a description and an evaluation from the character's own
+observation, and the coach's advice from the human's), which fits a cost per character; the peak was not profiled further.
 
 **Paint.** The actors layer is repainted in almost every frame (841 of 853 with four
 avatars) and costs 2.3 ms for one avatar and 4.4 ms for four at scale 1; 6.1 and 11.5 ms
