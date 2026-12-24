@@ -52,6 +52,7 @@ specifies it), **future** (on the roadmap).
 |---|---|
 | [audit/compatibility.md](audit/compatibility.md) | Releases, pins and the capability matrix for pscat, psanim, psavatar and Agora, with probes. |
 | [audit/upstream-issues.md](audit/upstream-issues.md) | Issues and comments filed for pscat, psavatar and psanim on 2026-12-22, with links. |
+| [audit/drift-2026-12-24.md](audit/drift-2026-12-24.md) | The code compared with the ADRs, the contracts, the decision log and the overview: each drift with its resolution, and what was not checked. |
 | [../lib/VENDORED.md](../lib/VENDORED.md) | What is vendored, from which commit, and when it can be removed. |
 
 ## Agora

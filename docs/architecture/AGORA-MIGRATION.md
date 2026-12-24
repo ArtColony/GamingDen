@@ -117,7 +117,7 @@ build can still open the same exported data (rollback).
 
 - **Data and schema migration:** RoomInstance `/members` and `/permissions` gain a
   binding from participant id to principal (new optional field, schema 2, migrated by
-  `gd-migrate`). RoomEvent logs are replayed into the authority in `/seq` order; `/seq`
+  `gd-migrate`, which ADR 0007 decides on and nobody has written yet). RoomEvent logs are replayed into the authority in `/seq` order; `/seq`
   values are preserved. Match snapshots unchanged.
 - **Identity and permission mapping:** participant id → Commons principal; `/permissions`
   entries → grants (issuer: room owner; actions: `play`, `chat`, `admin`; expiry);
@@ -183,7 +183,7 @@ build can still open the same exported data (rollback).
   approval; an offline install from a cached bundle works.
 - **Rollback:** Registry keeps the previous version staged; locally, the previous package
   directory. State rollback needs a snapshot taken **before** the upgrade, because
-  `gd-migrate` only migrates forward: the host must keep the pre-upgrade snapshot
+  `gd-migrate` (not written yet) only migrates forward: the host must keep the pre-upgrade snapshot
   (work item GD-41).
 
 ### B7 Authoring and distribution

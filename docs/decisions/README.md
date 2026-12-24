@@ -15,14 +15,31 @@ decision is changed by a new ADR that supersedes the old one, not by editing his
 | [0006](0006-trust-model.md) | 0.1 runs trusted local packages in one interpreter; the host enforces budgets, read roots, manifest validation and service grants | accepted |
 | [0007](0007-persistence.md) | Schema-versioned plain-data snapshots as JSON in SQLite, an append-only game log with recorded chance, memory as a service | accepted |
 
+### Since the ADRs were written
+
+An ADR keeps its text. These statements in them no longer hold (checked on 2026-12-24,
+[../audit/drift-2026-12-24.md](../audit/drift-2026-12-24.md)):
+
+| ADR | Statement | Now |
+|---|---|---|
+| 0001 | The kernel does snapshot migration; packages live in `themes/` too | Neither exists yet. `app.ps` starts fresh when a snapshot's `/schema` is not its own |
+| 0001 | The language breakdown is not yet measured | 67% PostScript, 31% Rust, 2% other for the implementation; what to do about it is #47 |
+| 0003 | `lib/VENDORED.md` says that none of the six libraries is in v0.8.0 | Corrected there |
+| 0005 | Four layers; performance not yet measured | Five, with `/board-bg` for the board's static art; [../performance.md](../performance.md) |
+| 0006 | `requires.services` is checked at load | Only its syntax is |
+| 0007 | `gd-migrate` migrates old snapshots; packages are reloaded at their recorded versions | Not written; the installed version is loaded, whatever the snapshot recorded |
+| 0007 | Half-played animations are lost and restore starts from the last settled state | The snapshot's `/table` keeps the events not yet shown, the running animation and the strategies' states (#76) |
+
 ## Decisions recorded without an ADR
 
 | Decision | Where recorded |
 |---|---|
 | Repository layout departs from INIT section 15: `lib/` is vendored upstream PostScript only, GamingDen's libraries are in `sdk/`, avatar packages in `cast/` (psavatar's format fixes the `lib/...` and `cast/...` paths) | ADR 0003; `lib/VENDORED.md`; [../../AGENTS.md](../../AGENTS.md) |
-| Outward-facing actions are **not taken** and wait for the owner: creating the GitHub repository ArtColony/GamingDen, filing upstream issues, any release | This file; [../roadmap/issues.md](../roadmap/issues.md) GD-24 |
-| Until the repository exists, the work ledger is [../roadmap/issues.md](../roadmap/issues.md), each entry written to be filed verbatim as a GitHub issue (INIT section 11 asks for GitHub issues as the ledger) | [../roadmap/issues.md](../roadmap/issues.md) |
+| Outward-facing actions waited for the owner. The repository exists and the upstream issues are filed (GD-24, done); **a release still waits for the owner** | This file; [../../SDLC.md](../../SDLC.md) |
+| GitHub issues are the work ledger; [../roadmap/issues.md](../roadmap/issues.md) is the plan they were filed from | [../../SDLC.md](../../SDLC.md) |
 | The stage is 1280 x 800 units, ticks are 30 Hz, time is host monotonic milliseconds | [../contracts/runtime.md](../contracts/runtime.md) section 1 |
+| A match in progress is stored twice, in the application's snapshot and in the room's `/active-match`. The later one goes on (higher match number, then higher `/version`); when neither is later, the snapshot, because only it has the table. One that cannot be restored gives way to the other | `app.ps`, "which match goes on"; social contract section 6 |
+| Inference is off until a provider is chosen (`GAMINGDEN_LLM`), so nothing leaves the machine by default | Runtime contract section 11; `host/README.md` |
 
 ## Decision log: departures from PostScript-first
 
@@ -78,13 +95,21 @@ The native operator list was checked the same day: `register_operators` in
 | Layer compositing | Pixel buffers; ADR 0005. |
 | Manifest validation and path checks | Must run before, and not trust, package code. |
 | JSON encoding of plain data (`host/src/plain.rs`) | The boundary format; also rejects procedures and over-deep or over-large values before they are stored. |
+| Autosave (every 30 s) and the save when the window is closed | Only the host knows that the window closes, and only it can write; what is saved is decided by `gd-save`. |
+| Error screen after three failed paints of a layer | It must work when the application's own painting does not. |
+| Log file `gdhost.log` | File writes. |
+| Deterministic fakes of the services and a clock moved by ticks, in the headless modes | They replace native adapters. |
+| `gdhost memory list\|export\|forget\|edit` | The user's access to stored memories must not depend on the application. |
 
 ### Not PostScript and not host
 
 | Item | Language | Why |
 |---|---|---|
 | Rules oracle (`tests/oracle/*.py`) | Python 3, standard library | An independent implementation written blind from the rules, used only to test the PostScript rules. Independence is the point; it is never shipped or loaded by the app. |
-| Test and setup scripts (`scripts/*.sh`, `tests/**/*.sh`) | POSIX shell | Glue around `pscat` and `cargo`. |
+| Test and setup scripts (`scripts/*.sh`, `tests/**/*.sh`, `games/checkers/tests/gallery.sh`) | Shell: POSIX `sh` or bash, as the first line says | Glue around `pscat` and `cargo`. |
+| Contract check (`tests/contracts.py`) | Python 3, standard library | Compares names in Markdown, Rust and PostScript text; needs no build. |
+| Documentation site (`site/tools/build.py`, `site/assets/site.js`, HTML, CSS) | Python 3, JavaScript, HTML, CSS | A static site for browsers; not part of the application. |
+| CI (`.github/workflows/*.yml`) | YAML | GitHub's format. |
 | Avatar export | psavatar's `scripts/package.py`, run upstream at the pinned commit | Reuses psavatar's own tool (ADR 0003). |
 
 ### Logic kept in PostScript although native would be simpler or faster
@@ -97,12 +122,22 @@ The native operator list was checked the same day: `register_operators` in
 | Text input and widgets (`sdk/ui.ps`) | PSCat has no widget toolkit (audit). Gained: no native UI dependency. |
 | Service-call bookkeeping and the topic bus (`sdk/kernel.ps`) | A few hundred steps per event. Gained: the same code under plain `pscat` and psanim. |
 
+### Private names of vendored libraries
+
+The libraries in `lib/` are not edited, and their public messages do not cover two needs. Both
+uses must be checked again when the pin moves (#23).
+
+| Where | Private names | Why |
+|---|---|---|
+| `free-clock` in `app.ps` | Fields `ticking`, `doing`, `queue`, `dirty` of a `Timeline` (`lib/timeline.ps`) | A budget cut inside a tick leaves the clock refusing every later tick; no message repairs it (#96; the cause is #53) |
+| `bg--outside` and `Match` in `sdk/pkboardgame.ps` | `oop--state`, `oop--classmsgs` (`lib/oop.ps`) | Listeners run outside the match's own scope; `/restore` and `/replay` are class messages |
+
 ## Assumptions and tradeoffs
 
 | # | Assumption or tradeoff | Risk if wrong | Revisit when |
 |---|---|---|---|
-| 1 | One interpreter is fast enough for rules, UI, four actors and the director inside a 2 s dispatch budget and 30 Hz ticks | Dropped frames; a need for native primitives or a second interpreter | The performance baseline (GD-17) |
-| 2 | Per-layer damage is fine-grained enough | `/actors` repaint dominates with four avatars | GD-17 |
+| 1 | One interpreter is fast enough for rules, UI, four actors and the director inside a 2 s dispatch budget and 30 Hz ticks | Dropped frames; a need for native primitives or a second interpreter | Measured in [../performance.md](../performance.md): 14.7 ms a tick with two avatars and 18.5 ms with four at scale 2, of 33.3 ms. Again when a game or room is much heavier |
+| 2 | Per-layer damage is fine-grained enough | `/actors` repaint dominates with four avatars | Measured: it does, at 11.5 ms on average at scale 2, within the frame. Again with more avatars |
 | 3 | The vendored libraries at `cea3fdc0` will ship in a pscat release without incompatible changes | Re-vendoring and porting work before stable | pscat's 0.9.0 milestone closes |
 | 4 | psavatar's package format is stable enough to build personas on | `cast/` re-export and persona fixes | psavatar's first tagged release |
 | 5 | Trusted local packages are acceptable for a development preview | None for the preview; blocks any public package distribution | Before any catalog of third-party packages (GD-29) |
