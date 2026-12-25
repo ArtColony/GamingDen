@@ -32,12 +32,13 @@ end
 [ (backgammon) true (2026-12-20T10:00:00) rec ] /ok true P greets (I won backgammon, Jerome) (the character won the last match) one
 [ (checkers) false (2026-12-20T10:00:00) rec ] /ok true P greets (Jerome, you won checkers) (the human won it) one
 [ (dominoes) null (2026-12-20T10:00:00) rec ] /ok true P greets (Jerome, a draw at dominoes) (a draw) one
-[ (checkers) false (2026-12-19T10:00:00) rec (backgammon) true (2026-12-21T10:00:00) rec (dominoes) null (2026-12-20T10:00:00) rec ]
-  /ok true P greets (I won backgammon, Jerome) (of several, the latest, in whatever order they come) one
 /T (2026-12-21T10:00:00) def
-[ (checkers) true T rec dup /id 9 put (backgammon) false T rec dup /id 4 put ] /ok true P greets (I won checkers, Jerome) (two of the same second: the one stored last) one
-[ (backgammon) false T rec dup /id 4 put (checkers) true T rec dup /id 9 put ] /ok true P greets (I won checkers, Jerome) (and in the other order) one
-[ (checkers) true T rec dup /subject (char-sophia-1) put (backgammon) false (2026-12-20T10:00:00) rec ]
+/idd { 1 index exch /id exch put } def   % record id -- record
+[ (checkers) false T rec 3 idd (backgammon) true T rec 9 idd (dominoes) null T rec 5 idd ]
+  /ok true P greets (I won backgammon, Jerome) (of several, the one stored last, in whatever order they come) one
+[ (checkers) true (2026-01-01T00:00:00) rec 9 idd (backgammon) false T rec 4 idd ]
+  /ok true P greets (I won checkers, Jerome) (also when the clock was denied or set back at the last match) one
+[ (checkers) true T rec 9 idd dup /subject (char-sophia-1) put (backgammon) false T rec 4 idd ]
   /ok true P greets (Jerome, you won backgammon) (a match with somebody else is not the last match with this human) one
 /lists [ H /h.reqlog get { dup /service get /memory eq { dup /op get /list eq { /payload get } { pop } ifelse } { pop } ifelse } forall ] def
 lists length 1 eq { lists 0 get dup /owner get (char-quill-1) eq exch /kind get /game eq and lists 0 get /limit known not and } { false } ifelse
@@ -46,7 +47,7 @@ lists length 1 eq { lists 0 get dup /owner get (char-quill-1) eq exch /kind get 
 [ (backgammon) true (2026-12-20T10:00:00) rec ] /unavailable true P greets (known Jerome) (memory not available: the ordinary greeting) one
 [ (backgammon) true (2026-12-20T10:00:00) rec ] /silent true P greets (known Jerome) (memory does not answer in time: the ordinary greeting) one
 [ (backgammon) true (2026-12-20T10:00:00) rec ] /ok false P greets (new) (somebody new is greeted as new) one
-[ << /text (x) >> << /text (y) /data 7 >> << /text (z) /created 5 /data << /game (chess) /won true >> >>
+[ << /text (x) >> << /text (y) /data 7 >> << /text (z) /created 5 /data << /game (chess) >> >>
   << /text (w) /created (2026-12-20T10:00:00) /data << /game 9 /won true >> >>
   << /text (v) /created (2026-12-20T10:00:00) /data << /game (chess) /won (yes) >> >> ]
   /ok true P greets (known Jerome) (records of the wrong shape are passed over) one
@@ -58,6 +59,18 @@ h-reset H /h.mem [ (backgammon) true (2026-12-20T10:00:00) rec ] put
 << /type /entered /by (user-jerome) >> /notice d send 5 h-ticks
 late (user-jerome) ch-rel pop late (user-jerome) (2026-12-20T10:00:00) ch-note-seen 60 h-ticks
 d h-texts (I won backgammon, Jerome) (a character restored before the greeting still knows the last match) one
+% out again before the greeting, the memory deleted, and in again: nothing of the first lookup is left
+h-reset H /h.mem [ (backgammon) true T rec ] put
+/d << /cooldown-ticks 30 /greeting true /idle-chatter-ticks 0 >> 5 h-director def
+/back P null ch-new def
+back (user-jerome) ch-rel pop back (user-jerome) T ch-note-seen
+<< /character back /persona P /actor << >> /new FakeActor send /role /opponent >> /add d send
+<< /type /entered /by (user-jerome) >> /notice d send 8 h-ticks
+<< /type /left /by (user-jerome) >> /notice d send 2 h-ticks
+H /h.mem [ ] put
+<< /type /entered /by (user-jerome) >> /notice d send 200 h-ticks
+d h-texts dup (known Jerome) h-member exch (I won backgammon, Jerome) h-member not and
+  (a memory deleted while the player was out is not in the next greeting) check
 P /lines get dup /greet-won undef dup /greet-lost undef /greet-drawn undef
 [ (backgammon) true (2026-12-20T10:00:00) rec ] /ok true P greets (known Jerome) (a persona without such lines uses /greet-known) one
 

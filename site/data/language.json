@@ -12,7 +12,7 @@
   {
    "lines": {
     "Configuration": 786,
-    "PostScript": 26857,
+    "PostScript": 26870,
     "Python": 1049,
     "Rust": 6365,
     "Shell": 2090
@@ -24,7 +24,7 @@
    "lines": {
     "Configuration": 985,
     "HTML/CSS/JS": 1291,
-    "PostScript": 27733,
+    "PostScript": 27746,
     "Python": 1556,
     "Rust": 6365,
     "Shell": 2330

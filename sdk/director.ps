@@ -1346,7 +1346,7 @@ end
     /by null gd-get dup null eq { pop user /id get } if
     dr-entry { pop } {
       dr-touch
-      dr-pol /greeting get { /dr-greet-at dr-now 15 add store } if
+      dr-pol /greeting get { /dr-greet-at dr-now 15 add store /dr-last null store } if   % ask afresh
     } ifelse
   } def
 
@@ -1369,22 +1369,22 @@ end
       end
     } if
   } def
-  /dr-on-last { % records asked --
+  /dr-on-last { % records asked --     the last match is the one stored last: ids only grow, a clock may not
     8 dict begin
-      /.a exch def /.at () def /.n -1 def
+      /.a exch def /.n -1 def
       {
-        /.r exch def /.d .r /data null gd-get def /.c .r /created () gd-get def
+        /.r exch def /.d .r /data null gd-get def
         /.i .r /id 0 gd-get dup type /integertype ne { pop 0 } if def
         /.s .r /subject null gd-get def
-        .d type /dicttype eq .c type /stringtype eq and
+        .d type /dicttype eq
         .s null eq { false } { .s gd-str user /id get gd-str eq } ifelse and {
           .d /game null gd-get type dup /stringtype eq exch /nametype eq or
-          .c .at gt .c .at eq .i .n gt and or and {        % of the same second, the one stored last
+          .i .n gt and {
             /.k .d /outcome null gd-get dup null ne { gd-str (draw) eq } { pop false } ifelse { /greet-drawn } {
               .d /won null gd-get dup true eq { pop /greet-won } { false eq { /greet-lost } { null } ifelse } ifelse
             } ifelse def
             .k null ne {
-              /.at .c def /.n .i def .a /key .k put .a /game .d /game get gd-str 24 mem-cut put
+              /.n .i def .a /key .k put .a /game .d /game get gd-str 24 mem-cut put
             } if
           } if
         } if
@@ -1422,7 +1422,7 @@ end
     /by null gd-get dup null eq { pop user /id get } if
     dr-entry { pop } {
       dr-cancel-jobs
-      /dr-greet-at -1 store
+      /dr-greet-at -1 store /dr-last null store
       dr-cast length 0 gt {
         dr-greeter dup /farewell dr-line { /authored /farewell dr-offer } { pop } ifelse
       } if
