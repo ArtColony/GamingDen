@@ -468,11 +468,13 @@ ckp-env begin
   } ifelse
 } bind def
 /hint-text { % -- string | null      what the local player does now, in words for whoever is asked
-  playing? /turn 0 oget Local eq and Obs null ne and {
-    Sel null ne { forced-sq null ne { (Jump again: click a marked square) } { (Now click a marked square) } ifelse } {
-      must-capture? { (You must capture: click a ringed piece) } { (Click a ringed piece, then a marked square) } ifelse
-    } ifelse
-  } { null } ifelse
+  Obs null eq { null } {        % asked before the first observation: playing? and oget read it
+    playing? /turn 0 oget Local eq and {
+      Sel null ne { forced-sq null ne { (Jump again: click a marked square) } { (Now click a marked square) } ifelse } {
+        must-capture? { (You must capture: click a ringed piece) } { (Click a ringed piece, then a marked square) } ifelse
+      } ifelse
+    } { null } ifelse
+  } ifelse
 } bind def
 /last-text { % -- string   11-15, 22x15x8, or empty
   /last null oget dup null eq { pop () } {

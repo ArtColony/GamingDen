@@ -3,7 +3,7 @@
   {
    "lines": {
     "Configuration": 322,
-    "PostScript": 13115,
+    "PostScript": 13117,
     "Rust": 5494
    },
    "name": "Implementation",
@@ -12,7 +12,7 @@
   {
    "lines": {
     "Configuration": 786,
-    "PostScript": 25281,
+    "PostScript": 25298,
     "Python": 1049,
     "Rust": 6358,
     "Shell": 2038
@@ -24,7 +24,7 @@
    "lines": {
     "Configuration": 985,
     "HTML/CSS/JS": 1292,
-    "PostScript": 26157,
+    "PostScript": 26174,
     "Python": 1556,
     "Rust": 6358,
     "Shell": 2278
@@ -42,8 +42,8 @@
   },
   "checkers": {
    "Configuration": 22,
-   "PostScript": 1556,
-   "PostScript (tests)": 1480,
+   "PostScript": 1558,
+   "PostScript (tests)": 1495,
    "Shell (tests)": 59
   },
   "dominoes": {
