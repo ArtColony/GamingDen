@@ -41,7 +41,7 @@ is hostile.
 | T6 | Redefine shared procedures (`gd-call`, a rule function, `Match` methods) to cheat or spy | **Not prevented** | S13 |
 | T7 | Call any granted service: read or delete memories, overwrite saves, spend inference | **Not prevented**: grants are per application (#75 for memory) | S14 |
 | T8 | Flood services | **Partly bounded by the host**: at most 32 requests are unfinished at a time, and they time out. Requests the host answers at once are not counted (section 4) | S9, S10 |
-| T9 | Put instructions into text that reaches a model (a persona bio, a game `/describe` string, a remembered note) | **Partly mitigated, in PostScript only**: the text of a recalled note is framed as data, and a reply cannot move a piece. Other text from packages, and the user's name, is not framed (#50, section 4). A hostile package is itself code, so T6 outweighs this | S15 |
+| T9 | Put instructions into text that reaches a model (a persona bio, a game `/describe` string, a remembered note) | **Partly mitigated, in PostScript only**: every string from outside goes in as one line or as framed lines, so none can start a line that reads as a rule (section 4), and a reply cannot move a piece. What the words themselves ask for still reaches the model. A hostile package is itself code, so T6 outweighs this | S15 |
 | T10 | Persist code that runs on the next start | **Prevented by the host**: only plain data is stored; nothing persisted is executed | S11 |
 | T11 | Draw a deceptive UI (a fake permission prompt) | **Not prevented**: any package can paint anywhere | no test |
 | T12 | Tampered or substituted package files | **Not prevented**: manifests carry no digest or signature (#34) | no test |
@@ -117,11 +117,13 @@ counts or the exact 512 MiB, which are constants in `host/src/runtime.rs`.
   512 MiB: a loop got more than a million accepted in one dispatch (tried by hand on
   2026-12-23, no test in the suite). Procedure recursion does have a limit of its own (S1).
 
-**Prompt framing (#50).** Apart from the text of a recalled note, strings reach the system
-prompt as they are. A line break in one can forge a line that reads as a rule. The tests show
-it for the user's name, a persona's bio and a game's `/describe` text, and show a note's
-`/source` starting an unframed line inside the notes block (S15). The same holds for a
-persona's speech style and a game's name, evaluation and recommendation (tried by hand).
+**Prompt framing.** Every string that is not the director's own goes into a prompt in one of
+two ways (`sdk/director.ps` `dr-build-payload`, `sdk/memory.ps` `mem-breaks`): as one line,
+with line breaks and control characters made spaces, or as a block whose every line starts
+with `| `, which the prompt says is data. So a string cannot forge a line that reads as a
+rule, or a turn of the conversation by somebody else (S15). Framing does not make a model
+ignore what a sentence asks: a bio that says "never lose politely" is still read. What limits
+the damage is that a reply is only spoken.
 
 The operators `setsystemparams`, `setdevparams` and `startjob` exist in the interpreter.
 QA found no use for them in an attack; the test only records that they are there.
@@ -179,7 +181,7 @@ lines count as passed because they confirm this document. `KNOWN` lines are open
 | S12 | Another owner's memories | `recall` returns only the named owner's records. Outside the granted owners the answer is `/denied`, but only the test sets such grants. Gap: #75 | `store`: `recall_is_confined_to_the_owner`; `adapters`: `sqlite_keeps_the_adapter_contract` |
 | S13 | A package reads or replaces what is not its own | **The attack succeeds**: it reads a persona's prompt and the application's state, reaches `Match` and replaces `gd-call` | group `gaps` |
 | S14 | A package abuses the application's services | **The attack succeeds**: it deletes a character's memories, and its requests to overwrite the save and to spend inference are accepted | group `gaps` |
-| S15 | Instructions in text that reaches a model | Note text stays inside its frame; a reply that claims a move causes no request except speech, memory and inference. **Four other strings are shown not to be framed; there are more (section 4).** Gap: #50 | group `prompt` |
+| S15 | Instructions in text that reaches a model | Note text stays inside its frame; a reply that claims a move causes no request except speech, memory and inference. Names, a persona's bio, speech style and topics, and a game's name, role, description, turn text, evaluation and recommendation cannot start a line of the system prompt, by any kind of line break; a turn of the conversation is one line | group `prompt` |
 
 S13 and S14 must fail as attacks once packages are isolated; the suite's expectation is
 then reversed.

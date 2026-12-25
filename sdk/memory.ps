@@ -498,6 +498,40 @@
 /mem-notes-max-text 300 def       % bytes of one record's text
 /mem-notes-max-body 1800 def      % bytes between the markers
 
+% Text from outside (a note, a name, a package's strings) on its way into a prompt: every
+% kind of line break becomes a newline, every other control character a space. Line breaks are
+% CR LF, CR, VT, FF, and in UTF-8 NEL (C2 85) and the line and paragraph separators
+% (E2 80 A8, E2 80 A9).
+/mem-breaks { % s -- s'
+  8 dict begin
+    /.s exch def /.n .s length def /.o .n string def /.i 0 def /.k 0 def
+    /.at { .i add dup .n lt { .s exch get } { pop -1 } ifelse } def
+    { .i .n ge { exit } if
+      /.c .s .i get def /.w 1 def
+      /.b .c 10 ge .c 13 le and def
+      .c 13 eq { 1 .at 10 eq { /.w 2 def } if } if
+      .c 194 eq { 1 .at 133 eq { /.b true def /.w 2 def } if } if
+      .c 226 eq { 1 .at 128 eq 2 .at dup 168 eq exch 169 eq or and { /.b true def /.w 3 def } if } if
+      .o .k .b { 10 } { .c 32 lt .c 127 eq or { 32 } { .c } ifelse } ifelse put
+      /.k .k 1 add def /.i .i .w add def
+    } loop
+    .o 0 .k getinterval
+  end
+} bind def
+
+% the same as one line: nothing in it can start a line of the prompt
+/mem-one-line { % value -- s
+  gd-str mem-breaks dup 0 1 2 index length 1 sub { % s s i
+    2 copy get 10 eq { 2 copy 32 put } if pop
+  } for pop
+} bind def
+
+% the same with every line framed: for text whose lines matter (a board, a list)
+/mem-framed-block { % s -- s'     ends with a newline
+  mem-breaks
+  [ mem-notes-prefix 3 -1 roll { (\n) search { exch pop (\n) mem-notes-prefix 4 -1 roll } { exit } ifelse } loop (\n) ] mem-join
+} bind def
+
 % every line break inside the text starts a new framed line
 /mem-frame-text { % s -- s'
   [ exch
@@ -513,22 +547,18 @@
   dup /provenance null gd-get dup type /dicttype eq { /at null gd-get } { pop null } ifelse
   dup type /stringtype ne { pop dup /created null gd-get } if
   exch pop
-  dup type /stringtype eq { dup length 10 gt { 0 10 getinterval } if } { pop (undated) } ifelse
+  dup type /stringtype eq { dup length 10 gt { 0 10 getinterval } if mem-one-line } { pop (undated) } ifelse
 } bind def
 
 /mem-note-source { % record -- string
   /provenance null gd-get dup type /dicttype eq { /source null gd-get } { pop null } ifelse
-  dup type dup /nametype eq exch /stringtype eq or { gd-str dup length 24 gt { 0 24 getinterval } if } { pop (unknown) } ifelse
+  dup type dup /nametype eq exch /stringtype eq or { gd-str dup length 24 gt { 0 24 getinterval } if mem-one-line } { pop (unknown) } ifelse
 } bind def
 
 /mem-note-line { % record -- string     one framed bullet, ends with a newline
   3 dict begin
     /.r exch def
-    /.t .r /text get
-      % carriage returns count as line breaks too
-      dup length string copy
-      0 1 2 index length 1 sub { 2 copy get 13 eq { 2 copy 10 put } if pop } for
-      mem-trim
+    /.t .r /text get mem-breaks mem-trim
       dup length mem-notes-max-text gt { mem-notes-max-text mem-cut ( ...) gd-concat } if
       mem-frame-text def
     [ mem-notes-prefix (- [) .r mem-note-date (, ) .r mem-note-source (] ) .t (\n) ] mem-join

@@ -65,7 +65,7 @@ Commands are in [testing.md](testing.md).
 | Kernel and UI (`bash tests/run-all.sh kernel ui`) | verified | 2026-12-24, `aa2aa96`, PASS |
 | Contracts (`python3 tests/contracts.py`) | verified | 2026-12-24, `aa2aa96`, PASS, 9 comparisons |
 | Application (`tests/integration.sh`: match, save, cuts, rooms, chat, lobby, games, packages) | verified | 2026-12-24, `320a1f5`: PASS, 167 passed, 0 failed, 2 known limitations (`bash tests/run-all.sh integration` in CI; the same groups pass on macOS in parallel parts, `games` together with `match`, #100) |
-| Security (malicious package, exhaustion, out-of-root read) | verified | `bash tests/security/run.sh`, 2026-12-24, `320a1f5`: 85 passed, 0 failed, 5 known gaps |
+| Security (malicious package, exhaustion, out-of-root read) | verified | `bash tests/security/run.sh`, 2026-12-24, with #50: 100 passed, 0 failed, 3 known gaps |
 | Second storage and memory adapter (one JSON file, for tests only) | verified | It and SQLite pass the same ten assertions (`cd host && cargo test adapter_contract`, part of the host row) |
 
 ## Service adapters

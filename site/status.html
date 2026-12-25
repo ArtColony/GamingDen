@@ -339,7 +339,7 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
 <tr>
 <td>Security (malicious package, exhaustion, out-of-root read)</td>
 <td><span class="badge verified">verified</span></td>
-<td><code>bash tests/security/run.sh</code>, 2026-12-24, <code>320a1f5</code>: 85 passed, 0 failed, 5 known gaps</td>
+<td><code>bash tests/security/run.sh</code>, 2026-12-24, with #50: 100 passed, 0 failed, 3 known gaps</td>
 </tr>
 <tr>
 <td>Second storage and memory adapter (one JSON file, for tests only)</td>
@@ -763,7 +763,7 @@ try{var t=localStorage.getItem('gd-theme');if(t==='light'||t==='dark')d.setAttri
       </ul></div>
       <div class="card wine-top"><h3>Known defects</h3><ul>
         <li>A slow memory rise in very long runs (9 MiB over 1.4 million ticks), not yet located.</li>
-        <li>Two ways round the framing of untrusted text in a model prompt; a package can end the session with <code>quit</code>.</li>
+        <li>A package can end the session with <code>quit</code>.</li>
       </ul></div>
       <div class="card dusk-top"><h3>Release hygiene</h3><ul>
         <li>macOS only. Runs from a checkout; no packaged download.</li>

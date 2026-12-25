@@ -611,6 +611,8 @@ for p in sorted(glob.glob(sys.argv[2] + "/*.txt"), key=lambda p: int(os.path.bas
     text = open(p).read(); seen += 1
     system = text.split("\n\nConversation so far:")[0]
     game = system[system.index("The game as you see it"):]      # the description, the rule, the tool results
+    if not re.search(r"^\| Dominoes \(double-six", game, re.M) or not re.search(r"^\| Seat 0 is ", game, re.M): bad.append("prompt %d: the game's text is not framed" % seen)
+    game = re.sub(r"^\| ", "", game, flags=re.M)               # the frame of text from outside (#50)
     rest = "\n".join(l for l in game.split("\n") if not l.startswith(("Line, left to right:", "Hands are hidden in this game", "Dominoes (double-six")))
     if "Hands are hidden in this game" not in game: bad.append("prompt %d: no word about hidden hands" % seen)
     if "recommend_action" in system or re.search(SECRET, rest): bad.append("prompt %d: %s" % (seen, re.search("recommend_action.*|.*(?:%s).*" % SECRET, rest).group(0)))
