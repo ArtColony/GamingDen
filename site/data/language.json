@@ -3,7 +3,7 @@
   {
    "lines": {
     "Configuration": 322,
-    "PostScript": 14306,
+    "PostScript": 14329,
     "Rust": 5494
    },
    "name": "Implementation",
@@ -12,7 +12,7 @@
   {
    "lines": {
     "Configuration": 786,
-    "PostScript": 26609,
+    "PostScript": 26662,
     "Python": 1049,
     "Rust": 6358,
     "Shell": 2074
@@ -24,7 +24,7 @@
    "lines": {
     "Configuration": 985,
     "HTML/CSS/JS": 1291,
-    "PostScript": 27485,
+    "PostScript": 27538,
     "Python": 1556,
     "Rust": 6358,
     "Shell": 2314
@@ -36,20 +36,20 @@
  "games": {
   "backgammon": {
    "Configuration": 22,
-   "PostScript": 2054,
+   "PostScript": 2056,
    "PostScript (tests)": 1802,
    "Shell (tests)": 10
   },
   "checkers": {
    "Configuration": 22,
-   "PostScript": 1576,
-   "PostScript (tests)": 1495,
+   "PostScript": 1578,
+   "PostScript (tests)": 1498,
    "Shell (tests)": 59
   },
   "dominoes": {
    "Configuration": 22,
-   "PostScript": 1601,
-   "PostScript (tests)": 1424
+   "PostScript": 1603,
+   "PostScript (tests)": 1430
   }
  },
  "method": "non-blank lines of .ps .rs .toml .sh .py .yml .html .css .js; excluded: lib/, cast/companion, cast/concierge, cast/machine (vendored), .tools/, host/target/, gallery/, site/assets/, Cargo.lock, Markdown, JSON data and the built site pages",
