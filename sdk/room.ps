@@ -404,7 +404,7 @@
       % from here on ch-new-n makes a stand-in under this id, or no longer does
       ch-unread .id .x null eq .none not and { true put } { undef } ifelse
       .x null eq .old null ne and {
-        .none { .old ch-replace } if                    % nothing is stored: it is the real one
+        .none { .old ch-replace .old ch-stamp } if      % nothing is stored: it is the real one
         .c .old rm-resident-add
       } {
         .x null ne { /.p .x /persona get gd-str def } {
@@ -426,7 +426,7 @@
             [ .old { pop } forall ] { .old exch undef } forall
             .x { .old 3 1 roll put } forall /.x .old def
           } if
-          .none { .x ch-save } if
+          .none { .x ch-save .x ch-stamp } if
           .c .x rm-resident-add
         } ifelse
       } ifelse

@@ -31,6 +31,8 @@ roles = ["opponent", "spectator", "host", "commentator", "coach"]
      /opp-good-roll [ ... ] /hit [ ... ] /got-hit [ ... ] /double-offer [ ... ] /take [ ... ] /drop [ ... ]
      /win [ ... ] /lose [ ... ] /thinking [ ... ] /idle [ ... ] /farewell [ ... ] /spectate [ ... ]
      /fallback [ ... ]   % when inference is unavailable and the human said something
+     /greet-won [ ... ] /greet-lost [ ... ] /greet-drawn [ ... ]   % optional: a greeting about the
+                         % last match with this human, by how the character did; (%s) and (%g), the game
   >>
   /game-lines <<       % optional: lines for other games than those under /play, see below
      /checkers << /hit [ ... ] /crown [ ... ] /spectate [ ... ] >>
@@ -76,7 +78,14 @@ Plain data, stored under storage ns `characters`, key = instance id:
    /migrations [ << /from (0.1.0) /to (0.2.0) >> ] >>    % persona upgrades so far
 ```
 
-A relationship may also have `/draws`.
+A relationship may also have `/draws`. `/created` is asked from the clock service when the
+character is first stored; it is null when there was no answer, and in records from before
+2026-12-24.
+
+A character that knows the human greets them with a `/greet-won`, `/greet-lost` or
+`/greet-drawn` line when its memory has a `/game` record about them, by the latest one. With no
+such record (the user may have deleted it), no answer in time, or no such lines, it is a
+`/greet-known` line.
 
 A persona upgrade keeps the instance; `sdk/characters.ps` migrates on `/persona-version`
 change by re-reading the definition (identity, memories and relationships are untouched).

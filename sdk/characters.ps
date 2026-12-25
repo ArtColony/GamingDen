@@ -19,6 +19,8 @@
 %   ch-stand-in?    ( instance -- bool )        see "Stand-ins"
 %   ch-replace      ( instance -- )             make a stand-in the real one and save it, over
 %                                               whatever is stored
+%   ch-stamp        ( instance -- )             ask the clock and store /created; an instance
+%                                               that has a date keeps it
 %   ch-load-all     ( proc -- )                 proc: ( instances -- ), called once,
 %                                               later, from a service event; [ ] on error
 %   ch-rel          ( instance other-id -- reldict )   the live dict, made with defaults
@@ -225,6 +227,18 @@
 
 /ch-replace { % instance --
   dup /stand-in undef ch-unread 1 index /id get undef ch-save
+} bind def
+
+/ch-stamp { % instance --      the creation date of a character made in this session, once
+  dup /created null gd-get null ne 1 index ch-stand-in? or { pop } {
+    /clock /wall << >> 2000 5 -1 roll [ exch /ch-stamped cvx ] cvx gd-call pop
+  } ifelse
+} bind def
+/ch-stamped { % event instance --
+  exch dup /ok get { /payload null gd-get dup type /dicttype eq { /iso null gd-get } { pop null } ifelse } { pop null } ifelse
+  dup type /stringtype eq 2 index /created null gd-get null eq and {
+    1 index exch /created exch put ch-save
+  } { pop pop } ifelse
 } bind def
 
 /ch-save { % instance --

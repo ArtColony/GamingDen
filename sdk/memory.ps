@@ -219,13 +219,19 @@
   } ifelse
 } bind def
 
-/mem-remember { % record --
-  mem-check {
-    /memory /remember 3 -1 roll 5000 { mem-remember-done } gd-call pop
+/mem-remember { { pop } mem-remember-then } bind def        % record --
+/mem-remember-then { % record proc --      proc: ( stored? -- ), once, when the service has answered
+  exch mem-check {
+    exch [ exch /mem-remember-told cvx ] cvx
+    /memory /remember 4 2 roll 5000 exch gd-call pop
   } {
     /rejected mem-count
     (memory: record refused: ) exch gd-concat gd.log
+    false exch exec
   } ifelse
+} bind def
+/mem-remember-told { % event proc --
+  exch dup mem-remember-done /ok get exch exec
 } bind def
 
 % ---- recall, forget, list -------------------------------------------------

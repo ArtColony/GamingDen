@@ -350,7 +350,7 @@ end
   /dr-now 0 /dr-rng 1 /dr-cast null /dr-floor null /dr-calls null /dr-jobs null
   /dr-npending 0 /dr-stats null /dr-turns null /dr-inf-times null /dr-chain 0 /dr-run 0
   /dr-greet-at -1 /dr-idle-at 0 /dr-idle-on false /dr-seq 0 /dr-last-double -1
-  /dr-facts-seen null /dr-pol null /dr-the-game null
+  /dr-facts-seen null /dr-pol null /dr-the-game null /dr-last null
 >> classbegin
 
   /init {
@@ -1154,6 +1154,8 @@ end
     false 3 -1 roll /ppol get /remember [ ] gd-get { 2 index eq { pop true } if } forall exch pop
   } def
 
+  /dr-on-stored { { /memories-written dr-stat+ } if } def      % stored? --      counted when it is stored
+
   /dr-write-facts { % job --     what the human said about themself
     6 dict begin
       /.j exch def /.e .j /who get def
@@ -1164,8 +1166,8 @@ end
           /.key [ .e /id get (|) .n ] mem-join def
           dr-facts-seen .key known not {
             dr-facts-seen .key true put
-            .e /inst get /memory-ns .e /id get gd-get .j /by get .n .iso mem-user-fact mem-remember
-            /memories-written dr-stat+
+            .e /inst get /memory-ns .e /id get gd-get .j /by get .n .iso mem-user-fact
+            [ /dr-on-stored self /send cvx ] cvx mem-remember-then
           } if
         } forall
       } if
@@ -1185,8 +1187,7 @@ end
              /text [ .e /name get ( told ) user /name get (: ) .t ] mem-join
              /importance 0.6 /visibility /private
              /provenance << /source /character-utterance /at .iso >> /created .iso >>
-          mem-remember
-          /memories-written dr-stat+
+          [ /dr-on-stored self /send cvx ] cvx mem-remember-then
         } if
       } if
     end
@@ -1349,6 +1350,47 @@ end
     } ifelse
   } def
 
+  % How the greeter's last match with the human went, from its memory: asked for as soon as
+  % there is a greeter, used if the answer is there when the greeting is due. The record may
+  % have been deleted by the user; then the greeting is the ordinary one.
+  /dr-ask-last { % --
+    dr-cast length 0 gt dr-last null eq and {
+      4 dict begin
+        /.g dr-greeter def
+        /dr-last << /id .g /id get /key null >> store
+        .g /inst get user /id get ch-known? {
+          .g /inst get /memory-ns .g /id get gd-get null [ /game ] user /id get 20
+          [ dr-last /dr-on-last self /send cvx ] cvx mem-recall
+        } if
+      end
+    } if
+  } def
+  /dr-on-last { % records asked --
+    6 dict begin
+      /.a exch def /.at () def
+      {
+        /.r exch def /.d .r /data null gd-get def /.c .r /created () gd-get def
+        .d type /dicttype eq .c type /stringtype eq and {
+          .d /game null gd-get type dup /stringtype eq exch /nametype eq or .c .at ge and {
+            /.k .d /outcome null gd-get dup null ne { gd-str (draw) eq } { pop false } ifelse { /greet-drawn } {
+              .d /won null gd-get dup true eq { pop /greet-won } { false eq { /greet-lost } { null } ifelse } ifelse
+            } ifelse def
+            .k null ne {
+              /.at .c def .a /key .k put .a /game .d /game get gd-str 24 mem-cut put
+            } if
+          } if
+        } if
+      } forall
+    end
+  } def
+  /dr-last-line { % entry -- string true | false
+    dup /id get dr-last null eq { null } { dr-last /id get } ifelse eq { dr-last /key get null ne } { false } ifelse {
+      dr-last /key get dr-line {
+        (%g) search { exch pop dr-last /game get gd-concat exch gd-concat } if true
+      } { false } ifelse
+    } { pop false } ifelse
+  } def
+
   /dr-greet { % --     from /tick, a moment after the human came in
     dr-cast length 0 eq { /dr-greet-at dr-now 15 add store } {
       /dr-greet-at -1 store
@@ -1360,7 +1402,8 @@ end
           /gesture /look-player 1 45 .c dr-cue
           /expression /happy .c /traits get /warmth 0.5 gd-get 0.6 mul 0.3 add 60 .c dr-cue
         } forall
-        .g .sit dr-line { .g exch /authored /greet dr-offer } if
+        .g dr-last-line { true } { .g .sit dr-line } ifelse { .g exch /authored /greet dr-offer } if
+        /dr-last null store
         /.iso dr-iso def
         dr-cast { /inst get user /id get .iso ch-note-seen } forall
       end
@@ -1448,7 +1491,7 @@ end
     dr-floor null ne { dr-floor /until get dr-now le { dr-release } if } if
     dr-jobs length 0 gt { dr-jobs-tick } if
     dr-npending 0 gt { dr-floor null eq { dr-flush pop } if } if
-    dr-greet-at 0 ge { dr-greet-at dr-now le { dr-greet } if } if
+    dr-greet-at 0 ge { dr-ask-last dr-greet-at dr-now le { dr-greet } if } if
     dr-idle-on { dr-idle-at dr-now le { dr-idle } if } if
   } def
 

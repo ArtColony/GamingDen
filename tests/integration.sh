@@ -78,6 +78,21 @@ g2="$(grep -E '^app: say t=[0-9]+ Professor Quill:' "$TMP/match2.out" | awk -F' 
 if clean "$TMP/match2" && [ -n "$g2" ] && [ "$g1" != "$g2" ] && has "$TMP/match2.out" '^app: match-start id=m-2 '; then
   ok "match: next session the Professor greets a known player with a different line ($g2)"
 else bad "match: next session the Professor greets a known player with a different line" "first: $g1 | second: $g2 | $(why "$TMP/match2")"; fi
+# seed 4: the match with the Professor was played in "match" and the human won it 3-2 (#65)
+verdict "match: that greeting is about the last match, which the human won" \
+  $(python3 - personas/professor/persona.ps "$g2" <<'PY'
+import re, sys
+block = re.search(r"\n    /greet-lost \[\n(.*?)\n    \]", open(sys.argv[1]).read(), re.S).group(1)
+lines = [l.replace("%s", "Jerome").replace("%g", "backgammon") for l in re.findall(r"\((.*)\)", block)]
+print(0 if sys.argv[2].replace("Professor Quill: ", "", 1) in lines else 1)
+PY
+) "$g2"
+"$G" memory forget --data "$D" --owner char-professor-1 >/dev/null 2>&1
+gd "$TMP/match3" script "$TMP/t400.jsonl" --seed 8 --data "$D" --set trace=yes
+g3="$(grep -m1 -E '^app: say t=[0-9]+ Professor Quill:' "$TMP/match3.out")"
+verdict "match: with the memory deleted by the user the greeting is an ordinary one" $(clean "$TMP/match3" && [ -n "$g3" ] && ! printf '%s' "$g3" | grep -q backgammon && echo 0 || echo 1) "$g3 $(why "$TMP/match3")"
+verdict "match: the Professor's record has a creation date" \
+  $(snap "$D" "[c['created'] for c in d['characters'] if c['id']=='char-professor-1'][0]" | grep -Eq '^20[0-9]{2}-[0-9]{2}-[0-9]{2}T' && echo 0 || echo 1) "$(snap "$D" "[c.get('created') for c in d['characters']]")"
 verdict "match: next session the status line is about the new match, not the last result" $([ "$(status "$TMP/match2.out")" = "Backgammon in The Den" ] && echo 0 || echo 1) "$(status "$TMP/match2.out")"
 
 gd "$TMP/play" script tests/app/play.jsonl --seed $SEED --set trace=yes

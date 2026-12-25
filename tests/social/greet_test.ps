@@ -1,0 +1,67 @@
+%!PS
+% tests/social/greet_test.ps: the greeting that recalls the last match, the count of stored
+% memories and the creation date of a character (#65).
+(tests/social/harness.ps) run
+
+/P /quill (Professor Quill) 0.5 h-persona def
+P /lines get begin
+  /greet-new [ (new) ] def /greet-known [ (known %s) ] def
+  /greet-won [ (I won %g, %s) ] def /greet-lost [ (%s, you won %g) ] def /greet-drawn [ (%s, a draw at %g) ] def
+end
+/rec { % game won-or-null created -- record
+  4 dict begin /.at exch def /.won exch def /.g exch def
+  << /owner (char-quill-1) /kind /game /subject (user-jerome) /text (x) /created .at
+     /data << /game .g .won null eq { /outcome /draw } { /won .won } ifelse >> >> end
+} def
+/greets { % records mode known? persona -- texts      what is said after somebody came in
+  6 dict begin
+    /.p exch def /.k exch def /.m exch def /.r exch def
+    h-reset
+    H /h.recall .r put H /h.recall-mode .m put
+    /.d << /cooldown-ticks 30 /greeting true /idle-chatter-ticks 0 >> 5 h-director def
+    /.i .p null ch-new def
+    .k { .i (user-jerome) ch-rel pop .i (user-jerome) (2026-12-20T10:00:00) ch-note-seen } if
+    << /character .i /persona .p /actor << >> /new FakeActor send /role /opponent >> /add .d send
+    << /type /entered /by (user-jerome) >> /notice .d send 60 h-ticks
+    .d h-texts
+  end
+} def
+/one { % texts want label --
+  3 1 roll 1 index length 1 eq { exch 0 get eq } { pop pop false } ifelse exch check
+} def
+[ (backgammon) true (2026-12-20T10:00:00) rec ] /ok true P greets (I won backgammon, Jerome) (the character won the last match) one
+[ (checkers) false (2026-12-20T10:00:00) rec ] /ok true P greets (Jerome, you won checkers) (the human won it) one
+[ (dominoes) null (2026-12-20T10:00:00) rec ] /ok true P greets (Jerome, a draw at dominoes) (a draw) one
+[ (checkers) false (2026-12-19T10:00:00) rec (backgammon) true (2026-12-21T10:00:00) rec (dominoes) null (2026-12-20T10:00:00) rec ]
+  /ok true P greets (I won backgammon, Jerome) (of several, the latest, in whatever order they come) one
+[ ] /ok true P greets (known Jerome) (nothing remembered, or the user deleted it: the ordinary greeting) one
+[ (backgammon) true (2026-12-20T10:00:00) rec ] /unavailable true P greets (known Jerome) (memory not available: the ordinary greeting) one
+[ (backgammon) true (2026-12-20T10:00:00) rec ] /silent true P greets (known Jerome) (memory does not answer in time: the ordinary greeting) one
+[ (backgammon) true (2026-12-20T10:00:00) rec ] /ok false P greets (new) (somebody new is greeted as new) one
+[ << /text (x) >> << /text (y) /data 7 >> << /text (z) /created 5 /data << /game (chess) /won true >> >>
+  << /text (w) /created (2026-12-20T10:00:00) /data << /game 9 /won true >> >>
+  << /text (v) /created (2026-12-20T10:00:00) /data << /game (chess) /won (yes) >> >> ]
+  /ok true P greets (known Jerome) (records of the wrong shape are passed over) one
+P /lines get dup /greet-won undef dup /greet-lost undef /greet-drawn undef
+[ (backgammon) true (2026-12-20T10:00:00) rec ] /ok true P greets (known Jerome) (a persona without such lines uses /greet-known) one
+
+% ---- a memory counts as written when it is stored
+/facts { % mode -- n
+  h-reset H /h.remember-mode 3 -1 roll put
+  /d << /greeting false /idle-chatter-ticks 0 >> 5 h-director def
+  d /quill (Professor Quill) 0.5 h-persona /opponent h-join pop pop
+  d (Quill, remember that I live in Lisbon.) h-say 300 h-ticks
+  /memories-written /stats d send exch get
+} def
+/ok facts 1 eq (a stored fact is counted) check
+/denied facts 0 eq (a refused one is not) check
+
+% ---- the creation date
+/x P null ch-new def
+<< /ok true /payload << /iso (2026-12-24T19:00:00) >> >> x ch-stamped
+x /created get (2026-12-24T19:00:00) eq (the clock's answer is the creation date) check
+<< /ok true /payload << /iso (2027-01-01T00:00:00) >> >> x ch-stamped
+x /created get (2026-12-24T19:00:00) eq (a date is never replaced) check
+/y P null ch-new def << /ok false /error /denied >> y ch-stamped y /created get null eq (no clock: no date) check
+count 0 eq (stack clean) check
+h-result

@@ -30,6 +30,7 @@ H begin
   /h.mem [ ] def          % remembered records
   /h.recall [ ] def       % what memory recall answers
   /h.recall-mode /ok def  % /ok /silent /unavailable
+  /h.remember-mode /ok def  % /ok /denied
   /h.inf-mode /answer def % /answer /unavailable /silent /failed
   /h.inf-text (That is a fine question. Let me think about it.) def
   /h.speech-mode /ok def  % /ok /unavailable /silent
@@ -131,8 +132,10 @@ end
   4 dict begin
     /.id exch def /.r exch def
     .r /op get /remember eq {
-      H begin /h.mem [ h.mem aload pop .r /payload get ] def end
-      .id (mem-1) h-ok
+      H /h.remember-mode get /ok eq {
+        H begin /h.mem [ h.mem aload pop .r /payload get ] def end
+        .id (mem-1) h-ok
+      } { .id /denied h-err } ifelse
     } {
       .r /op get /recall eq {
         H /h.recall-mode get /ok eq {
@@ -316,7 +319,7 @@ classend def
   H begin
     /h.q [ ] def /h.out [ ] def /h.sched [ ] def /h.cancelled [ ] def
     /h.count 16 dict def /h.last 16 dict def /h.inf-ticks [ ] def /h.directors [ ] def
-    /h.mem [ ] def /h.recall [ ] def /h.recall-mode /ok def /h.inf-mode /answer def
+    /h.mem [ ] def /h.recall [ ] def /h.recall-mode /ok def /h.remember-mode /ok def /h.inf-mode /answer def
     /h.speech-mode /ok def /h.speaking null def /h.overlaps 0 def /h.speaks 0 def
     /h.logs [ ] def /h.tick 0 def /h.saylogs [ ] def /h.reqlog [ ] def
     /h.inf-text (That is a fine question. Let me think about it.) def

@@ -101,7 +101,7 @@ bash scripts/run.sh                             # it is in the lobby</code></pre
     <div>
       <h2>Writing a persona</h2>
       <p>A persona is plain data. The manifest's <code>[persona]</code> table names the avatar package it wears, a drawing style, a voice and the roles it can take. The entry file leaves one dictionary, <code>/PersonaDefinition</code>: bio and speech style (used in prompts and on the catalog card), traits from 0 to 1, idle motion, how it plays each game, authored <code>/lines</code> by situation, <code>/game-lines</code> for the games they do not fit, authored <code>/performances</code>, and a behavioural <code>/policy</code> (what it asks memory to keep, topics to avoid, a word limit).</p>
-      <p>Lines are spoken by a synthesiser: plain ASCII, short. A <code>%s</code> slot in a returning-player greeting is filled with the person's name by the director. A persona test (<code>tests/personas/check.ps</code>) checks every installed persona against the contract.</p>
+      <p>Lines are spoken by a synthesiser: plain ASCII, short. A <code>%s</code> slot in a returning-player greeting is filled with the person's name by the director, and <code>%g</code> with the game in a greeting about the last match. A persona test (<code>tests/personas/check.ps</code>) checks every installed persona against the contract.</p>
       <!--code:personas/professor/manifest.toml@^\[persona\]+5-->
     </div>
     <div>
