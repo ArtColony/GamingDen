@@ -675,7 +675,10 @@ pub fn handle_db(ctx: &Ctx, store: Option<&mut dyn Adapter>, service: &str, op: 
             (None, Some(owner)) if !owner.is_empty() => Json::from(store.forget_owner(owner)?),
             _ => return Err(Fail::invalid("memory forget needs /id or /owner")),
         },
-        ("memory", "list" | "export") => Json::Array(store.list(Some(need("owner")?), None)?),
+        ("memory", "list" | "export") => {
+            let kind = plain::field(p, "kind").filter(|k| !k.is_empty());
+            Json::Array(store.list(Some(need("owner")?), kind)?)
+        }
         _ => return Err(Fail::invalid(format!("service '{service}' has no op '{op}'"))),
     })
 }
@@ -876,6 +879,8 @@ mod tests {
         s.request(&req("memory", "remember", rec("b", "The cube belongs to someone else."))).unwrap();
         let recall = s.request(&req("memory", "recall", json!({"owner": "a", "query": "cube", "kinds": [{"$n": "episodic"}], "limit": 5}))).unwrap();
         let export = s.request(&req("memory", "export", json!({"owner": "a"}))).unwrap();
+        let episodic = s.request(&req("memory", "list", json!({"owner": "a", "kind": {"$n": "episodic"}}))).unwrap();
+        let games = s.request(&req("memory", "list", json!({"owner": "a", "kind": {"$n": "game"}}))).unwrap();
         let no_owner = s.request(&req("memory", "list", json!({}))).unwrap();
         let forget = s.request(&req("memory", "forget", json!({"owner": "a"}))).unwrap();
         let after = s.request(&req("memory", "list", json!({"owner": "a"}))).unwrap();
@@ -885,6 +890,8 @@ mod tests {
         assert_eq!(recalled.as_array().unwrap().len(), 1);
         assert_eq!(recalled[0]["owner"], "a");
         assert_eq!(by(export).unwrap().as_array().unwrap().len(), 1);
+        assert_eq!(by(episodic).unwrap().as_array().unwrap().len(), 1);
+        assert_eq!(by(games), Ok(json!([])));
         assert_eq!(by(no_owner).unwrap_err().error, "invalid");
         assert_eq!(by(forget), Ok(json!(1)));
         assert_eq!(by(after), Ok(json!([])));

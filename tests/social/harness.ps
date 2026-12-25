@@ -143,7 +143,7 @@ end
         } if
         H /h.recall-mode get /unavailable eq { .id /unavailable h-err } if
       } {
-        .r /op get /list eq { .id H /h.mem get h-ok } { .id 0 h-ok } ifelse
+        .r /op get /list eq { H /h.recall-mode get dup /ok eq { pop .id H /h.mem get h-ok } { /unavailable eq { .id /unavailable h-err } if } ifelse } { .id 0 h-ok } ifelse
       } ifelse
     } ifelse
   end

@@ -1359,24 +1359,29 @@ end
         /.g dr-greeter def
         /dr-last << /id .g /id get /key null >> store
         .g /inst get user /id get ch-known? {
-          .g /inst get /memory-ns .g /id get gd-get null [ /game ] user /id get 20
-          [ dr-last /dr-on-last self /send cvx ] cvx mem-recall
+          % all of them: recall ranks by importance, and may leave out the latest
+          .g /inst get /memory-ns .g /id get gd-get /game
+          [ dr-last /dr-on-last self /send cvx ] cvx mem-list-kind
         } if
       end
     } if
   } def
   /dr-on-last { % records asked --
-    6 dict begin
-      /.a exch def /.at () def
+    8 dict begin
+      /.a exch def /.at () def /.n -1 def
       {
         /.r exch def /.d .r /data null gd-get def /.c .r /created () gd-get def
-        .d type /dicttype eq .c type /stringtype eq and {
-          .d /game null gd-get type dup /stringtype eq exch /nametype eq or .c .at ge and {
+        /.i .r /id 0 gd-get dup type /integertype ne { pop 0 } if def
+        /.s .r /subject null gd-get def
+        .d type /dicttype eq .c type /stringtype eq and
+        .s null eq { false } { .s gd-str user /id get gd-str eq } ifelse and {
+          .d /game null gd-get type dup /stringtype eq exch /nametype eq or
+          .c .at gt .c .at eq .i .n gt and or and {        % of the same second, the one stored last
             /.k .d /outcome null gd-get dup null ne { gd-str (draw) eq } { pop false } ifelse { /greet-drawn } {
               .d /won null gd-get dup true eq { pop /greet-won } { false eq { /greet-lost } { null } ifelse } ifelse
             } ifelse def
             .k null ne {
-              /.at .c def .a /key .k put .a /game .d /game get gd-str 24 mem-cut put
+              /.at .c def /.n .i def .a /key .k put .a /game .d /game get gd-str 24 mem-cut put
             } if
           } if
         } if

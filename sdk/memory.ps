@@ -13,7 +13,8 @@
 %                                      (1500 ms). query, kinds and subject may be null.
 %   mem-forget       ( selector proc -- )   selector << /id x >> or << /owner ns >>;
 %                                      proc: ( count -- ), once; 0 on error
-%   mem-list         ( owner proc -- )      proc: ( records -- ), once; [ ] on error
+%   mem-list         ( owner proc -- )      proc: ( records -- ), once, newest first; [ ] on error
+%   mem-list-kind    ( owner kind proc -- )   the same, of one kind only
 %
 % Namespaces
 %   mem-pair-ns      ( id-a id-b -- (pair:a|b) )   ids sorted, so both sides agree
@@ -270,10 +271,11 @@
   exch dup /final true gd-get not { pop pop } { mem-records-of exch exec } ifelse
 } bind def
 
-/mem-list { % owner proc --
-  2 dict begin
-    /.proc exch def /.owner exch def
-    /memory /list << /owner .owner >> 5000 [ /.proc load /mem-list-done cvx ] cvx
+/mem-list { null exch mem-list-kind } bind def      % owner proc --
+/mem-list-kind { % owner kind-or-null proc --
+  3 dict begin
+    /.proc exch def /.kind exch def /.owner exch def
+    /memory /list << /owner .owner .kind null ne { /kind .kind } if >> 5000 [ /.proc load /mem-list-done cvx ] cvx
   end
   gd-call pop
 } bind def
