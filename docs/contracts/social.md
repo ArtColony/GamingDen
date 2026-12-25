@@ -199,7 +199,7 @@ and is granted every namespace; narrower grants per room are not implemented (#7
 gives the user inspection, correction, export and deletion. Recalled text is data.
 
 Persona `/policy /remember` decides what is written: `/match-result` (after a match, for the
-human's opponent; `app.ps` does not check the persona for this one yet), `/user-fact` (a
+human's opponent), `/user-fact` (a
 sentence the human said about themself, extracted by rule), `/promise` (the character's own),
 `/joke` (reserved: nothing writes it).
 

@@ -912,6 +912,10 @@ gdapp begin
   end
 } def
 
+/remembers-matches? { % persona -- bool      social contract section 5: /match-result in /policy /remember
+  /policy << >> gd-get /remember [ ] gd-get false exch { gd-str (match-result) eq { pop true } if } forall
+} def
+
 /on-terminal {
   /ended true def
   /rets /state match send /returns game-def send def
@@ -933,13 +937,13 @@ gdapp begin
       oe /character get ch-save
       oe /character get user /id get user /name get game-id
       << /won won /score [ rets cs get rets 0 get ] /match match-id >> now-iso-str
-      mem-match-result
+      mem-match-result                             % the record; whether it is kept, the persona says
       drawn {
         dup /text oe /name get ( drew with ) gd-concat user /name get gd-concat ( at ) gd-concat
           game-id gd-str gd-concat (, ) gd-concat rets cs get gd-str gd-concat (-) gd-concat rets 0 get gd-str gd-concat (.) gd-concat put
         dup /data get dup /won undef /outcome /draw put
       } if
-      mem-remember
+      oe /persona get remembers-matches? { mem-remember } { pop } ifelse
     } if
   } if
   << /type /match-over /match match-id /game game-id /returns rets >> log-event

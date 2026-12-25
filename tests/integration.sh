@@ -65,6 +65,15 @@ PY
 if grep -Eq $'^[0-9]+\tchar-professor-1\tgame\t.*user-jerome\t.* at backgammon' "$TMP/match.mem"; then
   ok "match: a match-result memory is stored for char-professor-1 ($(grep -E 'at backgammon' "$TMP/match.mem" | cut -f7))"
 else bad "match: a match-result memory is stored for char-professor-1" "$(tail -2 "$TMP/match.mem" | tr '\n' ' ')"; fi
+# a persona that does not ask for match results: none is written, the relationship still counts (#106)
+Q="$TMP/quiet"; rm -rf "$Q"; mkdir -p "$Q/packages/personas"; cp -R personas/professor "$Q/packages/personas/quiet"
+sed -i.bak -E 's/^id = "professor"/id = "quiet"/; s/^name = .*/name = "Quiet"/' "$Q/packages/personas/quiet/manifest.toml"
+sed -i.bak -E 's|/id /professor|/id /quiet|; s|\(Professor Quill\)|(Quiet)|; s|/remember \[ */match-result|/remember [|' "$Q/packages/personas/quiet/persona.ps"
+gd "$TMP/quiet" script "$TMP/t6000.jsonl" --seed 4 --data "$Q" --set seat0=bot --set opponent=quiet --set length=1 --set trace=yes --save-at-end
+"$G" memory list --data "$Q" > "$TMP/quiet.mem" 2>&1
+verdict "match: an opponent whose persona does not ask for match results writes none, and the relationship counts the match" \
+  $(clean "$TMP/quiet" && has "$TMP/quiet.out" '^app: match-start .* opponent=quiet ' && has "$TMP/quiet.out" '^app: match-over ' && hasnt "$TMP/quiet.mem" $'\tgame\t' \
+    && [ "$(snap "$Q" "[c['relationships']['user-jerome']['matches'] for c in d['characters'] if c['id']=='char-quiet-1'][0]")" = 1 ] && echo 0 || echo 1) "$(grep -E 'match-(start|over)' "$TMP/quiet.out" | tr '\n' ' ') $(tail -2 "$TMP/quiet.mem" | tr '\n' ' ') $(why "$TMP/quiet")"
 rel="$(snap "$D" "[c['relationships']['user-jerome'] for c in d['characters'] if c['id']=='char-professor-1'][0]")"
 verdict "match: the Professor's relationship with the user records the match (matches 1, one win or loss)" \
   $(python3 -c "import sys; r=$rel; sys.exit(0 if r['matches']==1 and r['wins']+r['losses']==1 else 1)"; echo $?) "$rel"

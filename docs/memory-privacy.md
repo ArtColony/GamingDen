@@ -97,8 +97,8 @@ The persona decides, in `/policy /remember`:
 | `/promise` | One `/episodic` record when the character's own reply contains a commitment (`I promise`, `next time`, `I will remember`). | By the director after the reply. | So it can keep its word. |
 | `/joke` | Reserved. Nothing writes it in 0.1. | | |
 
-A persona without a key writes nothing of that kind, except that `/match-result` is not asked
-yet: the app writes that record for every opponent (#106).
+A persona without a key writes nothing of that kind. The count of matches, wins and losses in
+the character's relationship with you is not a memory record and is kept for every opponent.
 
 ### User facts are extracted by rule
 
