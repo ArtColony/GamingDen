@@ -8,14 +8,15 @@
 H /h.quiet-log true put
 /h-deliver { gd-dispatch } def                  % answers reach the application as on the host
 
-% the storage of roomstore.ps, but held back while /hold is true, and failing for /broken-ns
-/hold false def /held [ ] def /broken-ns null def
+% the storage of roomstore.ps, but held back while /hold is true or for the key /hold-key, and
+% failing for /broken-ns
+/hold false def /hold-key null def /held [ ] def /broken-ns null def
 h-responders /storage { % request id --
-  hold { 2 array astore userdict /held held 4 -1 roll rm-append put } {
+  hold 2 index /payload get /key () gd-get hold-key eq or { 2 array astore userdict /held held 4 -1 roll rm-append put } {
     1 index /payload get /ns () gd-get broken-ns eq { exch pop /failed h-err } { t-storage } ifelse
   } ifelse
 } put
-/release { /hold false def held /held [ ] def { aload pop t-storage } forall h-pump } def
+/release { /hold false def /hold-key null def held /held [ ] def { aload pop t-storage } forall h-pump } def
 
 /manifest { % id kind name entry extra-key extra-dict -- dict
   8 dict begin /xd exch def /xk exch def /en exch def /nm exch def /kd exch def /id exch def
@@ -114,6 +115,28 @@ untouched? /match app null ne and (their records cannot be read: they play, and 
 /broken-ns null def null << /opponent (pekoe) >> process 3 ticks
 untouched? { cast { /character get /stats get /matches get 5 eq and } forall } in-app (the index is lost: the stored characters are read, not replaced) check
 { true cast { /character get ch-stand-in? not and } forall } in-app (nobody is a stand-in) check
+
+% ---- a visiting opponent whose stored character was given a name: read after the match began (#98)
+/board-shows { % -- [names]      what the board on the table would write
+  { game-pkg pres } in-app exch /bgp-env get begin { bgpst } exch send /Names get end
+} def
+t-kv (characters/char-pekoe-1) get dup /name (Kettle) put /named true put
+/hold-key (char-pekoe-1) def null << /opponent (pekoe) >> process 100 ticks
+/match app null ne { board-shows 1 get (Pekoe) eq } { false } ifelse (the match has begun, with the package's name) check
+release 3 ticks
+/cast app 0 get /name get (Kettle) eq /match app null ne and (the visitor is seated under the stored name) check
+board-shows 1 get (Kettle) eq (and the board shows that name) check
+{ 1 chair-name } in-app (Kettle) eq (as the application does) check
+
+% ---- more events than are kept while the room has not answered (#98)
+/log-lines { 0 H /h.logs get { 2 index h-contains { 1 add } if } forall exch pop } def     % needle -- n
+wipe /hold true def null << >> process 3 ticks
+{ visit /early get length } in-app 256 exch sub { { << /type /note >> log-event } in-app } repeat
+(further ones are dropped) log-lines 0 eq { visit /early get length 256 eq } in-app and (256 events wait for the room, and nothing is said) check
+3 { { << /type /note >> log-event } in-app } repeat
+(further ones are dropped) log-lines 1 eq (the first event dropped is reported, once) check
+release 3 ticks
+(3 events from before the room answered are not in its log) log-lines 1 eq (and their number when the room answers) check
 
 % ---- a room that is refused
 wipe t-kv (rooms/room-den-1) << /schema 2 /id (room-den-1) >> put

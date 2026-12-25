@@ -1063,6 +1063,7 @@ end   % bgp-env
   /root-canvas (-- canvas) (The canvas that holds the presentation.) oop-doc
   /static-canvas (-- canvas) (The canvas of the board art; it never changes after /attach or /set-theme.) oop-doc
   /dynamic-canvas (-- canvas) (The canvas of the pieces, dice, lettering and buttons.) oop-doc
+  /set-names (names --) (Show these names, one string for each seat, from now on.) oop-doc
   /set-theme (theme --) (Change the theme: a dictionary or the name of a BackgammonThemes entry.) oop-doc
 
   /init { /bgpst //bgp-env begin new-state end def
@@ -1080,6 +1081,7 @@ end   % bgp-env
   /root-canvas { bgpst /Root get } def
   /static-canvas { bgpst /StaticCv get } def
   /dynamic-canvas { bgpst /DynCv get } def
+  /set-names { //bgp-env begin bgpst begin /Names exch S! dmg end end bgpst //bgp-flush exec } def
   /set-theme { //bgp-env begin bgpst begin apply-theme dmg end end bgpst //bgp-flush exec } def
 classend def
 

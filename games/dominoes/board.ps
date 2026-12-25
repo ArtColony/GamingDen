@@ -954,6 +954,7 @@ end   % dmp-env
   /root-canvas (-- canvas) (The canvas that holds the presentation.) oop-doc
   /static-canvas (-- canvas) (The canvas of the table; it never changes after /attach or /set-theme.) oop-doc
   /dynamic-canvas (-- canvas) (The canvas of the tiles, hands, lettering and buttons.) oop-doc
+  /set-names (names --) (Show these names, one string for each seat, from now on.) oop-doc
   /set-theme (theme --) (Change the theme: a dictionary or the name of a DominoThemes entry.) oop-doc
 
   /init { /dmpst //dmp-env begin new-state end def
@@ -971,6 +972,7 @@ end   % dmp-env
   /root-canvas { dmpst /Root get } def
   /static-canvas { dmpst /StaticCv get } def
   /dynamic-canvas { dmpst /DynCv get } def
+  /set-names { //dmp-env begin dmpst begin /GivenNames exch S! Obs null ne { refresh } if dmg end end dmpst //dmp-flush exec } def
   /set-theme { //dmp-env begin dmpst begin apply-theme dmg end end dmpst //dmp-flush exec } def
 classend def
 

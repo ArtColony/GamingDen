@@ -840,6 +840,7 @@ end   % ckp-env
   /root-canvas (-- canvas) (The canvas that holds the presentation.) oop-doc
   /static-canvas (-- canvas) (The canvas of the board art; it never changes after /attach or /set-theme.) oop-doc
   /dynamic-canvas (-- canvas) (The canvas of the pieces, highlights and lettering.) oop-doc
+  /set-names (names --) (Show these names, one string for each seat, from now on.) oop-doc
   /set-theme (theme --) (Change the theme: a dictionary or the name of a CheckersThemes entry.) oop-doc
 
   /init { /ckpst //ckp-env begin new-state end def } def
@@ -856,6 +857,7 @@ end   % ckp-env
   /root-canvas { ckpst /Root get } def
   /static-canvas { ckpst /StaticCv get } def
   /dynamic-canvas { ckpst /DynCv get } def
+  /set-names { //ckp-env begin ckpst begin /Names exch S! dmg end end ckpst //ckp-flush exec } def
   /set-theme { //ckp-env begin ckpst begin apply-theme dmg end end ckpst //ckp-flush exec } def
 classend def
 

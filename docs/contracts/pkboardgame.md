@@ -140,6 +140,7 @@ An object created by the game package's `/presentation` factory:
 | `/busy?` | `-- bool` | True while an animation that should hold the next event is running. |
 | `/detach` | `--` | Cancel its timeline group, drop its canvases. |
 | `/key` | `event -- taken?` | Optional. A key event given to it directly, as if it had the focus: the text box of the room passes Tab, Space and the arrows on after a message was sent. |
+| `/set-names` | `[names] --` | Optional. The seats' names from now on, as `/names` of the attach context: the stored character of a visiting opponent may have another name than its package, and is read after the match has started. |
 | `/turn-hint` | `-- string-or-null` | Optional. What the local player is told to do now, in a few words; null when it is not their turn. The characters are told it and may say it to the whole room, so in a game that hides something it must be the same whatever the player holds (dominoes always says to press Pass "if no tile fits"). |
 
 It draws only from observations, so a spectator view cannot leak. Themes are dicts of
