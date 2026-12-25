@@ -24,7 +24,7 @@ given) · `not implemented` · `blocked` (say by what).
 
 | Id | Criterion | Status | Evidence (command, date, commit) |
 |---|---|---|---|
-| AC1 | Headless rules tests cover edge cases, invariants, invalid actions, chance replay and match completion | verified | `bash tests/run-rules.sh` 19 of 19 files; `bash tests/oracle/run-diff.sh` 3436 positions, 0 mismatches (2026-12-24, `aa2aa96`) |
+| AC1 | Headless rules tests cover edge cases, invariants, invalid actions, chance replay and match completion | verified | `bash tests/run-rules.sh` 20 of 20 files; `bash tests/oracle/run-diff.sh` 3436 positions, 0 mismatches (2026-12-24, `aa2aa96`) |
 | AC2 | A human can play a complete backgammon match against a character with legal moves, animated dice and checkers, speech and meaningful reactions | partly | Whole matches run headless with a strategy in the human seat; a human turn by keyboard and mouse events is tested (`bash tests/integration.sh match`, 2026-12-24, `aa2aa96`). A whole match by a person at the window is not done (issue #46) |
 | AC3 | A second game can be installed without changing Rust; new personas, rooms and social policies likewise | verified | Checkers and dominoes added with no change under `host/`; copied persona, room and policy load with the same binary (`bash tests/integration.sh match games packages`, 2026-12-24, `aa2aa96`) |
 | AC4 | Save half way through a match, terminate the host, restart and restore exact game state, character identity and relevant memories | verified | State digest, character ids, transcript and memories restore exactly in a new process, and the match then goes on action for action like an uninterrupted run, for every strategy and level of the three games. The room, its seats and its event log persist as well, and the match comes back from the room when the snapshot is missing or damaged (`bash tests/integration.sh save rooms`, 2026-12-24, `aa2aa96`) |
@@ -56,7 +56,7 @@ Commands are in [testing.md](testing.md).
 
 | Suite | Status | Last run (date, commit, result) |
 |---|---|---|
-| Rules (`tests/run-rules.sh`) | verified | 2026-12-24, `aa2aa96`, PASS, 19 of 19 files |
+| Rules (`tests/run-rules.sh`) | verified | 2026-12-24, `f397d60`, PASS, 20 of 20 files |
 | Rules oracle differential (`tests/oracle/run-diff.sh`) | verified | 2026-12-24, `aa2aa96`, PASS, 0 mismatches |
 | Host (`cd host && cargo test`) | verified | 2026-12-24, `aa2aa96`, PASS, 41 unit and 15 end-to-end |
 | Social, with the room library (`tests/social/run.sh`) | verified | 2026-12-24, `aa2aa96`, PASS |
