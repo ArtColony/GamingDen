@@ -1,7 +1,7 @@
 # Status: implemented, verified, planned
 
 **Owner: the integration lead.** This is the one place that says what works. Other
-documents describe the design and point here. Suites last rerun 2026-12-24 on `aa2aa96` by the integration lead, on macOS (Apple M4) and in CI on Linux, and those named with `320a1f5` in CI on that commit; a row changes only when the evidence column names a command that was
+documents describe the design and point here. Suites last rerun 2026-12-24 on `9700d57` by the integration lead, on macOS (Apple M4) and in CI on Linux; a row changes only when the evidence column names a command that was
 run (with date and commit) or a file that exists.
 
 Status values: `not yet verified` · `partly` (say which part) · `verified` (evidence
@@ -57,15 +57,15 @@ Commands are in [testing.md](testing.md).
 | Suite | Status | Last run (date, commit, result) |
 |---|---|---|
 | Rules (`tests/run-rules.sh`) | verified | 2026-12-24, `f397d60`, PASS, 20 of 20 files |
-| Rules oracle differential (`tests/oracle/run-diff.sh`) | verified | 2026-12-24, `aa2aa96`, PASS, 0 mismatches |
-| Host (`cd host && cargo test`) | verified | 2026-12-24, `aa2aa96`, PASS, 41 unit and 15 end-to-end |
-| Social, with the room library (`tests/social/run.sh`) | verified | 2026-12-24, `aa2aa96`, PASS |
-| Actor (`tests/actor/run.sh`) | verified | 2026-12-24, `aa2aa96`, PASS |
-| Personas (`tests/personas/check.ps`) | verified | 2026-12-24, `aa2aa96`, PASS, 6 checks |
-| Kernel and UI (`bash tests/run-all.sh kernel ui`) | verified | 2026-12-24, `aa2aa96`, PASS |
-| Contracts (`python3 tests/contracts.py`) | verified | 2026-12-24, `aa2aa96`, PASS, 9 comparisons |
-| Application (`tests/integration.sh`: match, save, cuts, rooms, chat, lobby, games, packages) | verified | 2026-12-24, `320a1f5`: PASS, 167 passed, 0 failed, 2 known limitations (`bash tests/run-all.sh integration` in CI; the same groups pass on macOS in parallel parts, `games` together with `match`, #100) |
-| Security (malicious package, exhaustion, out-of-root read) | verified | `bash tests/security/run.sh`, 2026-12-24, `320a1f5`: 85 passed, 0 failed, 5 known gaps |
+| Rules oracle differential (`tests/oracle/run-diff.sh`) | verified | 2026-12-24, `9700d57`, PASS, 0 mismatches |
+| Host (`cd host && cargo test`) | verified | 2026-12-24, `9700d57`, PASS, 41 unit and 15 end-to-end |
+| Social, with the room library (`tests/social/run.sh`) | verified | 2026-12-24, `9700d57`, PASS |
+| Actor (`tests/actor/run.sh`) | verified | 2026-12-24, `9700d57`, PASS |
+| Personas (`tests/personas/check.ps`) | verified | 2026-12-24, `9700d57`, PASS, 6 checks |
+| Kernel and UI (`bash tests/run-all.sh kernel ui`) | verified | 2026-12-24, `9700d57`, PASS |
+| Contracts (`python3 tests/contracts.py`) | verified | 2026-12-24, `9700d57`, PASS, 9 comparisons |
+| Application (`tests/integration.sh`: match, save, cuts, rooms, chat, lobby, games, packages) | verified | 2026-12-24, `9700d57`: PASS, 185 passed, 0 failed, 0 known limitations (`bash tests/run-all.sh integration` in CI; the same groups pass on macOS in parallel parts, `games` together with `match`, #100) |
+| Security (malicious package, exhaustion, out-of-root read) | verified | `bash tests/security/run.sh`, 2026-12-24, `9700d57`: 85 passed, 0 failed, 5 known gaps |
 | Second storage and memory adapter (one JSON file, for tests only) | verified | It and SQLite pass the same ten assertions (`cd host && cargo test adapter_contract`, part of the host row) |
 
 ## Service adapters
