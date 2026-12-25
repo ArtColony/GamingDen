@@ -6,7 +6,8 @@
 %
 % Lines are spoken by TTS: plain ASCII, no symbols, under 18 words each.
 % Slots: every /greet-known line has exactly one (%s), the human's display name, filled by
-% the director (gd-fill). No other situation takes a slot.
+% the director. /greet-won, /greet-lost and /greet-drawn (how this character did in the last
+% match with that human) have one %s and one %g, the game's name. No other situation takes a slot.
 
 /PersonaDefinition <<
   /id /sophia  /name (Sophia)  /version (0.1.0)
@@ -34,6 +35,20 @@
       (Look who it is. Hi, %s.)
       (%s. I saved you a seat and a lecture.)
       (Welcome back, %s. Your checker play was on my mind.)
+    ]
+    /greet-won [
+      (%s. I won our last %g, and yes, I'm going to mention it.)
+      (Hey, %s. Back after that %g? I like your nerve.)
+      (Hi, %s. Last time at %g went my way. Small sample, though.)
+    ]
+    /greet-lost [
+      (%s. You beat me at %g last time. I've reviewed it. Twice.)
+      (Hey, %s. I believe you're one up on me at %g. Enjoy it.)
+      (Look who it is. %s, the one who beat me at %g.)
+    ]
+    /greet-drawn [
+      (Hi, %s. A draw at %g last time. My statistics are begging for a decision.)
+      (%s. We tied at %g. Nobody likes an open question.)
     ]
     /own-good-roll [
       (Yes. Long odds, and I'll take it.)

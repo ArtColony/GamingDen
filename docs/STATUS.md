@@ -41,7 +41,7 @@ given) · `not implemented` · `blocked` (say by what).
 |---|---|---|---|
 | J1 | Jerome enters a favourite room | verified | `bash tests/integration.sh lobby rooms` (Den and Terrace) |
 | J2 | The Professor greets him | verified | First-visit and known-player greetings: `bash tests/integration.sh save` |
-| J3 | The Professor remembers a previous match | partly | A match-result memory is written (`tests/integration.sh match`); the known-player greeting does not mention the previous match (#65) |
+| J3 | The Professor remembers a previous match | verified | A match-result memory is written and the next greeting is about it: `bash tests/integration.sh match`, `tests/social/greet_test.ps` |
 | J4 | Jerome selects backgammon | verified | `bash tests/integration.sh lobby` |
 | J5 | Sophia joins as spectator | partly | Sophia is seated as a spectator from the start; she does not arrive |
 | J6 | Dice and pieces animate | partly | Seen in screenshots, films and a 14 second window run; not asserted by a test |

@@ -110,7 +110,7 @@ refused request does nothing: its `/denied` answer still comes.
 | `memory` | `remember` | record (docs/contracts/social.md) | id |
 | | `recall` | `/owner /query /kinds /subject /limit` | array of records |
 | | `forget` | `/id` or `/owner` | count |
-| | `list` `export` | `/owner` | array |
+| | `list` `export` | `/owner`, `/kind` optional | array, newest first |
 | `inference` | `chat` | `/system` string, `/messages` [<< /role /content >>], `/max-tokens`, `/tools` optional | `<< /text (...) /tool-calls [ ] /provider (...) >>` |
 | `speech` | `speak` | `/text /voice /rate /actor` | first part `<< /started now /duration ms /visemes [[t-ms name] ...] /envelope [..] >>`, final `<< /done true >>` |
 | | `stop` | `/actor` optional | `true` |
@@ -133,7 +133,8 @@ Keys, defaults and limits:
 - `recall`: `/owner` is required, `/limit` default 6, at most 100. Each record gets `/id` and
   `/score`. An empty `/query` ranks by importance and recency.
 - `forget`: `/id`, or `/owner`. With both, the memory must belong to that owner; with
-  `/owner` alone all of that owner's memories go. `list` and `export` need `/owner`.
+  `/owner` alone all of that owner's memories go. `list` and `export` need `/owner`;
+  with `/kind` only memories of that kind. Unlike `recall` they leave nothing out.
 - `chat`: at least one message; `/role` is `user` or `assistant`; `/max-tokens` default 300,
   clamped to 1 to 8192. A tool is `<< /name /description /input-schema >>`, a tool call
   `<< /id /name /input >>`.

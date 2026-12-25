@@ -5,7 +5,8 @@
 % line per persona, then a summary. A FAIL line is followed by its reasons.
 % Checks: /PersonaDefinition and its required keys; id = directory; traits in 0..1;
 % motion and play fields; every situation has >= 6 distinct, speakable lines (ASCII,
-% <= 18 words, one (%s) in /greet-known and none elsewhere); >= 6 well-formed
+% <= 18 words, one (%s) in /greet-known, one (%s) and one (%g) in /greet-won /greet-lost
+% /greet-drawn, and none elsewhere); >= 6 well-formed
 % performances; /game-lines: >= 3 lines of the same kind per situation, and no word of another
 % game in anything a persona can say during checkers, dominoes or a game it does not know;
 % policy; manifest [persona] avatar; and that cast/<avatar>/load.ps runs,
@@ -16,7 +17,7 @@
 
 /PC 60 dict def
 PC begin
-/situations [/greet-new /greet-known /own-good-roll /own-bad-roll /opp-good-roll /hit /got-hit
+/situations [/greet-new /greet-known /greet-won /greet-lost /greet-drawn /own-good-roll /own-bad-roll /opp-good-roll /hit /got-hit
   /double-offer /take /drop /win /lose /thinking /idle /farewell /spectate /fallback] def
 /required [/id /name /version /bio /speech-style /traits /motion /play /lines /performances /policy] def
 /trait-keys [/warmth /mischief /patience /talkativeness /competitiveness] def
@@ -52,9 +53,10 @@ PC begin
   { 32 eq { /inw false def } { inw not { /wn wn 1 add def } if /inw true def } ifelse } forall
   wn
 } def
-/slots { % string -- n   occurrences of %s
-  0 exch { (%s) search { pop pop exch 1 add exch } { pop exit } ifelse } loop
+/slots-of { % string slot -- n   occurrences
+  exch 0 exch { 2 index search { pop pop exch 1 add exch } { pop exit } ifelse } loop exch pop
 } def
+/slots { (%s) slots-of } def   % string -- n
 /ascii? { true exch { dup 32 lt exch 126 gt or { pop false exit } if } forall } def
 /manifest-avatar { % (personas/id/) -- name | null     the [persona] avatar = "..." entry
   (manifest.toml) cat
@@ -73,7 +75,9 @@ PC begin
     s length 0 eq { (empty line in /) k txt cat fail } if
     s ascii? not { (non-ASCII line in /) k txt cat fail } if
     s words 18 gt { (line over 18 words in /) k txt cat (: ) cat s cat fail } if
-    s slots k /greet-known eq { 1 } { 0 } ifelse ne { (wrong number of %s slots in /) k txt cat (: ) cat s cat fail } if
+    /recalls k /greet-won eq k /greet-lost eq or k /greet-drawn eq or def
+    s (%g) slots-of recalls { 1 } { 0 } ifelse ne { (wrong number of %g slots in /) k txt cat (: ) cat s cat fail } if
+    s slots k /greet-known eq recalls or { 1 } { 0 } ifelse ne { (wrong number of %s slots in /) k txt cat (: ) cat s cat fail } if
   } ifelse
 } def
 % words of backgammon (not "pip", which is also a name)
@@ -117,7 +121,8 @@ PC begin
     L k known not { (lines missing /) k txt cat fail } {
       /a L k get def
       a type /arraytype ne { (lines /) k txt cat ( is not an array) cat fail } {
-        a length 6 lt { (fewer than 6 lines for /) k txt cat fail } if
+        /least << /greet-won 3 /greet-lost 3 /greet-drawn 2 >> k 2 copy known { get } { pop pop 6 } ifelse def
+        a length least lt { (fewer than ) least txt cat ( lines for /) cat k txt cat fail } if
         0 1 a length 1 sub { /i exch def /s a i get def
           s k check-one-line
           s type /stringtype eq {

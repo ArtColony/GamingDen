@@ -13,7 +13,8 @@
 %                                      (1500 ms). query, kinds and subject may be null.
 %   mem-forget       ( selector proc -- )   selector << /id x >> or << /owner ns >>;
 %                                      proc: ( count -- ), once; 0 on error
-%   mem-list         ( owner proc -- )      proc: ( records -- ), once; [ ] on error
+%   mem-list         ( owner proc -- )      proc: ( records -- ), once, newest first; [ ] on error
+%   mem-list-kind    ( owner kind proc -- )   the same, of one kind only
 %
 % Namespaces
 %   mem-pair-ns      ( id-a id-b -- (pair:a|b) )   ids sorted, so both sides agree
@@ -219,13 +220,19 @@
   } ifelse
 } bind def
 
-/mem-remember { % record --
-  mem-check {
-    /memory /remember 3 -1 roll 5000 { mem-remember-done } gd-call pop
+/mem-remember { { pop } mem-remember-then } bind def        % record --
+/mem-remember-then { % record proc --      proc: ( stored? -- ), once, when the service has answered
+  exch mem-check {
+    exch [ exch /mem-remember-told cvx ] cvx
+    /memory /remember 4 2 roll 5000 exch gd-call pop
   } {
     /rejected mem-count
     (memory: record refused: ) exch gd-concat gd.log
+    false exch exec
   } ifelse
+} bind def
+/mem-remember-told { % event proc --
+  exch dup mem-remember-done /ok get exch exec
 } bind def
 
 % ---- recall, forget, list -------------------------------------------------
@@ -264,10 +271,11 @@
   exch dup /final true gd-get not { pop pop } { mem-records-of exch exec } ifelse
 } bind def
 
-/mem-list { % owner proc --
-  2 dict begin
-    /.proc exch def /.owner exch def
-    /memory /list << /owner .owner >> 5000 [ /.proc load /mem-list-done cvx ] cvx
+/mem-list { null exch mem-list-kind } bind def      % owner proc --
+/mem-list-kind { % owner kind-or-null proc --
+  3 dict begin
+    /.proc exch def /.kind exch def /.owner exch def
+    /memory /list << /owner .owner .kind null ne { /kind .kind } if >> 5000 [ /.proc load /mem-list-done cvx ] cvx
   end
   gd-call pop
 } bind def

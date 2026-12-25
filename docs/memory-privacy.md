@@ -92,7 +92,7 @@ The persona decides, in `/policy /remember`:
 
 | Policy key | What is written | When | Why |
 |---|---|---|---|
-| `/match-result` | One `/game` record: who won, the score, the kind of win. `Professor Quill lost to Jerome at backgammon, 3-5 (gammon), 2 points.` | By the app at the end of a game, from the match log (`mem-match-result`). | So a character can refer to your last game. |
+| `/match-result` | One `/game` record: who won, the score, the kind of win. `Professor Quill lost to Jerome at backgammon, 3-5 (gammon), 2 points.` | By the app at the end of a game, from the match log (`mem-match-result`). | So a character can refer to your last game, first of all when it greets you. |
 | `/user-fact` | One `/semantic` record per statement the human made about themself, as a neutral note: `The user said: I live in Lisbon.` | By the director when the human speaks to a character, for that character only. | So it can use your name and remember what you told it. |
 | `/promise` | One `/episodic` record when the character's own reply contains a commitment (`I promise`, `next time`, `I will remember`). | By the director after the reply. | So it can keep its word. |
 | `/joke` | Reserved. Nothing writes it in 0.1. | | |
