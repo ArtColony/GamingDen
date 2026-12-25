@@ -467,6 +467,13 @@ ckp-env begin
     } { /turn 0 oget seat-name ( to move) gd-concat } ifelse
   } ifelse
 } bind def
+/hint-text { % -- string | null      what the local player does now, in words for whoever is asked
+  playing? /turn 0 oget Local eq and Obs null ne and {
+    Sel null ne { forced-sq null ne { (Jump again: click a marked square) } { (Now click a marked square) } ifelse } {
+      must-capture? { (You must capture: click a ringed piece) } { (Click a ringed piece, then a marked square) } ifelse
+    } ifelse
+  } { null } ifelse
+} bind def
 /last-text { % -- string   11-15, 22x15x8, or empty
   /last null oget dup null eq { pop () } {
     4 dict begin /l exch def /sep l /captured get length 0 gt { (x) } { (-) } ifelse def /out () def
@@ -823,6 +830,7 @@ end   % ckp-env
   /sync (observation legal --) (Show this observation, with no animation.) oop-doc
   /on-event (event observation legal --) (Animate one game event toward the observation.) oop-doc
   /busy? (-- bool) (Whether an animation that should hold the next event is running.) oop-doc
+  /turn-hint (-- string|null) (What the local player is told to do now; null when it is not their turn.) oop-doc
   /key (event -- taken?) (A key given to the board directly, as if it had the focus.) oop-doc
   /detach (--) (Cancel the animations and leave the parent canvas.) oop-doc
   /paint-static (--) (Paint the board art alone, in the root's space.) oop-doc
@@ -837,6 +845,7 @@ end   % ckp-env
   /sync { //ckp-env begin ckpst begin do-sync end end ckpst //ckp-flush exec } def
   /on-event { //ckp-env begin ckpst begin do-event end end ckpst //ckp-flush exec } def
   /busy? { //ckp-env begin ckpst begin do-busy end end } def
+  /turn-hint { //ckp-env begin ckpst begin hint-text end end } def
   /key { //ckp-env begin ckpst begin on-key end end ckpst //ckp-flush exec } def
   /detach { //ckp-env begin ckpst begin do-detach end end ckpst //ckp-flush exec
             ckpst /DamageP null put ckpst /SubmitP null put ckpst /PendingAct null put } def

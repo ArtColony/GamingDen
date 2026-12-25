@@ -621,7 +621,11 @@ for p in sorted(glob.glob(sys.argv[2] + "/*.txt"), key=lambda p: int(os.path.bas
     names = dict(re.findall(r"^Seat (\d) is (.*?)(?:, .*)?\.$", game, re.M))
     if len(names) != 4: bad.append("prompt %d: seats named: %s" % (seen, names))
     elif now and (not waits or waits.group(1) != ("you" if ("Seat %s is %s, that is you" % (now.group(1), names[now.group(1)])) in game else names[now.group(1)])): bad.append("prompt %d: seat %s is to play, waiting for %s" % (seen, now.group(1), waits and waits.group(1)))
-    if "can do now" in game or "The line under the board" in game: bad.append("prompt %d: says what the human can do" % seen)
+    if "can do now" in game: bad.append("prompt %d: says what the human can do" % seen)
+    # what the board tells the human is the same whatever the hand holds (#116)
+    step = re.search(r"The next step for .*", game)
+    if ("0" == (now and now.group(1))) != bool(step) or step and not step.group(0).startswith("The next step for Jerome at the board: Click a tile with a bright edge, then an end of the line, or press Pass if no tile fits."):
+        bad.append("prompt %d: next step: %s" % (seen, step and step.group(0)))
     if "evaluate_position: " in game: turns.append(re.search(r"Seat (\d) is to play", game).group(1))
 if len(turns) != 3: bad.append("%d prompts with an evaluation" % len(turns))
 if "0" not in turns or set(turns) == {"0"}: bad.append("to play at the questions: seats %s, wanted the human's and another" % turns)
@@ -639,24 +643,29 @@ clean "$TMP/coach-live" || coachok=1
 said="$(python3 "$TMP/coach.py" "$TMP/coach.out" "$TMP/coach-prompts" 2>&1)"
 verdict "chat: in dominoes an opponent, a partner and an onlooker are asked for advice, on the human's turn and another's: no hidden tile, no hand and no move in what they say or in their prompts" \
   $([ $coachok -eq 0 ] && [ "$said" = ok ] && echo 0 || echo 1) "$said; $(why "$TMP/coach") $(why "$TMP/coach-live")"
+answer() { grep -A1 -E "^app: say t=[0-9]+ Jerome: $1" "$2" | tail -1 | sed -E 's/^app: say t=[0-9]+ //'; }
 for g in backgammon checkers; do
-  { ticks 300; ask "Professor any hint for me" 300; } > "$TMP/coach-$g.jsonl"
+  { ticks 300; ask "Professor any hint for me" 300; ask "Professor how do I move" 300; } > "$TMP/coach-$g.jsonl"
   gd "$TMP/coach-$g" script "$TMP/coach-$g.jsonl" --seed $SEED --set game=$g --set trace=yes --deny inference
-  reply="$(grep -A1 -E '^app: say t=[0-9]+ Jerome: ' "$TMP/coach-$g.out" | tail -1 | sed -E 's/^app: say t=[0-9]+ //')"
+  reply="$(answer "Professor any" "$TMP/coach-$g.out")"
   verdict "chat: in $g, where nothing is hidden, the same question still gets a move" \
     $(clean "$TMP/coach-$g" && echo "$reply" | grep -Eq '^Professor Quill: Seat 1 .* The move I would pick: [0-9]+[-x/][0-9]' && echo 0 || echo 1) "$reply; $(why "$TMP/coach-$g")"
 done
+reply="$(answer "Professor how" "$TMP/coach-checkers.out")"
+verdict "chat: in checkers \"how do I move\" is answered with what the board wants" \
+  $(echo "$reply" | grep -Eq '^Professor Quill: It is your turn, Jerome\. (You must capture: click a ringed piece|Click a ringed piece, then a marked square)\.$' && echo 0 || echo 1) "$reply"
 
 # whose turn it is (#113) and the keyboard after a message (#114). The human won the opening, so
 # the dice are rolled and the game waits for a move, not for a roll.
-{ ticks 400; ask "how do I roll" 300; ask "Sophia tell me what to do" 300; ask "prof can you move now" 300; key Tab; ticks 5; key Space; ticks 60; } > "$TMP/turn.jsonl"
+{ ticks 400; ask "how do I roll" 300; ask "Sophia tell me what to do" 300; ask "Sophia please don't tell me what to do" 300; ask "prof can you move now" 300; key Tab; ticks 5; key Space; ticks 60; } > "$TMP/turn.jsonl"
 gd "$TMP/turn" script "$TMP/turn.jsonl" --seed $SEED --set trace=yes --deny inference
-answer() { grep -A1 -E "^app: say t=[0-9]+ Jerome: $1" "$2" | tail -1 | sed -E 's/^app: say t=[0-9]+ //'; }
 YOURS='^Professor Quill: It is your turn, Jerome\. Play [1-6]-[1-6]: click a ringed checker\.$'
 a1="$(answer "how do I roll" "$TMP/turn.out")"; a2="$(answer "Sophia tell me" "$TMP/turn.out")"; a3="$(answer "prof can you" "$TMP/turn.out")"
 verdict "chat: without a model, \"how do I roll\" and \"can you move now\" are answered with whose turn it is and what to do" \
   $(clean "$TMP/turn" && echo "$a1" | grep -Eq "$YOURS" && echo "$a3" | grep -Eq "$YOURS" && echo 0 || echo 1) "$a1 | $a3 | $(why "$TMP/turn")"
 verdict "chat: \"tell me what to do\" gets a move" $(echo "$a2" | grep -Eq '^Sophia: .*The move I would pick: ' && echo 0 || echo 1) "$a2"
+a4="$(answer "Sophia please don't" "$TMP/turn.out")"
+verdict "chat: \"don't tell me what to do\" gets an answer and no move" $(echo "$a4" | grep '^Sophia: ' | grep -vq 'The move I would pick' && echo 0 || echo 1) "$a4"
 verdict "chat: after a message is sent, Tab and Space play on the board without another click" \
   $([ "$(count "$TMP/turn.out" ' a=move by=0 ')" -eq 1 ] && echo 0 || echo 1) "moves by the human: $(count "$TMP/turn.out" ' a=move by=0 ')"
 rm -rf "$TMP/turn-prompts"; mkdir -p "$TMP/turn-prompts"
@@ -683,9 +692,16 @@ gd "$TMP/letters" script "$TMP/letters.jsonl" --seed $SEED --set trace=yes --den
 verdict "chat: a message typed after a stray Space or arrow is said, letter for letter, and plays nothing" \
   $(clean "$TMP/letters" && has "$TMP/letters.out" 'Jerome: do not drop it$' && has "$TMP/letters.out" 'Jerome:  do you play$' && [ "$(count "$TMP/letters.out" ' by=0 ')" -eq 0 ] && echo 0 || echo 1) \
   "$(grep -E ' Jerome: | by=0 ' "$TMP/letters.out" | tr '\n' '|') $(why "$TMP/letters")"
-{ ticks 400; ask "wait" 60; click 620 22; ticks 20; key Tab; key Space; ticks 60; } > "$TMP/covered.jsonl"
+{ ticks 400; ask "wait" 60; click 620 22; ticks 20; key Tab; ticks 5; key Space; ticks 60; } > "$TMP/covered.jsonl"
 gd "$TMP/covered" script "$TMP/covered.jsonl" --seed $SEED --set trace=yes --deny inference
 verdict "chat: keys from the text box do not play behind the open lobby" $(clean "$TMP/covered" && [ "$(count "$TMP/covered.out" ' by=0 ')" -eq 0 ] && echo 0 || echo 1) "$(why "$TMP/covered")"
+# the same with the focus on the board: nothing while the lobby is open, the keys back when it closes (#116)
+{ ticks 400; click 400 640; ticks 5; click 620 22; ticks 20; key Tab; ticks 5; key Space; ticks 60; } > "$TMP/behind.jsonl"
+{ cat "$TMP/behind.jsonl"; click 356 128; ticks 20; key Tab; ticks 5; key Space; ticks 60; } > "$TMP/uncovered.jsonl"
+for s in behind uncovered; do gd "$TMP/$s" script "$TMP/$s.jsonl" --seed $SEED --set trace=yes --deny inference; done
+verdict "chat: with the focus on the board, keys do not play behind the open lobby, and do again when it is closed" \
+  $(clean "$TMP/behind" && clean "$TMP/uncovered" && [ "$(count "$TMP/behind.out" ' by=0 ')" -eq 0 ] && [ "$(count "$TMP/uncovered.out" ' by=0 ')" -eq 1 ] && echo 0 || echo 1) \
+  "moves by the human: $(count "$TMP/behind.out" ' by=0 ') and $(count "$TMP/uncovered.out" ' by=0 ') $(why "$TMP/behind") $(why "$TMP/uncovered")"
 
 # the turn at an offered double and between two games: a bot plays seat 0 up to there, then the
 # saved match goes on with the human in that seat

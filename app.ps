@@ -24,7 +24,7 @@ gdapp begin
 /match null def /pres null def /director null def /game-def null def /game-pkg null def
 /game-id null def /match-id (m-0) def /board-canvas null def /queue [ ] def /think 0 def /chance-wait 0 def
 /cast [ ] def /characters 16 dict def /seats 8 dict def /ended false def
-/lobby null def /match-n 0 def /now-iso-str (2026-01-01T00:00:00) def /clock-wait 0 def
+/lobby null def /lobby-focus null def /lobby-pres null def /match-n 0 def /now-iso-str (2026-01-01T00:00:00) def /clock-wait 0 def
 /coach null def /coach-version -1 def /coach-text null def /opponent-id (professor) def
 /pick-game (backgammon) def /pick-room (den) def /pick-opp (professor) def /pick-len 3 def
 /speaker-colors [ [0.95 0.75 0.35] [0.95 0.6 0.55] [0.6 0.9 0.7] [0.8 0.7 0.95] ] def
@@ -420,7 +420,23 @@ gdapp begin
 
 % ---- lobby: rooms, games, opponents ---------------------------------------------
 
-/close-lobby { lobby null ne { lobby /detach exch send /lobby null def damage-ui } if } def
+/close-lobby {
+  lobby null ne {
+    lobby /detach exch send /lobby null def
+    % the board gets the keys back, when it is still that board and nobody else took them
+    lobby-focus null ne pres null ne and pres lobby-pres eq and /focused ev send null eq and {
+      lobby-focus /focus ev send
+    } if
+    /lobby-focus null def /lobby-pres null def damage-ui
+  } if
+} def
+% While the lobby is open it has the keys, unless the text box does. No focus at all would not
+% do: then every canvas is offered them, the board behind the lobby too.
+/hold-keys { % --
+  lobby null ne {
+    /focused ev send dup input eq 1 index lobby eq or { pop } { /lobby-focus exch def /lobby-pres pres def lobby /focus ev send } ifelse
+  } if
+} def
 
 /lobby-row { % kind y picked-key rows --      cards, four to a row, at most `rows` rows
   5 dict begin /rows exch def /key exch def /yy exch def /kind exch def
@@ -454,7 +470,7 @@ gdapp begin
   /persona 200 /pick-opp 2 lobby-row
   << /x 24 /y 24 /w 200 /h 48 /label (Play) /tone /primary /action { lobby-play } app-proc >> /new UiButton send /adopt lobby send
   << /x 236 /y 24 /w 120 /h 48 /label (Close) /tone /quiet /action { close-lobby } app-proc >> /new UiButton send /adopt lobby send
-  damage-ui
+  hold-keys damage-ui
 } def
 
 /toggle-lobby { lobby null eq { open-lobby } { close-lobby } ifelse } def
@@ -890,9 +906,8 @@ gdapp begin
                 dup tt-seen exch true put tt-sep exch gd-str /tt-sep (, ) def
               } ifelse
             } forall (.)
-            hint dup null eq { pop } {
-              ( The line under the board says to ) exch user /name get exch (: ) exch (.) } ifelse
           } if
+          hint dup null eq { pop } { ( The next step for ) exch user /name get exch ( at the board: ) exch (.) } ifelse
         } {
           (The game is waiting for )
           tt-acts 0 get dup tt-me eq { pop (you) } { seat-title } ifelse
@@ -908,7 +923,7 @@ gdapp begin
     tl-acts length 0 eq { null } {
       false tl-acts { 0 eq { pop true } if } forall {
         [ (It is your turn, ) user /name get (.)
-          hides { null } { hint } ifelse dup null eq { pop } { ( ) exch (.) } ifelse ] mem-join
+          hint dup null eq { pop } { ( ) exch (.) } ifelse ] mem-join
       } {
         tl-acts 0 get dup tl-me eq { pop (It is my turn. One moment.) } {
           [ exch (It is the turn of ) exch seat-title (.) ] mem-join } ifelse
@@ -1273,7 +1288,7 @@ gdapp begin
 /app-tick { % n --
   4 min {
     /advance stage send
-    /input where { pop input null ne { ev /check-focus input send } if } if
+    /input where { pop input null ne { hold-keys ev /check-focus input send } if } if
     % lib/events.ps contains a failing handler (a click that raised) and keeps a record;
     % say so in the log, or a dead button is silent
     /errors ev send dup length faults-seen gt {

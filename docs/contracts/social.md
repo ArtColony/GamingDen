@@ -130,8 +130,9 @@ action is never applied from model text. A character's moves come from its strat
 
 **Whose turn it is comes from the application, not from the model.** `/turn-text` names every
 seat, its side when the game has `/sides`, and who the game waits for; when that is the human, also
-what they can do now and what the board tells them (`/turn-hint`), except where hands are hidden,
-because having nothing to play is something only the holder knows. Asked "how do I roll" or "whose
+what they can do now and what the board tells them (`/turn-hint`). Where hands are hidden the list
+of what they can do is left out, because having nothing to play is something only the holder knows,
+and `/turn-hint` must not depend on the hand. Asked "how do I roll" or "whose
 turn is it" without inference, a character says `/turn-line`, the same in one sentence.
 
 **In a game that hides something, nobody coaches.** What a character says is heard by the whole
