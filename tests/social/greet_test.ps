@@ -50,6 +50,14 @@ lists length 1 eq { lists 0 get dup /owner get (char-quill-1) eq exch /kind get 
   << /text (w) /created (2026-12-20T10:00:00) /data << /game 9 /won true >> >>
   << /text (v) /created (2026-12-20T10:00:00) /data << /game (chess) /won (yes) >> >> ]
   /ok true P greets (known Jerome) (records of the wrong shape are passed over) one
+% the stored character arrives after the first ticks: until then a stand-in knows nobody
+h-reset H /h.mem [ (backgammon) true (2026-12-20T10:00:00) rec ] put
+/d << /cooldown-ticks 30 /greeting true /idle-chatter-ticks 0 >> 5 h-director def
+/late P null ch-new def
+<< /character late /persona P /actor << >> /new FakeActor send /role /opponent >> /add d send
+<< /type /entered /by (user-jerome) >> /notice d send 5 h-ticks
+late (user-jerome) ch-rel pop late (user-jerome) (2026-12-20T10:00:00) ch-note-seen 60 h-ticks
+d h-texts (I won backgammon, Jerome) (a character restored before the greeting still knows the last match) one
 P /lines get dup /greet-won undef dup /greet-lost undef /greet-drawn undef
 [ (backgammon) true (2026-12-20T10:00:00) rec ] /ok true P greets (known Jerome) (a persona without such lines uses /greet-known) one
 

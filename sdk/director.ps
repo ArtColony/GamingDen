@@ -1353,15 +1353,18 @@ end
   % How the greeter's last match with the human went, from its memory: asked for as soon as
   % there is a greeter, used if the answer is there when the greeting is due. The record may
   % have been deleted by the user; then the greeting is the ordinary one.
-  /dr-ask-last { % --
-    dr-cast length 0 gt dr-last null eq and {
+  /dr-ask-last { % --     on each tick until the greeting: the greeter may change, and a stand-in is
+    % somebody who knows nobody until the stored character arrives
+    dr-cast length 0 gt {
       4 dict begin
         /.g dr-greeter def
-        /dr-last << /id .g /id get /key null >> store
-        .g /inst get user /id get ch-known? {
-          % all of them: recall ranks by importance, and may leave out the latest
-          .g /inst get /memory-ns .g /id get gd-get /game
-          [ dr-last /dr-on-last self /send cvx ] cvx mem-list-kind
+        dr-last null eq { true } { dr-last /id get .g /id get ne } ifelse {
+          .g /inst get user /id get ch-known? {
+            /dr-last << /id .g /id get /key null >> store
+            % all of them: recall ranks by importance, and may leave out the latest
+            .g /inst get /memory-ns .g /id get gd-get /game
+            [ dr-last /dr-on-last self /send cvx ] cvx mem-list-kind
+          } if
         } if
       end
     } if

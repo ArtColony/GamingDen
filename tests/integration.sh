@@ -73,8 +73,9 @@ verdict "match: a finished match is not kept as the active match in the snapshot
 # the next session: the same individual, greeted as someone known
 ticks 400 > "$TMP/t400.jsonl"
 gd "$TMP/match2" script "$TMP/t400.jsonl" --seed 8 --data "$D" --set trace=yes
-g1="$(grep -m1 -E '^app: say t=[0-9]+ Professor Quill:' "$TMP/match.out" | sed -E 's/^app: say t=[0-9]+ //')"
-g2="$(grep -E '^app: say t=[0-9]+ Professor Quill:' "$TMP/match2.out" | awk -F' t=' '{split($2,a," "); if (a[1]+0 > 0) print}' | head -1 | sed -E 's/^app: say t=[0-9]+ //')"
+# the Professor's first line of a session; the lines of the last one are shown again with t=0
+greeting() { grep -m1 -E '^app: say t=[1-9][0-9]* Professor Quill:' "$1" | sed -E 's/^app: say t=[0-9]+ //'; }
+g1="$(greeting "$TMP/match.out")"; g2="$(greeting "$TMP/match2.out")"
 if clean "$TMP/match2" && [ -n "$g2" ] && [ "$g1" != "$g2" ] && has "$TMP/match2.out" '^app: match-start id=m-2 '; then
   ok "match: next session the Professor greets a known player with a different line ($g2)"
 else bad "match: next session the Professor greets a known player with a different line" "first: $g1 | second: $g2 | $(why "$TMP/match2")"; fi
@@ -89,7 +90,7 @@ PY
 ) "$g2"
 "$G" memory forget --data "$D" --owner char-professor-1 >/dev/null 2>&1
 gd "$TMP/match3" script "$TMP/t400.jsonl" --seed 8 --data "$D" --set trace=yes
-g3="$(grep -m1 -E '^app: say t=[0-9]+ Professor Quill:' "$TMP/match3.out")"
+g3="$(greeting "$TMP/match3.out")"
 verdict "match: with the memory deleted by the user the greeting is an ordinary one" $(clean "$TMP/match3" && [ -n "$g3" ] && ! printf '%s' "$g3" | grep -q backgammon && echo 0 || echo 1) "$g3 $(why "$TMP/match3")"
 verdict "match: the Professor's record has a creation date" \
   $(snap "$D" "[c['created'] for c in d['characters'] if c['id']=='char-professor-1'][0]" | grep -Eq '^20[0-9]{2}-[0-9]{2}-[0-9]{2}T' && echo 0 || echo 1) "$(snap "$D" "[c.get('created') for c in d['characters']]")"
