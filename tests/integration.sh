@@ -806,6 +806,28 @@ verdict "lobby: choosing Pekoe in the Den seats Pekoe as opponent with both resi
 { ticks 60; click 620 22; ticks 3; click 356 128; ticks 3; click 620 22; ticks 3; click 620 22; ticks 60; } > "$TMP/lobby-close.jsonl"
 gd "$TMP/lobby3" script "$TMP/lobby-close.jsonl" --seed $SEED --set trace=yes
 verdict "lobby: Close and the Games toggle leave the running match alone" $(clean "$TMP/lobby3" && [ "$(count "$TMP/lobby3.out" '^app: match-start')" -eq 1 ] && echo 0 || echo 1) "$(why "$TMP/lobby3")"
+# more opponents than the panel shows (#67): 21 copies of Pip beside the six
+D="$TMP/lobby-many"; rm -rf "$D"; mkdir -p "$D/packages/personas"
+for i in $(seq 21); do
+  d="$D/packages/personas/extra$i"; cp -R personas/pip "$d"
+  sed -E "s/^id = \"pip\"/id = \"extra$i\"/; s/^name = \"Pip\"/name = \"Extra $i\"/" personas/pip/manifest.toml > "$d/manifest.toml"
+  sed -E "s/\/id \/pip/\/id \/extra$i/; s/\/name \(Pip\)/\/name (Extra $i)/" personas/pip/persona.ps > "$d/persona.ps"
+done
+many() { # NAME WHO LABEL     the script picks an opponent; the next match is against WHO
+  gd "$TMP/many-$1" script "$TMP/many-$1.jsonl" --seed $SEED --data "$D" --fresh --set trace=yes
+  verdict "$3" $(clean "$TMP/many-$1" && has "$TMP/many-$1.out" "^app: match-start id=m-2 game=$4 room=den opponent=$2 " && echo 0 || echo 1) "$(grep match-start "$TMP/many-$1.out" | tail -1) $(why "$TMP/many-$1")"
+}
+last=$("$G" catalog --root "$ROOT" --data "$D" 2>/dev/null | awk -F'\t' '$2=="persona" {id=$1} END {print id}')
+{ ticks 60; click 620 22; for i in 1 2 3 4 5; do ticks 3; click 739 359; done; ticks 3; click 509 313; ticks 3; click 180 128; ticks 60; } > "$TMP/many-mouse.jsonl"
+many mouse "$last" "lobby: with 27 opponents the last one is chosen with the page button and a click" backgammon
+{ ticks 60; click 620 22; ticks 3; key Down; for i in 1 2 3 4 5 6 7 8 9; do ticks 2; key Down; done; ticks 2; key Up; for i in 1 2 3; do ticks 2; key Right; done
+  ticks 2; key Space; ticks 2; key Tab; ticks 2; key Tab; ticks 2; key Tab; ticks 2; key Right; ticks 2; key Return; ticks 2; key Tab; ticks 2; key Tab; ticks 2; key Return; ticks 60; } > "$TMP/many-keys.jsonl"
+many keys "$last" "lobby: the same, and checkers, with the keyboard alone" checkers
+# the text box had the keys: the lobby takes them, Escape gives them back, and nothing is played
+{ ticks 60; click 1000 30; ticks 2; typed "one"; ticks 2; click 620 22; ticks 3; key Right; ticks 2; key Space; ticks 2; key Escape; ticks 3; typed "two"; key Return; ticks 60; } > "$TMP/lobby-esc.jsonl"
+gd "$TMP/lobby-esc" script "$TMP/lobby-esc.jsonl" --seed $SEED --set trace=yes
+verdict "lobby: Escape closes it and the text box has the keys and its text again" \
+  $(clean "$TMP/lobby-esc" && has "$TMP/lobby-esc.out" ' Jerome: onetwo$' && [ "$(count "$TMP/lobby-esc.out" ' by=0 ')" -eq 0 ] && [ "$(count "$TMP/lobby-esc.out" '^app: match-start')" -eq 1 ] && echo 0 || echo 1) "$(grep Jerome: "$TMP/lobby-esc.out") $(why "$TMP/lobby-esc")"
 # the room choice survives a restart
 D="$TMP/lobby-d"; rm -rf "$D"
 gd "$TMP/lobby4" script tests/app/lobby-terrace.jsonl --seed $SEED --data "$D" --set trace=yes --save-at-end

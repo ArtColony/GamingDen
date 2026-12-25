@@ -66,14 +66,16 @@
 classend def
 
 % ---- UiButton --------------------------------------------------------------
-% fields: label, detail (second line or ()), action { -- }, enabled, selected, tone /plain /primary /quiet
-/UiButton Canvas << /label () /detail () /action null /enabled true /selected false /tone /plain /down false >> classbegin
+% fields: label, detail (second line or ()), action { -- }, enabled, selected, cursor (where the
+% keyboard is), tone /plain /primary /quiet
+/UiButton Canvas << /label () /detail () /action null /enabled true /selected false /cursor false /tone /plain /down false >> classbegin
   /init { self /press << /Name [ /Down /Up ] >> ev-want } def
   /outline { 0 0 w h 9 ui-rrect } def
   /content {
     tone /primary eq { 0.80 0.55 0.20 } { tone /quiet eq { 0.16 0.13 0.12 } { 0.25 0.20 0.17 } ifelse } ifelse
     setrgbcolor 0 0 w h rectfill
     selected { 0.95 0.75 0.35 setrgbcolor 3 setlinewidth 1.5 1.5 w 3 sub h 3 sub 8 ui-rrect stroke } if
+    cursor { 0.62 0.86 1 setrgbcolor 2 setlinewidth [4 3] 0 setdash 5 5 w 10 sub h 10 sub 6 ui-rrect stroke [ ] 0 setdash } if
     down { 0 0 0 0.25 setrgbcolor 0 0 w h rectfill } if
     enabled { 1 0.96 0.88 } { 0.55 0.5 0.46 } ifelse setrgbcolor
     detail length 0 eq {
