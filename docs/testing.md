@@ -158,7 +158,7 @@ grep -E '[^-]failed|handler-error|unfinished-dispatch|match-abandoned|Error:|pan
 | W14 | Exit. Put `GAMINGDEN_LLM=claude-cli` in front of the command and start again; ask a character about the position | A real answer in character; without one, an authored line after about 12 s, and the game goes on. This sends what you type and the state of the game to the model provider | |
 
 Known and not to be filed again: characters use backgammon wording in other games (#42),
-the lobby does not scroll (#67), a resized window looks soft because it is resampled, and
+a resized window looks soft because it is resampled, and
 voice input was never run (#15).
 
 | Run | Machine and system | Commit | By | Passed | Issues filed |

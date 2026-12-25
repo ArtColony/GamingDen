@@ -100,7 +100,7 @@ behaviour with a way round; **low** cosmetic or rare.
 | N9 | The director's `memories-written` counts requests, also when the memory service is denied. | low | `sdk/director.ps` `/stats` | `tests/integration.sh chat` with `--deny memory` |
 | N10 | The greeting of a known player ("I kept your chair warm") does not mention the previous match, although the memory is stored. | low | `sdk/director.ps`, personas | `tests/integration.sh match` |
 | N11 | Events still waiting for their animation when the session is saved are not given to the director after the restore. | low | `app.ps` (not fixed: needs the queue in the snapshot) | save while a move animates |
-| N12 | The lobby shows at most 8 personas, 4 rooms and 4 games; there is no scrolling. | low | `app.ps` | install a fifth game |
+| N12 | The lobby shows at most 8 personas, 4 rooms and 4 games; there is no scrolling. **Fixed 2026-12-24 (#67):** a section with more cards has pages, turned with two buttons or by the keyboard cursor. | low | `app.ps` | `tests/integration.sh lobby` (27 opponents) |
 | N14 | Memory grows slowly in a long session: 9.1 MiB between 480 000 and 1 920 000 ticks of back-to-back matches (about 0.6 MiB per 100 000 ticks, 56 minutes of play), not levelled off after 185 matches. Not located. | low | not located (`app.ps`, `sdk/director.ps`, `lib/` or the host) | `docs/performance.md` section 3 and 6 |
 | N15 | **Fixed 2026-12-24 (#62).** In four-seat dominoes every seated character is given the role `/opponent` in the game context, also the human's partner. The contract has no partner role and no teams in `/meta`. | low | `app.ps` `app-game-context`, `docs/contracts/pkboardgame.md` (Teams) | read the context; `--set game=dominoes` |
 | N13 | Fixed with #107 (now "The move I would pick: roll."). The authored fallback for a hint read awkwardly: "Seat 1 leads ... I would play roll." | low | `sdk/director.ps` | `tests/app/chat.jsonl` with `--deny inference` |
@@ -205,6 +205,7 @@ found that way are D6, D11 and D12 above. Still visible:
   from edge to edge with no margin.
 - `lobby-open.png`: every card description is cut with "..." after about 24 characters
   (for example "An evening study: pan..." at (98, 296)); the cards have room for one line only.
+  Since #67 the card touched last is described in full above the buttons.
 - The fake inference replies ("Fake reply 6538ee58.") are in the chat of every picture.
   They are what the test adapter answers, not a rendering fault.
 
