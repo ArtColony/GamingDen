@@ -32,6 +32,7 @@ typed() { # one Key event per byte (ASCII letters, digits, spaces and simple pun
     if [ "$c" = " " ]; then key Space; else printf '{"Name":"Key","Key":"Char","Char":"%s"}\n' "$c"; fi
   done
 }
+ask()   { click 1000 30; typed "$1"; key Return; ticks "$2"; }   # say TEXT in the text box, then wait
 gd() { # OUT MODE ARGS...
   local out="$1"; shift
   "$G" "$@" --root "$ROOT" >"$out.out" 2>"$out.err"; rc=$?

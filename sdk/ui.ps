@@ -177,6 +177,10 @@ classend def
   /focus-me { % ( events -- )
     self exch /focus exch send /focused true def /sent false def ui-damage
   } def
+  /focus-back { % ( events -- )     the keys again after something else had them for a while: the
+    % message was sent before that, so Tab, Space and the arrows still go to on-play-key first
+    self exch /focus exch send /focused true def ui-damage
+  } def
   /blur { % ( events -- )
     null exch /focus exch send /focused false def ui-damage
   } def

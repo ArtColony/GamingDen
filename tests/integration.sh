@@ -587,7 +587,6 @@ nv=$(count "$TMP/chat.out" '^app: v='); nvref=$nv
 # character names a move or tells what anybody holds, aloud or in the prompt a model gets. The
 # prompts are what the claude-cli adapter hands to a stand-in for `claude`.
 # The long wait is for the budget of six requests a minute.
-ask() { click 1000 30; typed "$1"; key Return; ticks "$2"; }
 { ticks 400; ask "Professor any hint for me" 300; ask "Sophia what should I play" 2000; ask "Vesper what should I play" 300; } > "$TMP/coach.jsonl"
 mkdir -p "$TMP/coach-bin"
 cat > "$TMP/coach-bin/claude" <<'SH'
@@ -828,6 +827,13 @@ many keys "$last" "lobby: the same, and checkers, with the keyboard alone" check
 gd "$TMP/lobby-esc" script "$TMP/lobby-esc.jsonl" --seed $SEED --set trace=yes
 verdict "lobby: Escape closes it and the text box has the keys and its text again" \
   $(clean "$TMP/lobby-esc" && has "$TMP/lobby-esc.out" ' Jerome: onetwo$' && [ "$(count "$TMP/lobby-esc.out" ' by=0 ')" -eq 0 ] && [ "$(count "$TMP/lobby-esc.out" '^app: match-start')" -eq 1 ] && echo 0 || echo 1) "$(grep Jerome: "$TMP/lobby-esc.out") $(why "$TMP/lobby-esc")"
+# a message was sent before that: the keys still play on the board afterwards, by Escape and by Close
+for how in escape close; do
+  { ticks 400; ask "wait" 60; click 620 22; ticks 3; if [ $how = escape ]; then key Escape; else click 356 128; fi; ticks 20; key Tab; ticks 5; key Space; ticks 60; } > "$TMP/lobby-sent-$how.jsonl"
+  gd "$TMP/lobby-sent-$how" script "$TMP/lobby-sent-$how.jsonl" --seed $SEED --set trace=yes --deny inference
+  verdict "lobby: closed with $how after a chat message, Tab and Space play on the board" \
+    $(clean "$TMP/lobby-sent-$how" && has "$TMP/lobby-sent-$how.out" ' Jerome: wait$' && [ "$(count "$TMP/lobby-sent-$how.out" ' by=0 ')" -eq 1 ] && echo 0 || echo 1) "moves by the human: $(count "$TMP/lobby-sent-$how.out" ' by=0 ') $(why "$TMP/lobby-sent-$how")"
+done
 # the room choice survives a restart
 D="$TMP/lobby-d"; rm -rf "$D"
 gd "$TMP/lobby4" script tests/app/lobby-terrace.jsonl --seed $SEED --data "$D" --set trace=yes --save-at-end

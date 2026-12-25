@@ -463,7 +463,7 @@ gdapp begin
     % whoever had the keys gets them back: the text box, or the board when it is still that
     % board; unless somebody else took them meanwhile
     lobby-focus null ne /focused ev send null eq and {
-      lobby-focus input eq { ev /focus-me input send } {
+      lobby-focus input eq { ev /focus-back input send } {
         pres null ne pres lobby-pres eq and { lobby-focus /focus ev send } if
       } ifelse
     } if
