@@ -60,6 +60,9 @@
   /busy? p send not (not busy before it is attached) bg-assert
   /detach p send
   Pkg /CheckersThemes get dup /walnut known exch /seaside known and (two themes at least) bg-assert
+  0 stage /d0 damaged def [ (You) (Kettle) ] /set-names board send
+  { Env begin { ckpst } board send begin Names 1 get end end } exec (Kettle) (the board takes new names) bg-assert-equal
+  damaged d0 gt (and asks to be painted) bg-assert
 } bg-test
 
 (press a piece, press a destination) {

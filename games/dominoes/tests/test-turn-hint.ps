@@ -31,4 +31,11 @@
   hint null (null on another seat's turn) bg-assert-equal
 } bg-test
 
+(the seats take new names during a hand) {
+  [ (North) (East) (Kettle) (West) ] /set-names board send
+  { Names } in-board [ (North) (East) (Kettle) (West) ] (the board writes the new names) bg-assert-equal
+  [ [ /t21 /t10 ] [ /t63 ] [ /t20 ] [ /t40 ] ] LINE 1 st-play show
+  { Names } in-board 2 get (Kettle) (and keeps them) bg-assert-equal
+} bg-test
+
 bg-test-summary

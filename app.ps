@@ -51,7 +51,8 @@ gdapp begin
 % The two clocks (build-stage); board-stale: the board's was cut in a tick, so show it afresh.
 /tl null def /board-tl null def /board-stale false def
 % The stay in the present room (enter-room): << /room the handle of sdk/room.ps, null until it
-% answers /answered bool /left bool /early [ events that happened before the answer ] >>
+% answers /answered bool /left bool /early [ events that happened before the answer, at most 256 ]
+% /lost how many more there were >>
 % visits-due: room id -> its visit, for the rooms that have not answered yet.
 /visits-due 8 dict def
 /visit null def /now-ms 0 def /boot-wait 0 def /fresh-start false def
@@ -172,7 +173,12 @@ gdapp begin
 } def
 
 /refresh-names { % --      a stand-in turned into a character the user had named
-  false cast { dup /name get exch /character get /name get ne or } forall { seat-cast } if
+  false cast { dup /name get exch /character get /name get ne or } forall {
+    seat-cast
+    match null ne pres null ne and {
+      { /set-names /understands? pres send { board-names /set-names pres send } if } attempt pop
+    } if
+  } if
 } def
 
 % ---- stage and layers --------------------------------------------------------
@@ -217,7 +223,7 @@ gdapp begin
     % over each other's record.
     /visit visits-due room-id cvn get def visit /left false put
   } {
-    /visit << /room null /answered false /left false /early [ ] >> def
+    /visit << /room null /answered false /left false /early [ ] /lost 0 >> def
     visits-due room-id cvn visit put
     << /room room-id /user user /characters characters /now { gdapp /now-ms get } >>
     [ room-id cvn /room-answered cvx ] cvx app-proc rm-enter
@@ -230,6 +236,9 @@ gdapp begin
   ra-r null ne {
     ra-v /room ra-r put
     ra-v /early get { ra-r exch rm-log } forall ra-v /early [ ] put
+    ra-v /lost get dup 0 gt {
+      (room: ) exch gd-str gd-concat ( events from before the room answered are not in its log) gd-concat log
+    } { pop } ifelse
     % the user may have gone to another room before this one answered
     ra-v /left get { ra-r leave-handle } { refresh-names place-seats } ifelse
   } if
@@ -254,8 +263,13 @@ gdapp begin
   visit null eq { pop } {
     dup /at now-ms put
     visit /room get dup null ne { exch rm-log } {
-      pop visit /answered get visit /early get length 256 ge or { pop } {
-        visit /early visit /early get 4 -1 roll append put
+      pop visit /answered get { pop } {
+        visit /early get length 256 lt { visit /early visit /early get 4 -1 roll append put } {
+          % an event dropped is reported (social contract section 6): at the first, and with
+          % the number of them when the room answers
+          pop visit /lost 2 copy get dup 0 eq { (room: it has not answered, and 256 events wait: further ones are dropped) log } if
+          1 add put
+        } ifelse
       } ifelse
     } ifelse
   } ifelse
@@ -689,6 +703,8 @@ gdapp begin
   dup cast length le { 1 sub cast exch get /name get } { pop (Guest) } ifelse
 } def
 
+/board-names { [ user /name get 1 1 nseats 1 sub { chair-name } for ] } def   % -- [ a name for each seat ]
+
 /attach-board {
   /board-canvas layout /board get box-dict dup /clips false put /new Canvas send def
   board-canvas /adopt L-board send
@@ -698,7 +714,7 @@ gdapp begin
      /submit { app-human-action } app-proc
      /damage { /board gd.damage }
      /seat 0
-     /names [ user /name get 1 1 nseats 1 sub { chair-name } for ]
+     /names board-names
      /focus-on-click true >> /attach pres send
   /board-bg gd.damage
   sync-board
@@ -1399,7 +1415,9 @@ gdapp begin
 %   When the first choice cannot be restored, the other one is tried, also when both are at the
 %   same point (one copy may be damaged); then a new match starts.
 %   A room without a match (also: refused, unreadable, or too late) says nothing about it.
-% The room is the snapshot's; without one it is the Den, or --set room=ID. Whoever goes to a
+% The room is the snapshot's; without one it is the Den, or --set room=ID. The other rooms are
+% not asked whether they have a match (decided in #98): the snapshot is lost only with the
+% database or by --fresh, and to open every room for it would write to rooms nobody entered. Whoever goes to a
 % room through the lobby has pressed Play: that is a new match, whatever the room still had.
 /ask-fresh-start { % --
   /storage /get << /ns (app) /key (snapshot) >> 5000 {
