@@ -38,6 +38,22 @@
 % match result --      animate the events of an accepted action
 /feed { /events get { 1 index local-id /observe 2 index send exch local-id /legal-for 3 -1 roll send /on-event board send wait pop } forall pop } def
 
+(the hint: what the local player does now, null when there is nothing) {
+  /hint { /turn-hint board send } def
+  /turn-hint Pres send null (null before it is attached) bg-assert-equal
+  0 stage
+  hint null (null before the first observation) bg-assert-equal
+  << >> 1 new-match show
+  hint (Click a ringed piece, then a marked square) (the player's turn) bg-assert-equal
+  11 press
+  hint (Now click a marked square) (a piece is chosen) bg-assert-equal
+  [ 1 1 4 1 6 -1 14 -1 15 -1 32 -1 ] 0 pos match-at show
+  hint (You must capture: click a ringed piece) (a capture is there) bg-assert-equal
+  1 stage
+  << >> 1 new-match show
+  hint null (null on the other seat's turn) bg-assert-equal
+} bg-test
+
 (the factory makes a presentation that answers the contract's messages) {
   /p Pres def
   [ /attach /sync /on-event /busy? /detach ] { /understands? p send (understands) bg-assert } forall

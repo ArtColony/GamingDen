@@ -202,6 +202,13 @@ classend def
   (who's ahead) (whos ahead) (who is winning) (who's winning) (am i winning) (am i ahead)
   (am i losing) (any advice) (help me) (what's my best) (tell me what to do)
 ] def
+% said by somebody who wants no coaching, whatever else is in the sentence
+/dr-no-coach-phrases [
+  (don't tell me) (do not tell me) (dont tell me) (stop telling me) (without telling me)
+  (don't help me) (do not help me) (dont help me) (stop helping me)
+  (no hint) (no hints) (no advice) (without a hint) (don't need a hint) (don't want a hint)
+  (don't give me a hint) (do not give me a hint) (dont give me a hint)
+] def
 
 % asked about the turn or the controls: answered from /turn-line when no model answers
 /dr-turn-phrases [
@@ -216,7 +223,7 @@ classend def
 /dr-phrase? { % text phrases -- bool
   exch mem-lower exch false exch { 2 index exch mem-find-word { pop pop true exit } if } forall exch pop
 } def
-/dr-coach? { dr-coach-phrases dr-phrase? } def   % text -- bool
+/dr-coach? { dup dr-no-coach-phrases dr-phrase? { pop false } { dr-coach-phrases dr-phrase? } ifelse } def   % text -- bool
 /dr-turn? { dr-turn-phrases dr-phrase? } def     % text -- bool
 
 /dr-hidden-hands? { % game-context -- bool      a game with hidden information: see the top of this file

@@ -3,7 +3,7 @@
   {
    "lines": {
     "Configuration": 322,
-    "PostScript": 13073,
+    "PostScript": 13117,
     "Rust": 5494
    },
    "name": "Implementation",
@@ -12,10 +12,10 @@
   {
    "lines": {
     "Configuration": 786,
-    "PostScript": 25204,
+    "PostScript": 25298,
     "Python": 1049,
     "Rust": 6358,
-    "Shell": 2022
+    "Shell": 2038
    },
    "name": "Implementation and tests",
    "what": "the above plus tests/, package tests, host/tests, the Python rules oracle and scripts/"
@@ -24,10 +24,10 @@
    "lines": {
     "Configuration": 985,
     "HTML/CSS/JS": 1292,
-    "PostScript": 26080,
+    "PostScript": 26174,
     "Python": 1556,
     "Rust": 6358,
-    "Shell": 2262
+    "Shell": 2278
    },
    "name": "Everything GamingDen wrote",
    "what": "the above plus this site's sources, the film sources and their scripts"
@@ -42,14 +42,14 @@
   },
   "checkers": {
    "Configuration": 22,
-   "PostScript": 1546,
-   "PostScript (tests)": 1480,
+   "PostScript": 1558,
+   "PostScript (tests)": 1495,
    "Shell (tests)": 59
   },
   "dominoes": {
    "Configuration": 22,
-   "PostScript": 1572,
-   "PostScript (tests)": 1393
+   "PostScript": 1582,
+   "PostScript (tests)": 1424
   }
  },
  "method": "non-blank lines of .ps .rs .toml .sh .py .yml .html .css .js; excluded: lib/, cast/companion, cast/concierge, cast/machine (vendored), .tools/, host/target/, gallery/, site/assets/, Cargo.lock, Markdown, JSON data and the built site pages",

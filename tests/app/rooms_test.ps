@@ -120,6 +120,11 @@ wipe t-kv (rooms/room-den-1) << /schema 2 /id (room-den-1) >> put
 null bot process 100 ticks save /match get null ne version 1 gt and (a room of a newer version: a match is played and saved) check
 den length 2 eq den /schema get 2 eq and (and the stored room is left alone) check
 
+% ---- the application tells the text box when another canvas took the keys (#115)
+wipe null << >> process 100 ticks
+{ ev /focus-me input send { focused } input send null /focus ev send 1 ticks { focused } input send } in-app
+not and (the cursor leaves the text box a tick after the focus does) check
+
 % ---- which match goes on: every order of the two records
 /m { % number version -- match-snapshot
   << /version 3 -1 roll /id (m-) 6 -1 roll gd-str gd-concat /game (backgammon) /state << >> /log [ ] /seats [ ] >>

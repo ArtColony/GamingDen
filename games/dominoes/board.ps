@@ -482,6 +482,14 @@ dmp-env begin
     } { phase /match-over eq { (Match over) } { (Hand over) } ifelse } ifelse
   } ifelse
 } bind def
+% Said to the whole table by whoever is asked, so it is the same whatever the local hand holds:
+% never that no tile fits, nor that one is chosen (local-line is for the player's eyes only).
+/hint-text { % -- string | null
+  Obs null eq Local null eq or { null } {
+    my-turn? { (Click a tile with a bright edge, then an end of the line, or press Pass if no tile fits) } {
+      /next-hand has-type { (Press Next hand) } { null } ifelse } ifelse
+  } ifelse
+} bind def
 /draw-tags {
   12 dict begin
   /passing passing-seats def
@@ -938,6 +946,7 @@ end   % dmp-env
   /sync (observation legal --) (Show this observation, with no animation.) oop-doc
   /on-event (event observation legal --) (Animate one game event toward the observation.) oop-doc
   /busy? (-- bool) (Whether an animation that should hold the next event is running.) oop-doc
+  /turn-hint (-- string|null) (What the local player is told to do now, the same for every hand; null when it is not their turn.) oop-doc
   /key (event -- taken?) (A key given to the board directly, as if it had the focus.) oop-doc
   /detach (--) (Cancel the animations and leave the parent canvas.) oop-doc
   /paint-static (--) (Paint the table alone, in the root's space.) oop-doc
@@ -953,6 +962,7 @@ end   % dmp-env
   /sync { //dmp-env begin dmpst begin do-sync end end dmpst //dmp-flush exec } def
   /on-event { //dmp-env begin dmpst begin do-event end end dmpst //dmp-flush exec } def
   /busy? { //dmp-env begin dmpst begin do-busy end end } def
+  /turn-hint { //dmp-env begin dmpst begin hint-text end end } def
   /key { //dmp-env begin dmpst begin on-key end end dmpst //dmp-flush exec } def
   /detach { //dmp-env begin dmpst begin do-detach end end dmpst //dmp-flush exec
             dmpst /DamageP null put dmpst /SubmitP null put dmpst /PendingAct null put } def
