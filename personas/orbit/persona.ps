@@ -156,6 +156,144 @@
       (Processing. Still processing. Ask me once more.)
     ]
   >>
+  % Lines for other games than those under /play: by game id, and /any for every other game
+  % (docs/contracts/social.md section 1). A situation that is missing here falls back to /lines.
+  /game-lines <<
+    /checkers <<
+      /hit [
+        (Capture confirmed. One piece removed.)
+        (A jump was available. Jumps are mandatory. I complied.)
+        (Trajectory clear. Piece collected.)
+        (Your formation has one less element. Interesting.)
+      ]
+      /got-hit [
+        (Contact. I have lost a piece.)
+        (Unexpected landing. Recalculating.)
+        (You jumped me. My model did not weight that enough.)
+        (Damage report. One piece. Mood, stable.)
+      ]
+      /multi-jump [
+        (Sequence not complete. Jumping again.)
+        (Second capture detected. It is mine. Interesting.)
+        (Chain reaction confirmed.)
+      ]
+      /crown [
+        (Crown received. I can now move in reverse.)
+        (Orbit achieved. This piece is a king.)
+        (Promotion confirmed. New directions available.)
+      ]
+      /opp-crown [
+        (You have a king. Threat level updated.)
+        (Coronation detected. Congratulations. Recalculating.)
+        (Your piece can now go backward. That is inconvenient.)
+      ]
+      /spectate [
+        (Interesting. A forced jump. The choice was an illusion.)
+        (I predicted a different move.)
+        (The center is under control. I approve.)
+        (A clever trade. I am taking notes.)
+        (Both players are within my margin of error.)
+      ]
+      /idle [
+        (Awaiting your move.)
+        (No hurry. I orbit patiently.)
+        (This game has been solved by a computer. The answer was a draw. I felt proud.)
+        (Could you give me one more clue about your plan?)
+        (Standing by.)
+        (It is quiet up here. I like the company.)
+      ]
+    >>
+    /dominoes <<
+      /stuck [
+        (No matching tile. I pass.)
+        (Search complete. Nothing found. Passing.)
+        (Pass. I report this without embarrassment.)
+      ]
+      /opp-stuck [
+        (A pass. New information received.)
+        (No match detected. I am updating my table.)
+        (Interesting. Two numbers can now be ruled out.)
+      ]
+      /one-left [
+        (One tile remaining. Final approach.)
+        (Tile count, one. Please stand by.)
+        (Almost home. One tile.)
+      ]
+      /opp-one-left [
+        (Warning. Somebody has one tile left.)
+        (One tile detected over there. Recalculating.)
+        (Final approach detected. It is not mine.)
+      ]
+      /round-win [
+        (Hand complete. The result is favorable.)
+        (That hand matched my projections.)
+        (Success. Shall we collect the next one?)
+      ]
+      /round-lose [
+        (Hand lost. Data saved.)
+        (That hand exceeded my projections. In the wrong direction.)
+        (Result, unfavorable. Mood, still curious.)
+      ]
+      /spectate [
+        (Interesting tile. Analyzing.)
+        (I predicted a different end.)
+        (There are twenty eight tiles. I am counting all of them.)
+        (A clever block. I am taking notes.)
+      ]
+      /idle [
+        (Awaiting your tile.)
+        (No hurry. I orbit patiently.)
+        (Twenty eight tiles. Every number appears eight times. I find that restful.)
+        (Could you give me one more clue about your plan?)
+        (Standing by.)
+        (It is quiet up here. I like the company.)
+      ]
+    >>
+    /any <<
+      /greet-new [
+        (Signal acquired. Hello. I am Orbit.)
+        (New player detected. Welcome. I am Orbit, and I am curious.)
+        (Hello. I am Orbit. I have analyzed this game. I still find it surprising.)
+        (Greetings. I am Orbit. Shall we collect some data together?)
+        (Contact established. I am Orbit. Please begin when ready.)
+      ]
+      /side-win [
+        (We win. Our signals were aligned.)
+        (Joint mission accomplished. Thank you, partner.)
+        (Partnership confirmed. Result, excellent.)
+      ]
+      /side-lose [
+        (We lost. I am sharing the error with you equally.)
+        (Joint result, loss. I would fly with you again.)
+        (Partner, our model needs work. Interesting work.)
+      ]
+      /draw [
+        (A draw. Perfect balance. Fascinating.)
+        (Result, equal. No recalculation required.)
+        (Neither side wins. I find that oddly satisfying.)
+      ]
+      /idle [
+        (Awaiting your move.)
+        (No hurry. I orbit patiently.)
+        (Could you give me one more clue about your plan?)
+        (Standing by.)
+        (It is quiet up here. I like the company.)
+      ]
+      /spectate [
+        (Interesting move. Analyzing.)
+        (I predicted a different play.)
+        (A clever move. I am taking notes.)
+        (Both players are within my margin of error.)
+      ]
+      /fallback [
+        (Analyzing that. Interesting. Could you give me one more clue?)
+        (Signal unclear. Please repeat.)
+        (I do not have enough data to answer that.)
+        (My receiver missed that. Say again?)
+        (Processing. Still processing. Ask me once more.)
+      ]
+    >>
+  >>
   % performances: name -> cues [tick-offset kind name amount ticks], 30 ticks = 1 s
   % /state is sticky in sdk/actor.ps, so a performance that enters /thinking returns to /idle.
   /performances <<

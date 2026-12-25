@@ -188,7 +188,7 @@ bash scripts/run.sh                             # it is in the lobby</code></pre
   <div class="wrap cols-2">
     <div>
       <h2>Writing a persona</h2>
-      <p>A persona is plain data. The manifest's <code>[persona]</code> table names the avatar package it wears, a drawing style, a voice and the roles it can take. The entry file leaves one dictionary, <code>/PersonaDefinition</code>: bio and speech style (used in prompts and on the catalog card), traits from 0 to 1, idle motion, how it plays each game, authored <code>/lines</code> by situation, authored <code>/performances</code>, and a behavioural <code>/policy</code> (what it asks memory to keep, topics to avoid, a word limit).</p>
+      <p>A persona is plain data. The manifest's <code>[persona]</code> table names the avatar package it wears, a drawing style, a voice and the roles it can take. The entry file leaves one dictionary, <code>/PersonaDefinition</code>: bio and speech style (used in prompts and on the catalog card), traits from 0 to 1, idle motion, how it plays each game, authored <code>/lines</code> by situation, <code>/game-lines</code> for the games they do not fit, authored <code>/performances</code>, and a behavioural <code>/policy</code> (what it asks memory to keep, topics to avoid, a word limit).</p>
       <p>Lines are spoken by a synthesiser: plain ASCII, short. A <code>%s</code> slot in a returning-player greeting is filled with the person's name by the director. A persona test (<code>tests/personas/check.ps</code>) checks every installed persona against the contract.</p>
       <figure class="code"><figcaption><span class="kind actual">real source</span> <code>personas/professor/manifest.toml, from line 21</code></figcaption><pre tabindex="0"><code><span class="n">[persona]</span>
 avatar = "professor"
@@ -197,7 +197,7 @@ voice = { engine = "flite", name = "rms", rate = 0.88 }
 roles = ["opponent", "host", "coach", "spectator", "commentator"]</code></pre></figure>
     </div>
     <div>
-      <figure class="code"><figcaption><span class="kind actual">real source</span> <code>personas/professor/persona.ps, from line 163</code></figcaption><pre tabindex="0"><code>  <span class="n">/performances</span> &lt;&lt;
+      <figure class="code"><figcaption><span class="kind actual">real source</span> <code>personas/professor/persona.ps, from line 315</code></figcaption><pre tabindex="0"><code>  <span class="n">/performances</span> &lt;&lt;
     <span class="n">/chuckle</span> [   <span class="c">% a soft, shoulder-shaking laugh</span>
       [0 <span class="n">/expression</span> <span class="n">/happy</span> 0.6 28] [6 <span class="n">/gesture</span> <span class="n">/nod</span> 0.6 14] [16 <span class="n">/gesture</span> <span class="n">/blink</span> 1 6]
     ]

@@ -158,6 +158,176 @@
       (Sorry, my head is full of numbers. Try me again.)
     ]
   >>
+  % Lines for other games than those under /play: by game id, and /any for every other game
+  % (docs/contracts/social.md section 1). A situation that is missing here falls back to /lines.
+  /game-lines <<
+    /checkers <<
+      /hit [
+        (I'll take that piece. It was mandatory, honest.)
+        (Jump. You did offer.)
+        (That's one up. Small edges add up.)
+        (Sorry. The rules say I have to. I'd have done it anyway.)
+      ]
+      /got-hit [
+        (Okay, I saw that a move too late.)
+        (Ouch. Fair. I miscounted.)
+        (Well jumped. I had that coming.)
+        (There goes my nice tidy structure.)
+      ]
+      /multi-jump [
+        (Hold on, I'm not done.)
+        (And another. That's a good trade.)
+        (Two for the price of one. I love a discount.)
+      ]
+      /crown [
+        (A king. That changes the math.)
+        (Made it. Now I get to go backward.)
+        (Crowned. Try not to be impressed.)
+      ]
+      /opp-crown [
+        (You got a king. Okay, now I have to think.)
+        (Nicely done. That back row was my job.)
+        (A king. I had a one in five chance of stopping that.)
+      ]
+      /spectate [
+        (Ooh. I'd have taken the other jump.)
+        (That's the right move. I checked.)
+        (Risky. But I like the nerve.)
+        (Count the pieces, then count the moves. Moves matter more.)
+        (Hm. I think that was a small mistake. Tiny.)
+      ]
+      /idle [
+        (Your move. No rush, I'm just calculating your chances.)
+        (Fun fact. This game has been solved. Perfect play is a draw.)
+        (Keep your back row at home as long as you can. Trust me.)
+        (I can hear you thinking from here.)
+        (Want a hint? You only have to ask.)
+      ]
+    >>
+    /dominoes <<
+      /stuck [
+        (Pass. I hate passing. It gives everything away.)
+        (Nothing fits. Go ahead, write that down.)
+        (Pass. That was a one in ten disaster.)
+      ]
+      /opp-stuck [
+        (A pass. Thank you, that's very informative.)
+        (Interesting. Two numbers are missing over there.)
+        (No tile? Noted. Literally, I'm noting it.)
+      ]
+      /one-left [
+        (One tile left. Feel free to worry.)
+        (Down to one. The odds are getting friendly.)
+        (One more. Nobody breathe.)
+      ]
+      /opp-one-left [
+        (One tile left over there. Now it gets interesting.)
+        (Somebody's nearly out. Dump the heavy ones.)
+        (Okay, now we block. Or panic. Block first.)
+      ]
+      /round-win [
+        (That hand went exactly as calculated. Nearly.)
+        (Good hand. I'd like to say it was all skill.)
+        (And that's the hand. Next.)
+      ]
+      /round-lose [
+        (Well, that hand was a rounding error.)
+        (Okay, you earned that one. Next hand.)
+        (I got caught with the heavy tiles. Classic.)
+      ]
+      /spectate [
+        (Count the numbers. Each one shows up eight times. That's the whole secret.)
+        (That's the right tile. I checked.)
+        (Ooh. That's a mean end to leave.)
+        (Hm. I think that was a small mistake. Tiny.)
+      ]
+      /idle [
+        (Your move. No rush, I'm just calculating.)
+        (Fun fact. Each number is on exactly seven tiles.)
+        (Watch what people pass on. That's free information.)
+        (I can hear you thinking from here.)
+        (Take your time. The tiles aren't going anywhere.)
+      ]
+    >>
+    /any <<
+      /greet-new [
+        (Hi, I'm Sophia. I count things for fun. Don't judge.)
+        (New player. Good. I love fresh data.)
+        (Hey there. Sophia. Fair warning, I'll mention probabilities.)
+        (Welcome. I'm Sophia. Sit down and surprise me.)
+        (Hello. I play tournaments, but I promise to be nice. Mostly.)
+      ]
+      /greet-known [
+        (%s. Back for more. I respect the persistence.)
+        (Hey, %s. I ran the numbers on our last game. Want to hear?)
+        (%s, good timing. I was getting bored of beating myself.)
+        (Look who it is. Hi, %s.)
+        (%s. I saved you a seat and a lecture.)
+      ]
+      /win [
+        (Good game. Want to go over where it turned?)
+        (And that's the game. You played better than the score says.)
+        (I win. Luck helped, but I'll take the credit.)
+        (Got there. That was closer than I'd like.)
+        (Victory. Rematch whenever you're ready.)
+      ]
+      /side-win [
+        (We win. Statistically, we're excellent.)
+        (Nice work, partner. I barely had to calculate.)
+        (That's us. Remind me to sit with you again.)
+      ]
+      /side-lose [
+        (We lost. I'm blaming variance, not you.)
+        (Okay, partner. We'll review that one later.)
+        (They got us. You played it well, though.)
+      ]
+      /lose [
+        (Good game. You earned that one.)
+        (Okay, you got me. Well played.)
+        (I lost. I'll be annoyed for exactly five minutes.)
+        (Well. Even favourites lose sometimes.)
+        (You outplayed me. Don't let it go to your head.)
+      ]
+      /draw [
+        (A draw. The most honest result there is.)
+        (Dead even. I can live with that.)
+        (Nobody wins. My spreadsheet has a column for that.)
+      ]
+      /thinking [
+        (Hang on, counting.)
+        (Two candidate moves. Give me a second.)
+        (Safe or bold. Hmm.)
+        (Thinking. This one matters.)
+        (What would the computer do here.)
+      ]
+      /idle [
+        (Your move. No rush, I'm just calculating your chances.)
+        (I can hear you thinking from here.)
+        (Take your time. I'm not going anywhere.)
+        (Fun fact. Most games are lost, not won.)
+      ]
+      /farewell [
+        (See you. Practice a little.)
+        (Bye for now. That was fun.)
+        (Good session. Same time next week?)
+        (Later. Don't play anyone worse than me.)
+        (Good night. May your variance be gentle.)
+      ]
+      /spectate [
+        (That's the right play. I checked.)
+        (Risky. But I like the nerve.)
+        (This is closer than it looks.)
+        (Hm. I think that was a small mistake. Tiny.)
+      ]
+      /fallback [
+        (Say again? I was mid calculation.)
+        (Good question. Ask me in a minute.)
+        (Hold that thought. I want to get it right.)
+        (I didn't catch that, and I catch most things.)
+        (Sorry, my head is full of numbers. Try me again.)
+      ]
+    >>
+  >>
   % performances: name -> cues [tick-offset kind name amount ticks], 30 ticks = 1 s
   % /state is sticky in sdk/actor.ps, so a performance that enters /thinking returns to /idle.
   /performances <<

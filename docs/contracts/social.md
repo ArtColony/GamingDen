@@ -32,6 +32,10 @@ roles = ["opponent", "spectator", "host", "commentator", "coach"]
      /win [ ... ] /lose [ ... ] /thinking [ ... ] /idle [ ... ] /farewell [ ... ] /spectate [ ... ]
      /fallback [ ... ]   % when inference is unavailable and the human said something
   >>
+  /game-lines <<       % optional: lines for other games than those under /play, see below
+     /checkers << /hit [ ... ] /crown [ ... ] /spectate [ ... ] >>
+     /any << /idle [ ... ] /greet-new [ ... ] /draw [ ... ] >>
+  >>
   /performances <<     % authored performances: name -> array of cues [tick-offset kind name amount ticks]
      /chuckle [ [0 /expression /happy 0.8 20] [4 /gesture /nod 1 12] ] ...
   >>
@@ -45,6 +49,19 @@ roles = ["opponent", "spectator", "host", "commentator", "coach"]
 Expressions: psavatar's nine (`/neutral /happy /sad /angry /fearful /surprised /disgusted
 /skeptical /dry`). Gestures: `/nod /shake /tilt /lean /look-board /look-player /look-at`
 (with a target), `/shrug /blink`.
+
+**Lines fit the game.** `/lines` are worded for the games the persona names under `/play`.
+`/game-lines` holds lines by game id, and under `/any` for every other game. For a situation in
+a game the director takes the first of these that is there (`dr-lines-for` in
+`sdk/director.ps`): the game's own; `/lines`, when the persona plays the game; `/any`; `/lines`.
+A persona without `/game-lines` therefore speaks its `/lines` everywhere. Situations beside those
+above, for games that have them: `/multi-jump /crown /opp-crown` (a piece promoted), `/stuck
+/opp-stuck` (a seat must pass), `/one-left /opp-one-left` (one tile or card to go), `/round-win
+/round-lose`, `/draw`, and `/side-win /side-lose` for the human's partner. A character with no
+line for a situation reacts with its face and says nothing.
+
+`roles` in the manifest are what a character can be in a room. `/partner` is not among them: any
+character becomes one when the game seats it on the human's side (section 4).
 
 ## 2. CharacterInstance: the durable individual
 
@@ -145,6 +162,18 @@ coaching, from the `/spectator` observation (`/description`, `/evaluate-summary`
 character sees no hand, tells or guesses none, its own included, and cannot name a move. Without
 inference it says so itself and adds the public evaluation. It drops a `/recommend` that comes
 with `/hidden-hands`. Tests: `tests/integration.sh chat`, `tests/social/prompt_test.ps`.
+
+**Whose event it is, and what it means.** The director compares an event's `/seat` with the
+character's: `/own`, `/partner` (a seat of its side), `/opp` or `/spectator`. An event of a side
+as a whole has `/team`, an index into `/teams`, and no seat: `/own` or `/opp`. The sides come from
+the state's `/teams` (pkboardgame contract section 2) as `/teams` of the game context, whose
+`/role` is `/opponent`, `/partner` (on the human's side) or `/spectator`; the prompt names that
+role, and `/turn-text` says of every seat whose side it plays on. `/situations` of the game package
+(pkboardgame contract section 2) turns event and relation into a situation; without one the
+director's table applies to a persona that plays the game, and any other character reacts only
+when a game or the match is decided. The application tells the director the game with `/set-game`
+(`game-id --`), which decides the lines. For a persona that does not play the game, the prompt asks
+the model to use this game's own words.
 
 A policy package (`policies/<id>/`) leaves `/DirectorPolicy` (a dict of the budget fields
 and optional procedure overrides `/select-speaker` (`info default-id -- id`) and

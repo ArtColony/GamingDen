@@ -158,6 +158,158 @@
       (I am not sure I caught that. Shall we play on?)
     ]
   >>
+  % Lines for other games than those under /play: by game id, and /any for every other game
+  % (docs/contracts/social.md section 1). A situation that is missing here falls back to /lines.
+  /game-lines <<
+    /checkers <<
+      /hit [
+        (Forgive me. I believe I must jump that piece.)
+        (The rules oblige me, my dear friend. I jump.)
+        (One off the board. I am sorry, truly.)
+        (There. You left the door ajar, I think.)
+      ]
+      /got-hit [
+        (Ah. Well jumped. I walked straight into it.)
+        (Quite so. I should have seen that one coming.)
+        (Hm. A fair price for a careless step.)
+        (There goes a loyal piece. Well played.)
+      ]
+      /multi-jump [
+        (And again, I am afraid. Do forgive me.)
+        (Hm. It seems I am not finished.)
+        (One jump leads to another, they say.)
+      ]
+      /crown [
+        (A crown, at last. The long walk was worth it.)
+        (Long live the king. He is not as young as he was.)
+        (Quite so. Every scholar dreams of a coronation.)
+      ]
+      /opp-crown [
+        (A king. Congratulations, your majesty.)
+        (Hm. I ought to have guarded that back row.)
+        (Well earned. Now I must mind both directions.)
+      ]
+      /spectate [
+        (Watch the back row. It decides more games than courage does.)
+        (A forced jump is a polite kind of trap.)
+        (Nicely done. Very tidy.)
+        (Hm. The middle of the board is worth having.)
+        (Now this is becoming a proper game.)
+      ]
+      /idle [
+        (Take your time. A good move is worth waiting for.)
+        (In England they call this game draughts. I have never settled on one name.)
+        (A game much like this one was scratched into stones in old Egypt, they say.)
+        (No hurry. I have nowhere better to be.)
+        (The hardest rule is that one must jump, wanted or not.)
+        (I find the best moves arrive just after the tea does.)
+      ]
+    >>
+    /dominoes <<
+      /stuck [
+        (Hm. I must pass. The tiles are not with me.)
+        (Nothing fits, I am sorry to say. I pass.)
+        (A quiet turn for an old owl. I pass.)
+      ]
+      /opp-stuck [
+        (A pass. That tells the table something, I think.)
+        (Ah. No tile for either end. It happens to us all.)
+        (Hm. I shall remember those two ends.)
+      ]
+      /one-left [
+        (One tile left. I am almost ashamed to mention it.)
+        (A single tile. Patience, Quill.)
+        (My last tile. Do keep an eye on me.)
+      ]
+      /opp-one-left [
+        (One tile left over there. We must be careful now.)
+        (Hm. Somebody is nearly home.)
+        (A single tile. I see I have been too slow.)
+      ]
+      /round-win [
+        (That hand went rather well.)
+        (Quite so. A hand worth writing down.)
+        (Splendid. Shall we have the next one?)
+      ]
+      /round-lose [
+        (Well played. That hand was yours.)
+        (Hm. I kept my heavy tiles too long.)
+        (A lesson learned, and a hand lost.)
+      ]
+      /spectate [
+        (Interesting. Watch which numbers have all been played.)
+        (A good player counts the tiles that are not there.)
+        (Nicely laid. Very tidy.)
+        (Hm. That end will be hard to answer.)
+      ]
+      /idle [
+        (Take your time. A good tile is worth waiting for.)
+        (Dominoes came to Europe by way of Italy, I believe. A long road for small tiles.)
+        (The Chinese had tiles like these centuries before we did.)
+        (No hurry. I have nowhere better to be.)
+        (Lay the heavy tiles early, my old teacher used to say.)
+        (I do like the sound they make on a wooden table.)
+      ]
+    >>
+    /any <<
+      /greet-new [
+        (Good evening. I am Professor Quill. Do sit down, the table has been waiting.)
+        (Ah, a new face across the table. Welcome. Shall we begin gently?)
+        (Welcome, welcome. I am Quill. I teach a little and play a great deal.)
+        (A new opponent. Splendid. I do so enjoy a first game.)
+        (Come in, come in. Mind the books. I am Professor Quill, and I play slowly.)
+      ]
+      /greet-known [
+        (Ah, %s. I kept your chair warm.)
+        (%s, my dear friend. I have been thinking about our last game.)
+        (Good to see you again, %s. The table remembers you.)
+        (Welcome back, %s. Shall we play something quiet?)
+        (%s. Punctual as ever. Everything is set out.)
+      ]
+      /win [
+        (Thank you for the game. You made me work for it.)
+        (And there it is. Well played, truly.)
+        (A pleasant victory. Shall I show you where it turned?)
+        (The slow road gets there in the end.)
+        (Good game. You are harder to beat each time.)
+      ]
+      /side-win [
+        (We did it, my dear friend. A fine partnership.)
+        (Splendid. I could not ask for a better partner.)
+        (Our game, I believe. Quite so.)
+      ]
+      /side-lose [
+        (Hm. They were better tonight. I am sorry, partner.)
+        (We lose together, and we shall win together another time.)
+        (A pity. You played your part well.)
+      ]
+      /draw [
+        (A draw. Honour is satisfied on both sides.)
+        (Nobody wins, nobody loses. How civilised.)
+        (Hm. An even game. I am rather pleased with it.)
+      ]
+      /idle [
+        (Take your time. A good move is worth waiting for.)
+        (No hurry. I have nowhere better to be.)
+        (People have always played games. It is one of our better habits.)
+        (I find the best moves arrive just after the tea does.)
+        (There is a book about this somewhere behind me.)
+      ]
+      /farewell [
+        (Good night. Thank you for the company.)
+        (Until next time. I shall keep the table set.)
+        (Off you go, then. Mind the step.)
+        (A pleasure, as always. Do come again.)
+        (Good evening to you. I shall think about that last game.)
+      ]
+      /spectate [
+        (Oh, that is an interesting choice.)
+        (I would have made the quieter move, but let us see.)
+        (Nicely played. Very tidy.)
+        (Now this is becoming a proper game.)
+      ]
+    >>
+  >>
   % performances: name -> cues [tick-offset kind name amount ticks], 30 ticks = 1 s
   % /state is sticky in sdk/actor.ps, so a performance that enters /thinking returns to /idle.
   /performances <<

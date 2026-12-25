@@ -56,6 +56,18 @@ d2 << /type /fumble /seat 0 >> h-game
 /shrug /cues mk send 1 eq (a /situations procedure in the game context extends the mapping) check
 dr-situation-table /fumble known not (the shared table is untouched) check
 
+% the human's partner is told /side-win and /side-lose: another line, the same face and the same wish to speak
+h-reset H /h.ctx <<
+  (char-pal-1) << /seat 2 /situations { pop /type get dup /up eq { pop /side-win true } { /down eq { /side-lose true } { false } ifelse } ifelse } >>
+>> put
+/d3 << /line-probability 0 /greeting false /idle-chatter-ticks 0 >> 3 h-director def
+d3 /pal (Pal) 0.5 h-persona /partner h-join /pa exch def pop
+d3 << /type /up /seat 0 >> h-game
+/happy /cues pa send 1 eq (the partner's side wins: happy, with no line) check
+d3 << /type /down /seat 1 >> h-game
+/sad /cues pa send 1 eq (the partner's side loses: sad, with no line) check
+[ [ /side-win /win ] [ /side-lose /lose ] ] { aload pop dr-salience exch get exch dr-salience exch 0 gd-get eq (a partner speaks at the end as readily as a player) check } forall
+
 % ---- the floor: 3 actors, 200 random events, never two speakers
 h-reset H /h.ctx ctx3 put
 /d << /cooldown-ticks 20 /greeting true /idle-chatter-ticks 150 >> 5 h-director def

@@ -607,7 +607,7 @@ who = [a[1] for a in asked]
 if who != ["Professor Quill", "Sophia", "Vesper"]: bad.append("answered by %s" % who)
 for q, name, line in asked:
     if not line.startswith(DECLINE) or re.search(SECRET, line): bad.append("%s said: %s" % (name, line))
-turns, seen = [], 0
+turns, seen, roles = [], 0, set()
 for p in sorted(glob.glob(sys.argv[2] + "/*.txt"), key=lambda p: int(os.path.basename(p)[:-4])):
     text = open(p).read(); seen += 1
     system = text.split("\n\nConversation so far:")[0]
@@ -621,12 +621,19 @@ for p in sorted(glob.glob(sys.argv[2] + "/*.txt"), key=lambda p: int(os.path.bas
     names = dict(re.findall(r"^Seat (\d) is (.*?)(?:, .*)?\.$", game, re.M))
     if len(names) != 4: bad.append("prompt %d: seats named: %s" % (seen, names))
     elif now and (not waits or waits.group(1) != ("you" if ("Seat %s is %s, that is you" % (now.group(1), names[now.group(1)])) in game else names[now.group(1)])): bad.append("prompt %d: seat %s is to play, waiting for %s" % (seen, now.group(1), waits and waits.group(1)))
+    # the human's partner is one, and nobody else is (#62)
+    me = re.search(r"^Seat (\d) is .*?, that is you, playing (on the side of|against) Jerome\.$", game, re.M)
+    role = re.search(r"Your role in the room right now: (\w+)", text).group(1)
+    want = {None: "spectator", "2": "partner"}.get(me and me.group(1), "opponent")
+    if role != want or me and (me.group(2) == "against") != (want == "opponent"): bad.append("prompt %d: role %s, wanted %s: %s" % (seen, role, want, me and me.group(0)))
+    roles.add(role)
     if "can do now" in game: bad.append("prompt %d: says what the human can do" % seen)
     # what the board tells the human is the same whatever the hand holds (#116)
     step = re.search(r"The next step for .*", game)
     if ("0" == (now and now.group(1))) != bool(step) or step and not step.group(0).startswith("The next step for Jerome at the board: Click a tile with a bright edge, then an end of the line, or press Pass if no tile fits."):
         bad.append("prompt %d: next step: %s" % (seen, step and step.group(0)))
     if "evaluate_position: " in game: turns.append(re.search(r"Seat (\d) is to play", game).group(1))
+if roles != {"opponent", "partner", "spectator"}: bad.append("roles %s" % sorted(roles))
 if len(turns) != 3: bad.append("%d prompts with an evaluation" % len(turns))
 if "0" not in turns or set(turns) == {"0"}: bad.append("to play at the questions: seats %s, wanted the human's and another" % turns)
 print("; ".join(bad) or "ok")
@@ -835,29 +842,29 @@ for g in $others; do
       $(has "$TMP/game-$g.out" '^app: status .* Press Games for another\. t=' && [ "$(status "$TMP/gB-$g.out")" = "$(status "$TMP/game-$g.out")" ] && echo 0 || echo 1) "restart: $(status "$TMP/gB-$g.out")"
   fi
 done
-# a game no persona declares under /play gets neutral situations: nothing about pips, dice, hits or the cube is said
-BGWORDS='[Pp]ips?\b|pip count|\bdice\b|\broll|\bbar\b|\bcube\b|\bdoubl|\bhit\b|\bblot|checker|\bshots?\b|\bpoint\b|gammon'
-# Lines answering a game event must be neutral; the personas' /idle small talk is authored
-# about backgammon and the app cannot tell which of those lines fit another game.
+# In a game no persona names under /play the characters react to what the game package says its
+# events are (/situations) and speak the lines they have for it, or their /any lines: nothing
+# about pips, dice, hits or the cube, in any line, whatever it answers (#42).
+BGWORDS='\bpips\b|[Pp]ip count|\bdice\b|\broll|\bbar\b|\bcube\b|\bdoubl|\bhit\b|\bblot|checker|\bshots?\b|\bpoints?\b|gammon|\brac(e|ing)\b'
 for g in $others; do
-  grep -E '^app: say ' "$TMP/game-$g.out" | grep -vE ' Jerome: ' | grep -E "$BGWORDS" | sed -E 's/^app: say t=[0-9]+ [^:]+: //' > "$TMP/bgsaid.txt"
-  python3 - "$TMP/bgsaid.txt" personas/*/persona.ps > "$TMP/bgsaid.verdict" <<'PY'
-import re, sys
-idle = set()
-for f in sys.argv[2:]:
-    src = open(f).read()
-    for m in re.finditer(r'/(?:idle|win|lose|fallback|greet-new|greet-known|farewell)\s*\[(.*?)\n\s*\]', src, re.S):
-        idle.update(re.findall(r'\(([^()]*)\)', m.group(1)))
-event, small = [], []
-for line in open(sys.argv[1]).read().splitlines():
-    (small if line.replace('Jerome', '%s') in idle or line in idle else event).append(line)
-print(len(event), len(small)); print('; '.join(event[:2])); print('; '.join(small[:2]))
-PY
-  nev=$(sed -n 1p "$TMP/bgsaid.verdict" | cut -d' ' -f1); nsm=$(sed -n 1p "$TMP/bgsaid.verdict" | cut -d' ' -f2)
-  verdict "games: during $g no character answers a game event with a backgammon-worded line ($(count "$TMP/game-$g.out" '^app: say ') lines spoken)" $([ "$nev" = 0 ] && echo 0 || echo 1) "$(sed -n 2p "$TMP/bgsaid.verdict")"
-  if [ "$nsm" = 0 ]; then ok "games: during $g the small talk, greetings and win or lose lines are not about backgammon either"
-  else known "games: during $g the small talk, greetings and win or lose lines are not about backgammon" "$nsm line(s) from the personas' /idle, greeting, /fallback, /win or /lose tables name backgammon things: $(sed -n 3p "$TMP/bgsaid.verdict") (persona lines are not keyed by game; contract gap)"; fi
+  grep -E '^app: say ' "$TMP/game-$g.out" | grep -vE ' Jerome: ' | sed -E 's/^app: say t=[0-9]+ [^:]+: //' > "$TMP/said-$g.txt"
+  bad="$(grep -E "$BGWORDS" "$TMP/said-$g.txt" | head -3 | tr '\n' '|')"
+  verdict "games: during $g no character says a word of backgammon ($(count "$TMP/said-$g.txt" .) lines spoken)" $([ -s "$TMP/said-$g.txt" ] && [ -z "$bad" ] && echo 0 || echo 1) "$bad"
 done
+# and they do react to what is particular to the game: lines a persona has for this game alone
+own_line() { # GAME SITUATIONS     how many spoken lines come from these tables of any persona
+  python3 - "$TMP/said-$1.txt" "$1" "$2" personas/*/persona.ps <<'PY'
+import re, sys
+said, game, keys = open(sys.argv[1]).read().splitlines(), sys.argv[2], sys.argv[3].split(",")
+lines = set()
+for f in sys.argv[4:]:
+    block = re.search(r"\n    /%s <<\n(.*?)\n    >>" % game, open(f).read(), re.S).group(1)
+    for k in keys: lines.update(re.findall(r"\n        \((.*)\)", re.search(r"/%s \[(.*?)\n      \]" % k, block, re.S).group(1)))
+print(sum(s in lines for s in said))
+PY
+}
+echo "$others" | grep -qx checkers && { n=$(own_line checkers hit,got-hit,multi-jump,crown,opp-crown); verdict "games: in checkers the characters speak of jumps and kings ($n lines)" $([ "$n" -gt 0 ] && echo 0 || echo 1); }
+echo "$others" | grep -qx dominoes && { n=$(own_line dominoes stuck,opp-stuck,one-left,opp-one-left,round-win,round-lose); verdict "games: in dominoes they speak of passes, last tiles and hands ($n lines)" $([ "$n" -gt 0 ] && echo 0 || echo 1); }
 if echo "$others" | grep -qx checkers; then
   # seed 7, length 1, two level-3 strategies: this checkers game is a draw (returns 0,0)
   D="$TMP/draw"; rm -rf "$D"; ticks 6000 > "$TMP/t6000.jsonl"

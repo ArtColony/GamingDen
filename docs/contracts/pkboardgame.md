@@ -40,6 +40,18 @@ rectangular board.
 A definition is the value the entry file leaves in `/GameDefinition` of its package dict;
 the application gets that dict from `gd-package`. There is no registration call.
 
+**Sides.** A game with `/teams` among its capabilities keeps `/teams` in its state and in every
+observation: an array with one array of seats per side, `[ [ 0 2 ] [ 1 3 ] ]`. It is public, it
+does not change during a match, and it is in the state and not in `/meta` because it depends on
+the number of seats. `/returns` still has one number per seat, the same for every seat of a side.
+An event that belongs to a side and to no one seat has `/team`, the index of the side.
+
+**Situations.** The package dict may also hold `/situations`
+(`event relation -- key-or-null true | false`): which situation of the personas (social contract
+section 1) an event is, for a character to whom it is `/own`, `/partner`, `/opp` or `/spectator`.
+Null means nobody comments; false leaves the event to the application. It gets the events the
+whole table sees and must not tell more than they do. Checkers and dominoes have one.
+
 `manifest.toml` of a game adds the table below. It reaches the application with the rest
 of the manifest, but the host does not check it and nothing reads it today: the
 application and `Match` use `/meta`.
@@ -192,20 +204,20 @@ No Jacoby, no beavers, no automatic doubles in `/standard`.
 ## 7. Open points found by the second and third games (2026-12-22)
 
 Checkers and dominoes were written against sections 1 to 5 without changing the SDK.
-Each point below is what the packages do today; none is yet normative.
+Each point below is what the packages do today; only those marked settled are normative.
 
 | Point | Today | Proposed |
 |---|---|---|
 | Event visibility | `Match` gives every event to every listener. Dominoes marks events `/visible` (`/all` or seats) and answers `/events-for (events viewer -- events)`. | `/visible` in the contract; `Match` filters per participant. A caller must use `/events-for` when the definition understands it. |
 | Hidden information | `/from-observation` cannot exist without inventing hands; dominoes answers `/legal-from-observation`. | Make `/legal-from-observation` the optional message; strategies for `/hidden` games work on observations only. |
-| Teams | Dominoes keeps `/teams` in state, side = `seat mod 2`, `/returns` per side. | `/teams` in `/meta`, and `/returns` defined for teams. |
+| Teams | Settled 2026-12-24 (#62): `/teams` in state and observation, section 2. | |
 | Seat counts | `/seats [min max]` cannot say "2 or 4". | Allow a list of counts. |
 | One identity on two seats | `Match /observe` resolves an id to its first seat. | Observe by (id, seat). |
 | Chance | A deal is one chance node per tile (28 log entries). | A sampled-chance message, or batched entries. |
 | Observation per event | `/on-event` gets one observation per action. | One per event, or a note that the observation may be ahead of the event. |
 | Draws | Checkers returns 0 for both seats; `/outcome` kinds are per game. | A standard `/draw` outcome. |
 | Set-up positions | Checkers accepts `/board` and `/turn` in config so a set-up match replays. | A standard `/position` config key. |
-| Situations and vocabulary | The director's situation names are backgammon-worded. | The definition exports `/situations`; personas key lines by game. |
+| Situations and vocabulary | Settled 2026-12-24 (#42): `/situations` in the package dict, section 2; `/game-lines` in personas. | |
 | Strategy defaults | Personas carry `/play` per game id; other games get the last registered strategy. | Manifest names a default strategy and a level mapping. |
 | Theme ids | The room's `/board-theme` is passed as is; unknown ids fall back per game. | State that ids are shared hints and unknown ids must fall back. |
 | Config | Unknown config keys are ignored by both packages. | Say so. |
