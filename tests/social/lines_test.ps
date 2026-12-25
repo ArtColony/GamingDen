@@ -1,0 +1,71 @@
+%!PS
+% tests/social/lines_test.ps: lines that fit the game, and the sides of a team game (#42, #62).
+(tests/social/harness.ps) run
+
+% ---- dr-lines-for: which lines a persona has for a situation in a game
+/P <<
+  /play << /backgammon << >> >>
+  /lines << /idle [ (idle-own) ] /hit [ (hit-own) ] /win [ (win-own) ] /thinking [ (thinking-own) ] >>
+  /game-lines <<
+    /checkers << /hit [ (hit-checkers) ] /win [ ] >>
+    /any << /idle [ (idle-any) ] /win [ (win-any) ] >>
+  >>
+>> def
+/first { dup null ne { 0 get } if } def
+P /backgammon /idle dr-lines-for first (idle-own) eq (the game it plays: its /lines) check
+P null /idle dr-lines-for first (idle-own) eq (no game yet: its /lines) check
+P /checkers /hit dr-lines-for first (hit-checkers) eq (a game with lines of its own) check
+P /checkers /idle dr-lines-for first (idle-any) eq (what it has none for: /any) check
+P /checkers /win dr-lines-for first (win-any) eq (an empty table counts as none) check
+P /ludo /idle dr-lines-for first (idle-any) eq P /ludo /hit dr-lines-for first (hit-own) eq and (an unknown game: /any, else /lines) check
+P /checkers /crown dr-lines-for null eq (nothing anywhere: null) check
+<< /lines << /idle [ (x) ] >> >> /ludo /idle dr-lines-for first (x) eq (a persona without /play and /game-lines speaks its /lines) check
+P /play << /backgammon << >> /ludo << >> >> put
+P /ludo /idle dr-lines-for first (idle-own) eq (a game named under /play gets /lines before /any) check
+
+% ---- the director speaks them, from the game it was told
+/quill /quill (Professor Quill) 1.0 h-persona def
+quill /lines get /fallback [ (spoken-own) ] put
+quill /game-lines << /checkers << /fallback [ (spoken-checkers) ] >> >> put
+/d << /greeting false /idle-chatter-ticks 0 >> 5 h-director def
+d quill /opponent h-join pop pop
+H /h.inf-mode /unavailable put
+/spoken { d (Quill, hello) h-say 300 h-ticks d h-texts dup length 1 sub get } def
+spoken (spoken-own) eq (before /set-game) check
+(checkers) /set-game d send spoken (spoken-checkers) eq (after it, a string will do) check
+/backgammon /set-game d send spoken (spoken-own) eq (and back) check
+
+% ---- who an event belongs to, in a game of two sides
+/told null def
+/ctx { % seat teams-or-null -- context
+  2 dict begin /t exch def /s exch def
+  << /game-name (Tiles) /role /partner /seat s /description (d) /your-turn false
+     /situations { userdict exch /told exch put pop null true } >>
+  t null ne { dup /teams t put } if end
+} def
+H /h.ctx 2 dict put
+/relation { % seat teams event -- relation
+  3 1 roll ctx H /h.ctx get (char-quill-1) 3 -1 roll put
+  userdict /told null put d exch h-game told
+} def
+/T [ [ 0 2 ] [ 1 3 ] ] def
+2 T << /type /passed /seat 2 >> relation /own eq (its own) check
+2 T << /type /passed /seat 0 >> relation /partner eq (its partner's) check
+2 T << /type /passed /seat 3 >> relation /opp eq (the other side's) check
+1 T << /type /passed /seat 3 >> relation /partner eq (the other side has partners too) check
+null T << /type /passed /seat 3 >> relation /spectator eq (an onlooker's) check
+2 T << /type /round-won /seat null /team 0 >> relation /own eq (a side without a seat: its side) check
+2 T << /type /round-won /seat null /team 1 >> relation /opp eq (the other side) check
+2 T << /type /round-won /seat null /team 7 >> relation /spectator eq (a side that is not there) check
+2 null << /type /passed /seat 0 >> relation /opp eq (no sides: another seat is an opponent) check
+
+% ---- the prompt names the role the seat gives, and the game it has no words for
+H /h.inf-mode /answer put
+/checkers /set-game d send
+2 T ctx H /h.ctx get (char-quill-1) 3 -1 roll put
+(char-quill-1) [ ] /build-prompt d send /system get
+dup (Your role in the room right now: partner, at Tiles.) h-contains (the role of the seat, not the one it was added with) check
+(The game on the table is Tiles. Speak of it in its own words) h-contains (a game its persona does not play is named) check
+quill /play << /checkers << >> >> put
+(char-quill-1) [ ] /build-prompt d send /system get (The game on the table is) h-contains not (one it plays needs no such line) check
+h-result

@@ -613,6 +613,7 @@ gdapp begin
     bind-seats
     /queue [ ] def /ended false def /think 30 def /chance-wait 20 def /strikes 0 def /clean-ticks 0 def
     attach-board
+    game-id /set-game director send
     /match-started log-match
     meta /name get ( in ) gd-concat room-def /name get gd-concat set-status
     (match-start id=) match-id gd-concat ( game=) gd-concat game-id gd-concat ( room=) gd-concat room-id gd-concat
@@ -831,11 +832,12 @@ gdapp begin
 % personas' lines are worded for them. So, in this order:
 %   the package says /situations ( event relation -- key-or-null true | false ): use it;
 %   the character's persona names this game under /play (it knows the game, its lines are
-%     written for it): null, the director's table applies;
+%     written for it): false, the director's table applies;
 %   otherwise: only what every game has: a seated character speaks its /win or /lose line
 %     when a game or the match is decided. Whose win it is comes from the event's /seat,
-%     and for the match from /returns (so a partner in a team game wins with its side).
-%     Onlookers say nothing: the personas' /spectate lines are about backgammon plays.
+%     and for the match from /returns (so a partner in a team game wins with its side: the
+%     human's partner says /side-win and /side-lose).
+%     Onlookers say nothing. A drawn game is a /draw to everybody.
 /neutral-situations { % event relation seat-or-null -- key-or-null true
   /ns-seat exch def pop /ns-ev exch def /ns-key null def
   ns-seat null ne match null ne and {
@@ -850,17 +852,45 @@ gdapp begin
       } if
     } ifelse
   } if
+  ns-ev /type null gd-get /game-drawn eq { /ns-key /draw def } if
+  % the human's partner did not beat the human, nor lose to them
+  ns-seat null ne { ns-seat with-human? } { false } ifelse {
+    ns-key /win eq { /ns-key /side-win def } { ns-key /lose eq { /ns-key /side-lose def } if } ifelse
+  } if
   ns-key true
+} def
+/situation-of { % event relation seat-or-null package-proc-or-null knows? -- key-or-null true | false
+  8 dict begin
+    /so-knows exch def /so-pkg exch def /so-seat exch def /so-rel exch def /so-ev exch def
+    /so-key null def /so-done false def /so-dicts countdictstack def
+    /so-pkg load null ne {
+      mark so-ev so-rel /so-pkg load stopped
+      countdictstack so-dicts sub { end } repeat
+      { cleartomark } {
+        counttomark 2 eq { true eq { /so-key exch def /so-done true def } if } if cleartomark
+      } ifelse
+    } if
+    so-done { so-key true } {
+      so-knows { false } { so-ev so-rel so-seat neutral-situations } ifelse
+    } ifelse
+  end
 } def
 /game-situations { % character-id -- proc-or-null
   /gs-id exch def
-  game-pkg /situations known { game-pkg /situations get } {
-    /gs-knows false def
-    cast { dup /id get gs-id eq { /persona get /play << >> gd-get game-id cvn known { /gs-knows true def } if } { pop } ifelse } forall
-    gs-knows { null } {
-      [ gs-id seat-of-character not { null } if /neutral-situations cvx ] cvx app-proc
-    } ifelse
+  /gs-pkg game-pkg /situations known { game-pkg /situations get } { null } ifelse def
+  /gs-knows false def
+  cast { dup /id get gs-id eq { /persona get /play << >> gd-get game-id cvn known { /gs-knows true def } if } { pop } ifelse } forall
+  gs-knows /gs-pkg load null eq and { null } {
+    [ gs-id seat-of-character not { null } if /gs-pkg load gs-knows /situation-of cvx ] cvx app-proc
   } ifelse
+} def
+
+% The sides of a team game: /teams of its state (docs/contracts/pkboardgame.md section 2).
+/teams-now { % -- [ [seats] ... ] or null
+  match null eq { null } { /state match send /teams null gd-get dup type /arraytype ne { pop null } if } ifelse
+} def
+/with-human? { % seat -- bool      another seat of the human's side
+  dup 0 eq { pop false } { 0 teams-now dr-same-side? } ifelse
 } def
 
 % Whose turn it is and who sits where, in words. Seats, sides and the turn are public in every
@@ -888,11 +918,15 @@ gdapp begin
   8 dict begin
     /tt-me exch def /tt-acts acting-seats def
     /tt-sides /meta game-def send /sides [ ] gd-get def
+    /tt-pairs false teams-now dup null eq { pop } { { length 1 gt { pop true } if } forall } ifelse def
     [ 0 1 nseats 1 sub {
         /tt-s exch def
         (Seat ) tt-s gd-str ( is ) tt-s seat-title
         tt-s tt-me eq { (, that is you) } { tt-s 0 eq { (, the human player) } { () } ifelse } ifelse
         tt-sides length tt-s gt { (, with ) tt-sides tt-s get gd-str gd-concat } { () } ifelse
+        tt-pairs tt-s 0 ne and {
+          tt-s with-human? { (, playing on the side of ) } { (, playing against ) } ifelse user /name get
+        } if
         (.\n)
       } for
       tt-acts length 0 eq { (Nobody has to act at this moment.) } {
@@ -947,7 +981,8 @@ gdapp begin
     /hint { human-hint } attempt not { null } if def
     <<
       /game-name /meta game-def send /name get
-      /role cseat null eq { /spectator } { /opponent } ifelse
+      /role cseat null eq { /spectator } { cseat with-human? { /partner } { /opponent } ifelse } ifelse
+      /teams teams-now
       /seat cseat
       /description { cobs /describe game-def send } attempt not { () } if
       % when the human may act too, the table waits for the human alone (drive)
@@ -1178,6 +1213,7 @@ gdapp begin
         } if cleartomark
       } { (restore: table-ignored) log } ifelse
     } ifelse
+    game-id /set-game director send
     /match-resumed log-match
     (restore ) rc /match get snap-digest gd-concat ( room=) gd-concat room-id gd-concat
     ( cast=) gd-concat cast { /id get gd-concat (,) gd-concat } forall

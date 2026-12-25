@@ -157,6 +157,162 @@
       (Tell me again after this roll!)
     ]
   >>
+  % Lines for other games than those under /play: by game id, and /any for every other game
+  % (docs/contracts/social.md section 1). A situation that is missing here falls back to /lines.
+  /game-lines <<
+    /checkers <<
+      /hit [
+        (Hop! Over you go! Sorry! Not very sorry!)
+        (Jump jump! That one's mine!)
+        (Whee! I hopped right over you!)
+        (Oh! I had to! It's the rules! Hop!)
+      ]
+      /got-hit [
+        (Eep! You hopped right over me!)
+        (Oh no, my little piece! Bye bye!)
+        (You jumped me! That was quick!)
+        (Aw, right off the board. Good one!)
+      ]
+      /multi-jump [
+        (And another hop! And another! Whee!)
+        (I'm not done! Hop hop!)
+        (Bubble, bubble, hop again!)
+      ]
+      /crown [
+        (I'm a king! A tiny kettle king!)
+        (A crown! A crown! It fits on my lid!)
+        (Look, look! I went all the way!)
+      ]
+      /opp-crown [
+        (Ooh, you got a crown! So shiny!)
+        (A king! Do I bow? I'll bow!)
+        (Oh dear, oh dear. Now yours goes backward too!)
+      ]
+      /spectate [
+        (Ooh! Hop! Hop over it!)
+        (That was bold. I like bold!)
+        (This is so exciting. I'm steaming up.)
+        (Go on, get a crown! Get a crown!)
+        (Oh, what a move!)
+      ]
+      /idle [
+        (Your turn! No rush. A little rush.)
+        (I'm just keeping warm over here.)
+        (Hop, hop, hop! Sorry. Take your time.)
+        (Do you take milk? I can never remember who takes milk.)
+        (La la la. Kettle noises.)
+      ]
+    >>
+    /dominoes <<
+      /stuck [
+        (Oh! Nothing fits! Pass, pass!)
+        (I can't go! My poor little tiles!)
+        (Pass! I'm only simmering this turn.)
+      ]
+      /opp-stuck [
+        (Ooh, a pass! Somebody's gone lukewarm!)
+        (No tile? Oh, poor you! Tea helps!)
+        (A pass! That's all right, that's all right!)
+      ]
+      /one-left [
+        (One tile left! One! I'm whistling!)
+        (Just one more! Just one more!)
+        (Ooh, ooh, I'm nearly out!)
+      ]
+      /opp-one-left [
+        (One tile! They've only got one tile!)
+        (Oh no, oh no, they're nearly out!)
+        (Quick, quick! Somebody's coming to the boil!)
+      ]
+      /round-win [
+        (Hooray! What a hand! What a hand!)
+        (Yes! That one went lovely and hot!)
+        (Whee! Again, again!)
+      ]
+      /round-lose [
+        (Aw. That hand went cold.)
+        (Oh well, oh well! Next one!)
+        (Good hand, you! Mine went lukewarm.)
+      ]
+      /spectate [
+        (Clack! I love that sound!)
+        (Ooh, what a tile! What a tile!)
+        (This is so exciting. I'm steaming up.)
+        (Look how long the line is! So long!)
+      ]
+      /idle [
+        (Your turn! No rush. A little rush.)
+        (I'm just keeping warm over here.)
+        (Click, clack, click, clack! Sorry. Take your time.)
+        (Do you take milk? I can never remember who takes milk.)
+        (La la la. Kettle noises.)
+      ]
+    >>
+    /any <<
+      /greet-new [
+        (Hello hello! I'm Pekoe! I'm a kettle and I love games!)
+        (Oh, a new friend! Sit down, I'm nearly at the boil!)
+        (Welcome! I'm Pekoe. Careful, I'm a little hot.)
+        (Hi there! Want tea? Want a game? Both? Both!)
+        (A new player! Ooh, I'm steaming with excitement!)
+      ]
+      /greet-known [
+        (%s! You came back! I'm whistling already!)
+        (Oh, it is %s! I kept the water warm for you!)
+        (Hooray, it is %s! Let's play!)
+        (There you are, %s! I was bubbling over waiting.)
+        (%s! My favourite cup of company!)
+      ]
+      /win [
+        (I won! I won! Listen to me whistle!)
+        (Hooray! Look at me! Look at me!)
+        (That was a lovely game. Thank you!)
+        (Victory tea for everyone!)
+        (I did it! Good game, good game!)
+      ]
+      /side-win [
+        (We won! We won! You and me!)
+        (Best partner ever! Tea for two!)
+        (Hooray for us! Hooray for us!)
+      ]
+      /side-lose [
+        (Aw, partner. We ran out of steam.)
+        (We lost, but we lost together! Again?)
+        (Oh well, oh well! You were lovely!)
+      ]
+      /draw [
+        (A draw! Everybody gets tea!)
+        (Nobody lost! Hooray, hooray!)
+        (The same! We're the same! How cosy!)
+      ]
+      /idle [
+        (Your turn! No rush. A little rush.)
+        (I'm just keeping warm over here.)
+        (Do you take milk? I can never remember who takes milk.)
+        (La la la. Kettle noises.)
+      ]
+      /farewell [
+        (Bye bye! Come back before I cool down!)
+        (See you soon! I'll keep the water warm.)
+        (Goodbye! That was a lovely brew of a game.)
+        (Off you go! Don't forget your luck!)
+        (Bye! Thanks for playing with a kettle.)
+      ]
+      /spectate [
+        (That was bold. I like bold!)
+        (This is so exciting. I'm steaming up.)
+        (Oh, what a move!)
+        (Ooh! Ooh! Did you see that?)
+      ]
+      /fallback [
+        (Sorry, what? My whistle was going.)
+        (Ooh, I don't know. Ask me again in a minute!)
+        (I was thinking about tea. Say it again?)
+        (Hmm! That's a big thought for a small kettle.)
+        (I missed that. Too much steam in my ears.)
+      ]
+    >>
+  >>
   % performances: name -> cues [tick-offset kind name amount ticks], 30 ticks = 1 s
   % /state is sticky in sdk/actor.ps, so a performance that enters /thinking returns to /idle.
   /performances <<

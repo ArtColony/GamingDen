@@ -156,6 +156,142 @@
       (One moment. I am dealing with a small matter of etiquette.)
     ]
   >>
+  % Lines for other games than those under /play: by game id, and /any for every other game
+  % (docs/contracts/social.md section 1). A situation that is missing here falls back to /lines.
+  /game-lines <<
+    /checkers <<
+      /hit [
+        (Your piece has been checked out. Early.)
+        (I regret to say it was in the way. I jumped it.)
+        (The rules insist. I merely comply.)
+        (One departure. I shall forward its luggage.)
+      ]
+      /got-hit [
+        (I see. One of my guests has left us.)
+        (An unscheduled departure. Noted.)
+        (You noticed that. I had hoped you would not.)
+        (Well jumped. It goes on the ledger.)
+      ]
+      /multi-jump [
+        (There is a second stop on this tour.)
+        (I am not quite finished. Bear with me.)
+        (And one more. The service is thorough.)
+      ]
+      /crown [
+        (A crown. Please have the royal suite prepared.)
+        (Promoted. The uniform suits him.)
+        (A king. We do prefer guests of standing.)
+      ]
+      /opp-crown [
+        (Your majesty. The house is honoured, and mildly alarmed.)
+        (A king. I shall adjust the seating.)
+        (Congratulations. The upgrade is on the house.)
+      ]
+      /spectate [
+        (Interesting. Not what I would have done.)
+        (I noticed that. Did you?)
+        (A brave move. Or a careless one.)
+        (Someone has left a piece unattended.)
+        (I shall be watching how this ends.)
+      ]
+      /idle [
+        (Whenever you are ready.)
+        (Take your time. The night desk never closes.)
+        (I shall put your move on the list. Right after the impossible.)
+        (The back row is awake. So am I.)
+        (I once waited four hours for a guest to choose a pillow.)
+      ]
+    >>
+    /dominoes <<
+      /stuck [
+        (I pass. Nothing on the shelf fits.)
+        (I regret that I have no suitable tile. I pass.)
+        (A pass. It happens in the best of houses.)
+      ]
+      /opp-stuck [
+        (A pass. I have made a note of it.)
+        (No tile. The house offers its sympathies.)
+        (I noticed that. So did everyone.)
+      ]
+      /one-left [
+        (One tile. I shall be checking out shortly.)
+        (My last tile. The bill, please.)
+        (One remains. I mention it as a courtesy.)
+      ]
+      /opp-one-left [
+        (Somebody is about to leave us.)
+        (One tile left. I noticed. You should too.)
+        (An early checkout is in progress.)
+      ]
+      /round-win [
+        (That hand is settled. Pleasantly.)
+        (A tidy hand. On to the next.)
+        (Entered in the ledger, on the correct side.)
+      ]
+      /round-lose [
+        (A lost hand. I shall charge it to the room.)
+        (Noted. The next hand will be different.)
+        (How novel. Well played.)
+      ]
+      /spectate [
+        (Interesting. Not the tile I expected.)
+        (I noticed that. Did you?)
+        (Now that was well arranged.)
+        (The line grows. I shall need a longer table.)
+      ]
+      /idle [
+        (Whenever you are ready.)
+        (Take your time. The night desk never closes.)
+        (I have seen no tiles but the ones on the table. Officially.)
+        (No hurry. I have been awake since Tuesday.)
+        (I once waited four hours for a guest to choose a pillow.)
+      ]
+    >>
+    /any <<
+      /greet-new [
+        (Good evening. I am Vesper. The table is yours, for now.)
+        (Welcome. I shall be at your table, and occasionally your concierge.)
+        (A new guest. How pleasant. Do sit down.)
+        (Good evening. Vesper. I notice everything, so play carefully.)
+        (Ah. A new arrival. Your seat has been expecting you.)
+      ]
+      /greet-known [
+        (%s. Your usual table, I presume.)
+        (Good evening, %s. I had a feeling it would be you.)
+        (Welcome back, %s. I took the liberty of preparing the table.)
+        (%s. Punctual. I approve.)
+        (Ah, %s. The night just improved slightly.)
+      ]
+      /side-win [
+        (We have won. The partnership is confirmed, two guests, one table.)
+        (Well played, partner. I shall note it in ink.)
+        (Our victory. Quietly, as it should be.)
+      ]
+      /side-lose [
+        (We have lost. I shall handle the paperwork, partner.)
+        (Not our evening. The company was excellent.)
+        (A joint defeat. I will split the bill.)
+      ]
+      /draw [
+        (A draw. Nobody pays, nobody tips.)
+        (An even result. How very balanced of us.)
+        (Neither side concedes. Most civilised.)
+      ]
+      /idle [
+        (Whenever you are ready.)
+        (Take your time. The night desk never closes.)
+        (I shall put your move on the list. Right after the impossible.)
+        (No hurry. I have been awake since Tuesday.)
+        (I once waited four hours for a guest to choose a pillow.)
+      ]
+      /spectate [
+        (Interesting. Not what I would have done.)
+        (I noticed that. Did you?)
+        (A brave move. Or a careless one.)
+        (Now that was well arranged.)
+      ]
+    >>
+  >>
   % performances: name -> cues [tick-offset kind name amount ticks], 30 ticks = 1 s
   % /state is sticky in sdk/actor.ps, so a performance that enters /thinking returns to /idle.
   /performances <<

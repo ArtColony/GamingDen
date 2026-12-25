@@ -4,9 +4,29 @@
 % loaded already. Leaves in the package dictionary:
 %   /GameDefinition   the definition object (docs/contracts/pkboardgame.md section 2)
 %   /Strategies       array of strategy registrations (section 4)
+%   /situations       ( event relation -- key-or-null true | false ), see below
 %   /presentation     ( -- object ) the Presentation factory (section 5), when
 %                     lib/canvas.ps is loaded
 (rules.ps) gd-path run
 (strategy.ps) gd-path run
+
+% /situations ( event relation -- key-or-null true | false ): which of the personas' lines and
+% reactions an event of this game calls for (docs/contracts/social.md section 4). relation is
+% /own /partner /opp or /spectator; false leaves the event to the application's neutral rule.
+/situations {
+  4 dict begin /rel exch def /e exch def /t e /type get def
+  /pick { rel /own eq { pop pop } { rel /opp eq { pop exch pop } { exch pop exch pop } ifelse } ifelse true } def   % own opp onlooker -- key true
+  t /moved eq {
+    e /crowned get { /crown /opp-crown /spectate pick } {
+      e /hit get { e /continues get { /multi-jump } { /hit } ifelse /got-hit /spectate pick } { null true } ifelse
+    } ifelse
+  } {
+    t /turn-ended eq { null /thinking null pick } {
+      t /game-drawn eq { /draw true } { false } ifelse
+    } ifelse
+  } ifelse
+  end
+} def
+
 % The presentation is optional: a headless run without lib/canvas.ps has none.
 /Canvas where { pop (board.ps) gd-path run } if

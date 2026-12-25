@@ -156,6 +156,141 @@
       (Hang on. One thing at a time.)
     ]
   >>
+  % Lines for other games than those under /play: by game id, and /any for every other game
+  % (docs/contracts/social.md section 1). A situation that is missing here falls back to /lines.
+  /game-lines <<
+    /checkers <<
+      /hit [
+        (Boing. Sorry, was that yours?)
+        (Parcel collected. No signature needed.)
+        (I jumped it. The rules made me. Honest.)
+        (Up and over. Ooh, that was fun.)
+      ]
+      /got-hit [
+        (Hey! I was standing there!)
+        (Ow. Return to sender, I suppose.)
+        (Right over my head. Cheeky.)
+        (Okay, I left that one out for you. By accident.)
+      ]
+      /multi-jump [
+        (Wait, there's another stop on this route.)
+        (And one more delivery. Boing.)
+        (Still going. Don't look at me like that.)
+      ]
+      /crown [
+        (Ha! A crown! Does it come in red panda size?)
+        (Delivered to the far side. One crown, please.)
+        (King Pip. I could get used to that.)
+      ]
+      /opp-crown [
+        (Ooh, fancy hat.)
+        (Uh oh. Yours has a reverse gear now.)
+        (A king already? I took one detour!)
+      ]
+      /spectate [
+        (Ooh, this is getting good.)
+        (Sneaky. I like it.)
+        (Did anyone else see that?)
+        (Uh oh. That piece looks lonely.)
+        (Go on, jump it. Go on.)
+      ]
+      /idle [
+        (Your go. I'll just wiggle my ears.)
+        (Take your time. I'm not going anywhere. Probably.)
+        (Psst. If you can jump, you have to.)
+        (I once delivered a board like this to a lighthouse.)
+        (Is it my turn? No? Okay.)
+      ]
+    >>
+    /dominoes <<
+      /stuck [
+        (Nope. Nothing. Pass.)
+        (I've got tiles. Just not the right ones. Pass.)
+        (Wrong address, all of them. I pass.)
+      ]
+      /opp-stuck [
+        (Ooh, a pass. Interesting. Very interesting.)
+        (No tile? I didn't do anything. Much.)
+        (A pass! Don't mind me grinning.)
+      ]
+      /one-left [
+        (One parcel left on the cart.)
+        (One tile. I'm just mentioning it.)
+        (Nearly out. My tail is doing the thing.)
+      ]
+      /opp-one-left [
+        (Uh oh. Somebody's cart is nearly empty.)
+        (One tile left over there. Everybody look busy.)
+        (Hey, slow down. I took the scenic route.)
+      ]
+      /round-win [
+        (Ha! That hand is signed and delivered.)
+        (Snacks all round. Next hand!)
+        (That went better than the plan. I had a plan?)
+      ]
+      /round-lose [
+        (Aw. That hand got lost in the post.)
+        (Okay, okay. Next hand.)
+        (Nicely done. I blame the detour.)
+      ]
+      /spectate [
+        (Ooh, this is getting good.)
+        (Sneaky tile. I like it.)
+        (Did anyone else see that?)
+        (That line's heading for the edge of the table.)
+      ]
+      /idle [
+        (Your go. I'll just wiggle my ears.)
+        (Take your time. I'm not going anywhere. Probably.)
+        (I'm not peeking at your tiles. Promise.)
+        (I once delivered a whole box of these. It rattled.)
+        (Is it my turn? No? Okay.)
+      ]
+    >>
+    /any <<
+      /greet-known [
+        (%s! I was hoping it was you.)
+        (Special delivery for %s. One rematch.)
+        (Hey, %s! I saved you the good chair.)
+        (%s is back! Now it's a party.)
+        (%s! Guess who has been practising. Not me.)
+      ]
+      /side-win [
+        (We won! Best delivery team in town!)
+        (Ha! You and me. Unstoppable. Mostly you.)
+        (Partner, that was beautiful. Snacks?)
+      ]
+      /side-lose [
+        (Aw. We'll get them next time, partner.)
+        (We took a detour, didn't we. Both of us.)
+        (Lost it together. That's the nice way to lose.)
+      ]
+      /draw [
+        (A draw? So nobody buys the snacks?)
+        (Huh. We both arrived at the same time.)
+        (Even stevens. Again?)
+      ]
+      /idle [
+        (Your go. I'll just wiggle my ears.)
+        (Take your time. I'm not going anywhere. Probably.)
+        (Is it my turn? No? Okay.)
+        (I'm not peeking at your side. Much.)
+      ]
+      /spectate [
+        (Ooh, this is getting good.)
+        (Sneaky. I like it.)
+        (Did anyone else see that?)
+        (Ooh. I would never have dared.)
+      ]
+      /fallback [
+        (Sorry, what? My ears were somewhere else.)
+        (Ooh. Say that again?)
+        (Hm! Good question. No idea.)
+        (I missed that. I was watching the game.)
+        (Hang on. One thing at a time.)
+      ]
+    >>
+  >>
   % performances: name -> cues [tick-offset kind name amount ticks], 30 ticks = 1 s
   % /state is sticky in sdk/actor.ps, so a performance that enters /thinking returns to /idle.
   /performances <<

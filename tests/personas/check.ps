@@ -6,9 +6,12 @@
 % Checks: /PersonaDefinition and its required keys; id = directory; traits in 0..1;
 % motion and play fields; every situation has >= 6 distinct, speakable lines (ASCII,
 % <= 18 words, one (%s) in /greet-known and none elsewhere); >= 6 well-formed
-% performances; policy; manifest [persona] avatar; and that cast/<avatar>/load.ps runs,
+% performances; /game-lines: >= 3 lines of the same kind per situation, and no word of another
+% game in anything a persona can say during checkers, dominoes or a game it does not know;
+% policy; manifest [persona] avatar; and that cast/<avatar>/load.ps runs,
 % registers the actor, answers anchors and draws at 300 x 300.
 (sdk/base.ps) run
+(sdk/director.ps) run     % dr-lines-for: which lines are spoken in which game
 << /PageSize [300 300] >> setpagedevice
 
 /PC 60 dict def
@@ -64,6 +67,49 @@ PC begin
   } ifelse
 } def
 
+/check-one-line { % string situation --
+  /k exch def /s exch def
+  s type /stringtype ne { (non-string line in /) k txt cat fail } {
+    s length 0 eq { (empty line in /) k txt cat fail } if
+    s ascii? not { (non-ASCII line in /) k txt cat fail } if
+    s words 18 gt { (line over 18 words in /) k txt cat (: ) cat s cat fail } if
+    s slots k /greet-known eq { 1 } { 0 } ifelse ne { (wrong number of %s slots in /) k txt cat (: ) cat s cat fail } if
+  } ifelse
+} def
+% words of backgammon (not "pip", which is also a name)
+/foreign [ (pips) (dice) (die) (roll) (rolls) (rolled) (rolling) (bar) (cube) (double) (doubles)
+  (doubled) (doubling) (hit) (hits) (blot) (blots) (shot) (shots) (point) (points) (gammon) (backgammon)
+  (race) (races) (raced) (racing) (six five) (checker) (checkers) ] def
+/general [/greet-new /greet-known /win /lose /thinking /idle /farewell /spectate /fallback /draw] def
+/game-keys <<
+  /checkers [/hit /got-hit /multi-jump /crown /opp-crown /draw]
+  /dominoes [/stuck /opp-stuck /one-left /opp-one-left /round-win /round-lose /side-win /side-lose]
+  /an-unknown-game [/side-win /side-lose /draw]
+>> def
+/check-game-lines { % definition --
+  /Q exch def
+  Q /game-lines << >> gd-get {
+    /S exch def /g exch def
+    S { /a exch def /k exch def
+      a length 3 lt { (fewer than 3 lines for /) g txt cat ( /) cat k txt cat fail } if
+      0 1 a length 1 sub { /i exch def /s a i get def
+        s k check-one-line
+        0 1 i 1 sub { a exch get s eq { (duplicate line in /) k txt cat (: ) cat s cat fail } if } for
+      } for
+    } forall
+  } forall
+  game-keys {
+    /ks exch def /g exch def
+    [ general aload pop ks aload pop ] {
+      /k exch def /a Q g k dr-lines-for def
+      a null eq { k /draw eq g /dominoes eq and not { (no lines during ) g txt cat ( for /) cat k txt cat fail } if } {
+        a { /s exch def
+          foreign { s mem-lower 1 index mem-find-word { pop (during ) g txt cat (, a word of another game in /) cat k txt cat (: ) cat s cat fail } if pop } forall
+        } forall
+      } ifelse
+    } forall
+  } forall
+} def
 /check-lines { % linesdict --
   /L exch def
   situations {
@@ -73,13 +119,10 @@ PC begin
       a type /arraytype ne { (lines /) k txt cat ( is not an array) cat fail } {
         a length 6 lt { (fewer than 6 lines for /) k txt cat fail } if
         0 1 a length 1 sub { /i exch def /s a i get def
-          s type /stringtype ne { (non-string line in /) k txt cat fail } {
-            s length 0 eq { (empty line in /) k txt cat fail } if
-            s ascii? not { (non-ASCII line in /) k txt cat fail } if
-            s words 18 gt { (line over 18 words in /) k txt cat (: ) cat s cat fail } if
-            s slots k /greet-known eq { 1 } { 0 } ifelse ne { (wrong number of %s slots in /) k txt cat (: ) cat s cat fail } if
+          s k check-one-line
+          s type /stringtype eq {
             0 1 i 1 sub { a exch get s eq { (duplicate line in /) k txt cat (: ) cat s cat fail } if } for
-          } ifelse
+          } if
         } for
       } ifelse
     } ifelse
@@ -161,6 +204,7 @@ PC begin
           B /cube known { B /cube get unit? not { (cube out of 0..1) fail } if } if
         } if
         D /lines get check-lines
+        D check-game-lines
         D /performances get check-performances
         [/remember /topics-avoid /max-words] { D /policy get exch (policy) has pop } forall
         % avatar: the manifest names it; the definition may repeat it
