@@ -365,7 +365,7 @@ end
   /policy null /user null /room-id (room) /on-say null /game-context null /now-iso null /seed 1
   /dr-now 0 /dr-rng 1 /dr-cast null /dr-floor null /dr-calls null /dr-jobs null
   /dr-npending 0 /dr-stats null /dr-turns null /dr-inf-times null /dr-chain 0 /dr-run 0
-  /dr-greet-at -1 /dr-idle-at 0 /dr-idle-on false /dr-seq 0 /dr-last-double -1
+  /dr-greet-at -1 /dr-idle-at 0 /dr-idle-on false /dr-seq 0 /dr-last-double -1 /dr-turn-seat null
   /dr-facts-seen null /dr-pol null /dr-the-game null
 >> classbegin
 
@@ -876,11 +876,31 @@ end
     end
   } def
 
+  % A reply of one character to another takes seconds, and the board moves on. When the turn has
+  % passed, what was going to be said is about another position: it is called off, on the way or
+  % waiting for the floor. An answer to the human is always given.
+  /dr-turn-over << /turn-ended true /game-started true /game-won true /game-drawn true /match-won true >> def
+  /dr-board-moved { % event --
+    3 dict begin
+      /.ev exch def /.s .ev /seat null gd-get def
+      .s type /integertype ne { /.s null def } if
+      dr-turn-over .ev /type get known {
+        /dr-turn-seat null store dr-cancel-chain-jobs
+      } {
+        .s null ne {
+          dr-turn-seat null eq { false } { dr-turn-seat .s ne } ifelse { dr-cancel-chain-jobs } if
+          /dr-turn-seat .s store
+        } if
+      } ifelse
+    end
+  } def
+
   /dr-game { % << /type /game /event e /match id >> --
     12 dict begin
       /.ev exch /event null gd-get def
       /.type .ev type /dicttype eq { .ev /type null gd-get } { null } ifelse def
       .type type /nametype eq {
+        .ev dr-board-moved
         .type /doubled eq { /dr-last-double .ev /seat -1 gd-get store } if
         dr-touch
         /.spoke false def
@@ -1250,6 +1270,7 @@ end
             (\nWhen you speak of the turn, go by this. Never say that a move was made or is coming unless it is written here, and never describe a button, a cup or another control that is not written here.\n)
           } { pop } ifelse
           .ctx /your-turn false gd-get true eq { (It is your turn to play.\n) } if
+          (The board changes while people talk. What was said earlier about counts, dice, the bar or the turn was true when it was said, by you or by another character: do not call it wrong, do not correct it and do not apologise for it. If you speak of the board, say only how it is now.\n)
           .ctx dr-hidden-hands? {
             (Hands are hidden in this game and everybody in the room hears you. You cannot see what anybody holds, and you never tell or guess it, for your own hand either. If you are asked what to play, say that you cannot name a move.\n)
           } if

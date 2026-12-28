@@ -186,6 +186,13 @@ when a game or the match is decided. The application tells the director the game
 (`game-id --`), which decides the lines. For a persona that does not play the game, the prompt asks
 the model to use this game's own words.
 
+**Talk and the board.** A reply of the model takes seconds and play goes on meanwhile. The prompt
+says that earlier words about counts, dice, the bar or the turn were true when they were said, and
+are not to be corrected or apologised for. When the turn passes (`/turn-ended`, the end or start of
+a game, or an event of another seat than the last one), replies of one character to another that
+are being prepared or wait for the floor are called off and counted in `/inference-cancelled`. An
+answer to the human is always given.
+
 A policy package (`policies/<id>/`) leaves `/DirectorPolicy` (a dict of the budget fields
 and optional procedure overrides `/select-speaker` (`info default-id -- id`) and
 `/should-comment` (`info default -- bool`); `policies/default/policy.ps` describes `info`).

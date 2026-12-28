@@ -48,6 +48,7 @@ sys (note-E) h-contains not sys (note-D) h-contains and (at most six notes, take
 /n 0 def sys { (| - [) search { pop pop /n n 1 add def } { pop exit } ifelse } loop n 6 eq (exactly six bullets) check
 sys (desc-QUILL: Jerome leads the race 120 to 134. Dice 6-4.) h-contains (game description of its own observation) check
 sys (evaluate_position: eval-QUILL) h-contains sys (recommend_action: rec-QUILL) h-contains and (coaching intent adds the tool results) check
+sys (was true when it was said, by you or by another character: do not call it wrong) h-contains (earlier talk about the board is not to be corrected) check
 sys (one to three short spoken sentences, at most 45 words) h-contains sys (no markdown) h-contains and (reply rule) check
 sys (bio-sophia) h-contains sys (desc-SOPHIA) h-contains or sys (LEAK) h-contains or not (nothing of another character, no unknown context key) check
 msgs length 1 eq { msgs 0 get dup /role get (user) eq exch /content get (Jerome: Quill, remember that I live in Lisbon. What should I play?) eq and } { false } ifelse (the utterance is the last user message) check
