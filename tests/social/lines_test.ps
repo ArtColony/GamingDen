@@ -32,6 +32,16 @@ O /backgammon /see-roll dr-lines-for first (own-any) eq (none for a roll: the ge
 O /checkers /see-hit dr-lines-for first (checkers-any) eq (another game's general line before a hit of this one) check
 O /backgammon /opp-double dr-lines-for null eq (the one who is doubled has no line of its own) check
 
+% general lines that serve for several sights are not repeated from one to the next
+h-reset
+/G /quill (Quill) 1.0 h-persona def G /lines get /spectate [ (g1) (g2) (g3) (g4) ] put
+/d << /greeting false /idle-chatter-ticks 0 /cooldown-ticks 0 >> 5 h-director def
+H /h.ctx << (char-quill-1) << /game-name (Backgammon) /role /spectator /seat null /description (d) >> >> put
+d G /spectator h-join pop pop
+40 { d << /type /moved /seat 1 /from 3 /to 9 /die 6 /hit true >> h-game 200 h-ticks d << /type /no-move /seat 0 >> h-game 200 h-ticks } repeat
+/last () def /repeats 0 def d h-texts { dup last eq { /repeats repeats 1 add def } if /last exch def } forall
+d h-texts length 20 ge repeats 0 eq and (a general line is not said twice in a row at two kinds of event) check
+
 % ---- which line an event brings, for the player, the opponent and the onlooker
 /one-line { % event role seat -- text-or-null     what the only character in the room says
   8 dict begin /.s exch def /.r exch def /.ev exch def

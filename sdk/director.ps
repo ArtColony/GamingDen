@@ -603,6 +603,8 @@ end
     8 dict begin
       /.sit exch def /.e exch def /.out null def
       /.arr .e .sit dr-lines def
+      % general lines that serve for a sight keep one memory of what was said lately
+      dr-sights .sit known .arr null ne and { .e /spectate dr-lines .arr eq { /.sit /spectate def } if } if
       .arr null ne {
         /.rec .e /recent get .sit [ ] gd-get def
         /.idx .arr length dr-rand-int def

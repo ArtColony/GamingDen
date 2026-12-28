@@ -66,7 +66,7 @@ who is doubled gets `/opp-double`: a face, and no line unless a persona has some
 and `/opp-good-roll` are for doubles that can be played.
 
 **An onlooker speaks of what it saw.** `/see-roll` (doubles), `/see-hit`, `/see-stuck` (a turn
-without a move), `/see-double` (the cube is turned) and `/see-win`. They are optional: where a set
+without a move), `/see-double` (the cube is offered, not yet taken) and `/see-win`. They are optional: where a set
 of lines has none, its `/spectate` lines serve. `/spectate` is said at any of these events and in
 place of a reply to another character that the model did not give, so its lines name nothing that
 may not have happened.
