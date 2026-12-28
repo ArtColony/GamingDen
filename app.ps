@@ -105,7 +105,7 @@ gdapp begin
   director null ne {
     /stats director send
     (stats tick=) app-ticks gd-str gd-concat
-    [ /inference-requested /inference-completed /inference-failed /suppressed-by-budget /authored /spoken /speech-fallback /timeouts /memories-written /max-chain ] {
+    [ /inference-requested /inference-completed /inference-failed /inference-cancelled /suppressed-by-budget /authored /spoken /speech-fallback /timeouts /memories-written /max-chain ] {
       % stats str key
       2 index 1 index 0 gd-get gd-str exch gd-str ( ) exch gd-concat (=) gd-concat exch gd-concat gd-concat
     } forall

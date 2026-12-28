@@ -53,6 +53,42 @@ roots 30 gt said length roots 3 mul le and (lines spoken <= 3 x idle lines) chec
 H /h.overlaps get 0 eq (one speaker at a time throughout) check
 [ said { /source get } forall ] dup /inference h-member exch /authored h-member and (both model and authored replies occurred) check
 
+% ---- the turn passes while one character prepares an answer to another
+/on-the-way { % -- director      Quill has spoken of a hit, Sophia's answer is being written
+  h-reset H /h.ctx <<
+    (char-quill-1)  << /game-name (Backgammon) /role /opponent /seat 1 /description (d) >>
+    (char-sophia-1) << /game-name (Backgammon) /role /spectator /seat null /description (d) >> >> put
+  H /h.inf-mode /silent put
+  /d << /cooldown-ticks 10 /greeting false /idle-chatter-ticks 0 >> 23 h-director def
+  d a /opponent h-join pop pop d b /spectator h-join pop pop
+  20 {
+    d << /type /moved /seat 1 /from 3 /to 9 /die 6 /hit true >> h-game 120 h-ticks
+    /stats d send /inference-requested get 0 gt { exit } if
+  } repeat
+  d
+} def
+/counts { /stats d send dup /inference-cancelled get exch /jobs get } def    % -- cancelled jobs
+on-the-way pop counts 1 eq exch 0 eq and (an answer to another character is on its way) check
+d << /type /moved /seat 1 /from 5 /to 6 /die 1 /hit false >> h-game
+counts 1 eq exch 0 eq and (the same turn goes on: it is still wanted) check
+d << /type /turn-ended /seat 1 >> h-game
+counts 0 eq exch 1 eq and (the turn has passed: it is called off, and counted) check
+/n d h-texts length def H /h.inf-mode /answer put 400 h-ticks d h-texts length n eq (and nothing of it is said) check
+/st /stats d send def
+st /inference-requested get st /inference-completed get st /inference-failed get add st /inference-cancelled get add eq (every request is accounted for) check
+on-the-way pop d << /type /passed /seat 0 >> h-game
+counts 0 eq exch 1 eq and (another seat's event passes the turn too, in games without /turn-ended) check
+% an answer to the human is not called off
+h-reset H /h.inf-mode /silent put
+/d << /cooldown-ticks 10 /greeting false /idle-chatter-ticks 0 >> 23 h-director def
+d a /opponent h-join pop pop d b /spectator h-join pop pop
+d (Quill, how do I hit?) h-say 5 h-ticks
+d << /type /turn-ended /seat 0 >> h-game d << /type /rolled /seat 1 /dice [ 2 1 ] >> h-game
+counts 1 eq exch 0 eq and (the turn has passed, the human's answer is still on its way) check
+H /h.inf-text (You land on a lone checker.) put
+/late H /h.last get /inference get def late /id known { late /id get << /text (You land on a lone checker.) >> h-ok } { H /h.lastid get /inference get << /text (You land on a lone checker.) >> h-ok } ifelse
+60 h-ticks [ d h-texts { (You land on a lone checker.) eq } forall ] true h-member (and is given) check
+
 % ---- chain max 0: nobody answers anybody
 h-reset
 /d << /cooldown-ticks 10 /greeting false /idle-chatter-ticks 120 /agent-chain-max 0 >> 23 h-director def
