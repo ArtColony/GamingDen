@@ -83,7 +83,7 @@
   s /phase /rolling put s /left [ ] put s /dice [ ] put
   /ev s << /type /chance /outcome [ 4 2 ] >> /apply Def send def
   ev length 2 (two events) bg-assert-equal
-  ev 0 get << /type /rolled /seat 0 /dice [ 4 2 ] >> (rolled) bg-assert-equal
+  ev 0 get << /type /rolled /seat 0 /dice [ 4 2 ] /blocked true >> (rolled, and known to be blocked) bg-assert-equal
   ev 1 get << /type /no-move /seat 0 >> (no-move) bg-assert-equal
   s 0 /legal Def send [ << /type /end-turn >> ] (only end-turn) bg-assert-equal
   s /turns Def send [ [ ] ] (one empty turn) bg-assert-equal

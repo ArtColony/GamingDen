@@ -47,6 +47,28 @@ if clean "$TMP/match" && has "$TMP/match.out" '^app: match-start id=m-1 game=bac
   ok "match: a bot-driven backgammon match runs from the first roll to /match-over ($(count "$TMP/match.out" '^app: v=') actions, $(count "$TMP/match.out" '^app: event game-won') games)"
 else bad "match: a bot-driven backgammon match runs from the first roll to /match-over" "$(why "$TMP/match")"; fi
 
+python3 - "$D/gamingden.db" personas/professor/persona.ps personas/sophia/persona.ps <<'PY'; verdict "match: nobody praises doubles that cannot be played, and \"I double\" is said by the one who doubles" $?
+import json, re, sqlite3, sys
+lines = {}                                              # text -> situation, from the /lines of the two personas
+for f in sys.argv[2:]:
+    for key, body in re.findall(r'\n    /([a-z-]+) \[\n(.*?)\n    \]', open(f).read().split('/game-lines')[0], re.S):
+        for text in re.findall(r'^\s+\((.*)\)$', body, re.M): lines[text] = key
+name = lambda x: x['$n'] if isinstance(x, dict) else x
+blocked = doubles = offers = 0; roll = cube = None; wrong = []
+for (j,) in sqlite3.connect(sys.argv[1]).execute("select json from logs where log like 'room:%' order by seq"):
+    e = json.loads(j); kind = name(e['type'])
+    if kind == 'game':
+        ev = e['event']; t = name(ev['type'])
+        if t == 'rolled': roll = ev; blocked += bool(ev.get('blocked')) and ev['dice'][0] == ev['dice'][1]
+        if t == 'doubled': cube = ev; doubles += 1
+    elif kind == 'said':
+        s = lines.get(e['text'], '')
+        if s in ('own-good-roll', 'opp-good-roll', 'see-roll') and roll and roll.get('blocked'): wrong.append(e['text'])
+        offers += s == 'double-offer'
+        if s == 'double-offer' and (not cube or cube['seat'] != 1): wrong.append(e['text'])
+print('blocked doubles %d, cube turned %d, "I double" %d, wrong %s' % (blocked, doubles, offers, wrong), file=sys.stderr)
+sys.exit(bool(wrong) or not blocked or not offers)
+PY
 says "match: the status line names the human as the winner" "$TMP/match" 3,2 "You win the match. $ANOTHER"
 ticks 6000 > "$TMP/t6000.jsonl"
 gd "$TMP/lost" script "$TMP/t6000.jsonl" --seed 4 --set seat0=bot --set trace=yes --set length=1

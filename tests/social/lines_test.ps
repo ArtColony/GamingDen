@@ -23,6 +23,40 @@ P /checkers /crown dr-lines-for null eq (nothing anywhere: null) check
 P /play << /backgammon << >> /ludo << >> >> put
 P /ludo /idle dr-lines-for first (idle-own) eq (a game named under /play gets /lines before /any) check
 
+% ---- what an onlooker saw: its own lines, else the general ones of the same set
+/O << /play << /backgammon << >> >>
+  /lines << /spectate [ (own-any) ] /see-hit [ (own-hit) ] >>
+  /game-lines << /checkers << /spectate [ (checkers-any) ] >> >> >> def
+O /backgammon /see-hit dr-lines-for first (own-hit) eq (an onlooker's line for a hit) check
+O /backgammon /see-roll dr-lines-for first (own-any) eq (none for a roll: the general line) check
+O /checkers /see-hit dr-lines-for first (checkers-any) eq (another game's general line before a hit of this one) check
+O /backgammon /opp-double dr-lines-for null eq (the one who is doubled has no line of its own) check
+
+% ---- which line an event brings, for the player, the opponent and the onlooker
+/one-line { % event role seat -- text-or-null     what the only character in the room says
+  8 dict begin /.s exch def /.r exch def /.ev exch def
+    h-reset H /h.ctx << (char-quill-1) << /game-name (Backgammon) /role .r /seat .s /description (d) >> >> put
+    /.d << /greeting false /idle-chatter-ticks 0 >> 5 h-director def
+    /.p /quill (Quill) 1.0 h-persona def
+    dr-sights { pop /.k exch def .p /lines get .k [ .k gd-str ] put } forall
+    .d .p .r h-join pop pop
+    null 12 { pop .d .ev h-game 200 h-ticks .d h-texts dup length 0 gt { 0 get exit } { pop null } ifelse } repeat
+  end
+} def
+/starts { % text-or-null prefix -- bool
+  1 index null eq { pop pop false } { h-contains } ifelse } def
+/dbl << /type /doubled /seat 1 /value 2 >> def
+dbl /opponent 1 one-line ( double-offer ) starts (the one who doubles says so) check
+dbl /opponent 0 one-line null eq (the one who is doubled does not say "I double") check
+dbl /spectator null one-line (see-double) starts (an onlooker speaks of the double) check
+<< /type /rolled /seat 1 /dice [ 3 3 ] >> /spectator null one-line (see-roll) starts (of the roll) check
+<< /type /rolled /seat 1 /dice [ 3 3 ] /blocked true >> dup dup
+/spectator null one-line null eq exch /opponent 1 one-line null eq and exch /opponent 0 one-line null eq and (nobody praises doubles that cannot be played) check
+<< /type /no-move /seat 1 >> /spectator null one-line (see-stuck) starts (of a turn without a move) check
+<< /type /moved /seat 1 /from 3 /to 9 /die 6 /hit true >> /spectator null one-line (see-hit) starts (of a hit) check
+<< /type /game-won /seat 1 /kind /single /points 1 >> /spectator null one-line (see-win) starts (of the end) check
+h-reset
+
 % ---- the director speaks them, from the game it was told
 /quill /quill (Professor Quill) 1.0 h-persona def
 quill /lines get /fallback [ (spoken-own) ] put

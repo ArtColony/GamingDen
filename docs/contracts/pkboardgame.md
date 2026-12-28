@@ -191,7 +191,7 @@ with the position each leads to: the 24 of `/board`, then the 2 of `/bar` and th
 `/pips` (`state seat -- n`), `/from-observation` (`observation -- state`; the game has no
 hidden information).
 
-Events: `/opening-roll (/dice /seat)`, `/rolled (/seat /dice)`, `/moved (/seat /from /to /die /hit)`,
+Events: `/opening-roll (/dice /seat)`, `/rolled (/seat /dice)` (with `/blocked true` when the roll leaves no move; `/no-move` follows), `/moved (/seat /from /to /die /hit)`,
 `/undone (/seat /from /to /die /hit)`, `/no-move (/seat)`, `/turn-ended (/seat)`,
 `/doubled (/seat /value)`, `/taken (/seat /value)`, `/dropped (/seat)`, `/game-won (/seat /kind /points /score)`,
 `/match-won (/seat /score)`, `/game-started (/game-number /crawford)`.

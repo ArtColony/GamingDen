@@ -30,6 +30,7 @@ roles = ["opponent", "spectator", "host", "commentator", "coach"]
      /greet-new [ ... ] /greet-known [ ... ] /own-good-roll [ ... ] /own-bad-roll [ ... ]
      /opp-good-roll [ ... ] /hit [ ... ] /got-hit [ ... ] /double-offer [ ... ] /take [ ... ] /drop [ ... ]
      /win [ ... ] /lose [ ... ] /thinking [ ... ] /idle [ ... ] /farewell [ ... ] /spectate [ ... ]
+     /see-roll [ ... ] /see-hit [ ... ] /see-stuck [ ... ] /see-double [ ... ] /see-win [ ... ]
      /fallback [ ... ]   % when inference is unavailable and the human said something
   >>
   /game-lines <<       % optional: lines for other games than those under /play, see below
@@ -59,6 +60,16 @@ above, for games that have them: `/multi-jump /crown /opp-crown` (a piece promot
 /opp-stuck` (a seat must pass), `/one-left /opp-one-left` (one tile or card to go), `/round-win
 /round-lose`, `/draw`, and `/side-win /side-lose` for the human's partner. A character with no
 line for a situation reacts with its face and says nothing.
+
+**Whose line it is.** `/double-offer` belongs to the character who doubles ("I double"). The one
+who is doubled gets `/opp-double`: a face, and no line unless a persona has some. `/own-good-roll`
+and `/opp-good-roll` are for doubles that can be played.
+
+**An onlooker speaks of what it saw.** `/see-roll` (doubles), `/see-hit`, `/see-stuck` (a turn
+without a move), `/see-double` (the cube is turned) and `/see-win`. They are optional: where a set
+of lines has none, its `/spectate` lines serve. `/spectate` is said at any of these events and in
+place of a reply to another character that the model did not give, so its lines name nothing that
+may not have happened.
 
 `roles` in the manifest are what a character can be in a room. `/partner` is not among them: any
 character becomes one when the game seats it on the human's side (section 4).
