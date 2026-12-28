@@ -25,10 +25,15 @@ d << /type /rolled /seat 1 /dice [ 3 3 ] >> h-game
 /surprised /cues sa send 1 eq (a spectator reacts to doubles) check
 d << /type /moved /seat 0 /from 12 /to 7 /die 5 /hit true >> h-game
 /surprised /cues qa send 1 eq (got hit: surprised) check
+d << /type /doubled /seat 1 /value 2 >> h-game
+/skeptical /cues qa send 0 eq /lean /cues qa send 1 eq and (its own double: leans in, no look of doubt) check
 d << /type /doubled /seat 0 /value 2 >> h-game
 /skeptical /cues qa send 1 eq (the opponent doubles: skeptical) check
 d << /type /moved /seat 1 /from 3 /to 9 /die 6 /hit true >> h-game
-/happy /cues qa send 2 eq (own hit: happy) check
+/happy /cues qa send 3 eq (own hit: happy) check
+/happy-before /happy /cues qa send def /surprised-before /surprised /cues sa send def
+d << /type /rolled /seat 1 /dice [ 2 2 ] /blocked true >> h-game
+/happy /cues qa send happy-before eq /surprised /cues sa send surprised-before eq and (doubles nobody can play please nobody) check
 d << /type /no-move /seat 1 >> h-game
 /sad /cues qa send 1 eq (own bad roll: sad) check
 d << /type /turn-ended /seat 0 >> h-game

@@ -5,7 +5,7 @@
 % line per persona, then a summary. A FAIL line is followed by its reasons.
 % Checks: /PersonaDefinition and its required keys; id = directory; traits in 0..1;
 % motion and play fields; every situation has >= 6 distinct, speakable lines (ASCII,
-% <= 18 words, one (%s) in /greet-known and none elsewhere); >= 6 well-formed
+% <= 18 words, one (%s) in /greet-known and none elsewhere; >= 4 for what an onlooker saw); >= 6 well-formed
 % performances; /game-lines: >= 3 lines of the same kind per situation, and no word of another
 % game in anything a persona can say during checkers, dominoes or a game it does not know;
 % policy; manifest [persona] avatar; and that cast/<avatar>/load.ps runs,
@@ -18,6 +18,7 @@
 PC begin
 /situations [/greet-new /greet-known /own-good-roll /own-bad-roll /opp-good-roll /hit /got-hit
   /double-offer /take /drop /win /lose /thinking /idle /farewell /spectate /fallback] def
+/sights [/see-roll /see-hit /see-stuck /see-double /see-win] def     % what an onlooker saw: >= 4 lines each
 /required [/id /name /version /bio /speech-style /traits /motion /play /lines /performances /policy] def
 /trait-keys [/warmth /mischief /patience /talkativeness /competitiveness] def
 /motion-keys [/amplitude /speed /smile /period /lid] def
@@ -112,12 +113,12 @@ PC begin
 } def
 /check-lines { % linesdict --
   /L exch def
-  situations {
-    /k exch def
+  [ situations aload pop sights aload pop ] {
+    /k exch def /least dr-sights k known { 4 } { 6 } ifelse def
     L k known not { (lines missing /) k txt cat fail } {
       /a L k get def
       a type /arraytype ne { (lines /) k txt cat ( is not an array) cat fail } {
-        a length 6 lt { (fewer than 6 lines for /) k txt cat fail } if
+        a length least lt { (too few lines for /) k txt cat fail } if
         0 1 a length 1 sub { /i exch def /s a i get def
           s k check-one-line
           s type /stringtype eq {

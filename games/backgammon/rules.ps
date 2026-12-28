@@ -426,7 +426,10 @@ bkg begin
     } ifelse
     set-left
     S /phase /move put
-    S move-actions length 0 eq { << /type /no-move /seat S /turn get >> } if
+    S move-actions length 0 eq {
+      dup /blocked true put                    % known with the roll: nobody praises it
+      << /type /no-move /seat S /turn get >>
+    } if
   }
   /roll { S /phase /rolling put }
   /double {
