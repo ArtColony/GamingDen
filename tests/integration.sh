@@ -707,13 +707,14 @@ files, bad = glob.glob(sys.argv[1] + "/*.txt"), []
 for p in files:
     t = open(p).read()
     for want in ("Seat 0 is Jerome", ", with the light checkers.", "Seat 1 is Professor Quill", ", with the dark checkers.",
-                 "The game is waiting for Jerome to act, and for nobody else. What Jerome can do now: move.",
-                 "because you cannot start it yourself: For a new game, press Games and then Play."):
+                 "The game is waiting for Jerome to act, and for nobody else. What Jerome can do now: move."):
         if want not in t: bad.append("missing: " + want)
+    want = "because you cannot start it yourself: For a new game, press Games and then Play."
+    if (want in t) != ("You are talking with Jerome" in t): bad.append("in a reply to Jerome, and only there: " + want)
 print("; ".join(sorted(set(bad))) or ("ok" if len(files) >= 3 else "%d prompts" % len(files)))
 PY
 )"
-verdict "chat: every prompt says who sits where, with which checkers, that the game waits for the human's move, and how to get a new game" \
+verdict "chat: every prompt says who sits where, with which checkers, that the game waits for the human's move, and those that answer the human how to get a new game" \
   $(clean "$TMP/turn-live" && [ "$said" = ok ] && echo 0 || echo 1) "$said; $(why "$TMP/turn-live")"
 
 # letters typed after a message, or after a stray Space or arrow, are never commands to the board
@@ -752,8 +753,8 @@ moment() { # NAME TICK SENTENCE NEW-GAME-SENTENCE
   grep -q "The game is waiting for Jerome to act" "$d-p"/*.txt && ! grep -q "It is your turn to play" "$d-p"/*.txt && said=0
   verdict "chat: $1: the character says it is the human's turn and what to press, and no prompt says it is the character's" \
     $(clean "$d-c" && [ $said -eq 0 ] && [ "$line" = "Professor Quill: It is your turn, Jerome. $3" ] && echo 0 || echo 1) "$line; prompts ok: $said; $(why "$d-b")"
-  same "chat: $1: asked for a new game, the character says how to get it, and every prompt does" \
-    "$(answer "Can we start" "$d-b.out") $(grep -LF "because you cannot start it yourself: $4" "$d-p"/*.txt | wc -l | tr -d ' ')" "Professor Quill: $4 0" "$(why "$d-c")"
+  same "chat: $1: asked for a new game, the character says how to get it, and so does every prompt that answers the human" \
+    "$(answer "Can we start" "$d-b.out") $(python3 -c 'import glob, sys; t = [s for s in (open(f).read() for f in glob.glob(sys.argv[1] + "/*.txt")) if "You are talking with Jerome" in s]; print(len(t) >= 2 and all(sys.argv[2] in s for s in t))' "$d-p" "because you cannot start it yourself: $4")" "Professor Quill: $4 True" "$(why "$d-c")"
 }
 td="$(at "double by=1")"; tn="$(at next-game)"
 moment "at an offered double" "$(( ${td:-0} + 6 ))" "Take or drop the double." "$NEWGAME"

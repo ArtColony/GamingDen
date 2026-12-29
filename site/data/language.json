@@ -15,7 +15,7 @@
     "PostScript": 26997,
     "Python": 1049,
     "Rust": 6358,
-    "Shell": 2106
+    "Shell": 2107
    },
    "name": "Implementation and tests",
    "what": "the above plus tests/, package tests, host/tests, the Python rules oracle and scripts/"
@@ -27,7 +27,7 @@
     "PostScript": 27873,
     "Python": 1556,
     "Rust": 6358,
-    "Shell": 2346
+    "Shell": 2347
    },
    "name": "Everything GamingDen wrote",
    "what": "the above plus this site's sources, the film sources and their scripts"
