@@ -167,8 +167,8 @@ turn is it" without inference, a character says `/turn-line`, the same in one se
 the human how to get another game: the **Games** button and **Play**, that this ends the match on
 the table, and between two games of a match first what the board says (`/turn-hint`: press Next
 game). It stands in the prompt of every reply to the human, and is what a character says without
-inference when the words ask for a new, another or a different game (`dr-new-game?`), before
-coaching and the turn: "help me start a new game" asks for no move.
+inference when the words ask for another game (`dr-new-game`): "help me start a new game" goes
+before coaching and the turn, a mere mention ("who is winning the new game") after them.
 
 **In a game that hides something, nobody coaches.** What a character says is heard by the whole
 room, so a recommended move would tell every opponent what the human holds, whoever says it: an
