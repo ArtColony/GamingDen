@@ -166,20 +166,25 @@ d h-texts dup length 1 sub get dup length 0 gt exch (It is your turn, Jerome.) e
 H /h.ctx get (char-quill-1) get dup /new-game-line ng put dup /turn-line (It is your turn, Jerome.) put
 dup /evaluate-summary (eval-NG) put /recommend (rec-NG) put
 [ (Quill, let's start a new game.) (Quill, can we play another game?) (Quill, help me start a new game) (Quill, how do I play a different game?) (Quill, rematch!)
-  (Quill, why don't we play another game?) (Quill, I lost. Another match?) (Quill, a new game please) (Quill, let us start again.) ] {
+  (Quill, why don't we play another game?) (Quill, I lost. Another match?) (Quill, a new game please) (Quill, let us start again.)
+  (Quill, can we play again?) (Quill, help me start over) (Quill, I don't want to play this any more, let's start a new game)
+  (Quill, I don't want to finish this. Can we start over?) (Quill, I don't want this game, I want another game)
+  (Quill, you won another game! Rematch?) (Quill, I LOST ANOTHER GAME, can we play again?) ] {
   /q exch def d q h-say 300 h-ticks
   last-text ng eq (without a model, asked for a game: ) q gd-concat check
 } forall
-[ (Quill, what now?) (Quill, how do I roll in this new game?) (Quill, I hit another one! What next?) (Quill, I liked the other game better, whose turn is it?) ] {
+[ (Quill, what now?) (Quill, how do I roll in this new game?) (Quill, I hit another one! What next?) (Quill, I liked the other game better, whose turn is it?)
+  (Quill, is it my turn to play again?) (Quill, how do I play again?) (Quill, my checker has to start over. Whose turn is it?) ] {
   /q exch def d q h-say 300 h-ticks
   last-text (It is your turn, Jerome.) eq (and not asked for one: ) q gd-concat check
 } forall
 [ (Quill, what is my best move in this new game?) (Quill, what's my best move? I don't want to lose another game) (Quill, who is winning the new game?)
-  (Quill, a hint please, I can't lose another match) (Quill, what should I play in my new game?) (Quill, don't start a new game yet, what should I do?) ] {
+  (Quill, a hint please, I can't lose another match) (Quill, what should I play in my new game?) (Quill, don't start a new game yet, what should I do?)
+  (Quill, you hit me and I have to start over, what should I do?) (Quill, I'm not going to start a new game, give me a hint) ] {
   /q exch def d q h-say 300 h-ticks
   last-text (rec-NG) h-contains (asked for advice, a game is only mentioned: ) q gd-concat check
 } forall
-[ (Quill, you won another game, well done!) (Quill, I don't want a new game) ] {
+[ (Quill, you won another game, well done!) (Quill, I don't want a new game) (Quill, I do not want to start another match) (Quill, I like this new game) ] {
   /q exch def d q h-say 300 h-ticks
   last-text dup length 0 gt exch (Games) h-contains not and (nothing asked: ) q gd-concat check
 } forall

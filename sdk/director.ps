@@ -223,35 +223,39 @@ classend def
   (move now) (roll now) (what now) (what next) (who is next) (who's next)
 ] def
 
-% asked for a new or another game: answered from /new-game-line when no model answers.
-% These ask for one whatever else is in the sentence ("help me start a new game") ...
-/dr-new-game-asks [
-  [ (start) (begin) (play) ] {
-    [ (a new) (another) (a different) ] { [ ( game) ( match) ] { 2 index ( ) gd-concat 2 index gd-concat exch gd-concat 3 1 roll } forall pop } forall pop
+% Asked for a new or another game: answered from /new-game-line when no model answers.
+/dr-game-phrases { % [starts] -- phrase...      each start with "a new game", "another match" and so on
+  { /.v exch def
+    [ ( a new ) ( another ) ( a different ) ] { /.o exch def [ (game) (match) ] { .v .o gd-concat exch gd-concat } forall } forall
   } forall
-  (start over) (start again) (play again) (rematch) (restart) (change games) (change the game) (switch games) (play something else)
-] def
-% ... and these only when it asks for no advice and not about the turn ("who is winning the new game")
-/dr-new-game-words [
-  (new game) (new match) (another game) (another match) (different game) (different match)
-  (other game) (other games) (one more game) (another round)
-] def
-% said about a game, not to ask for one
-/dr-no-new-game-phrases [
-  (this new game) (don't want) (do not want) (dont want) (don't start) (do not start) (dont start)
-  (won another) (win another) (lost another) (lose another)
-] def
+} def
+4 dict begin
+% These ask for one whatever else is in the sentence ("help me start a new game") ...
+[ [ (start) (begin) (play) ] dr-game-phrases (rematch) (change games) (change the game) (switch games) (help me start over) ]
+% ... these only when it asks for no advice and not about the turn: "who is winning the new
+% game", "is it my turn to play again", "I have to start over from the bar, what now" ...
+[ (new game) (new match) (another game) (another match) (different game) (different match) (other game) (other games)
+  (one more game) (another round) (start over) (start again) (play again) (restart) (play something else) ]
+% ... and these ask for none: they are taken out of the sentence before the others are looked for
+[ [ (don't start) (dont start) (not start) (not going to start) (don't want to start) (dont want to start) (not want to start)
+    (don't want) (dont want) (not want) (won) (win) (lost) (lose) ] dr-game-phrases (this new game) (this new match) ]
+end /dr-no-new-game-phrases exch def /dr-new-game-words exch def /dr-new-game-asks exch def
 
 /dr-phrase? { % text phrases -- bool
   exch mem-lower exch false exch { 2 index exch mem-find-word { pop pop true exit } if } forall exch pop
 } def
 /dr-coach? { dup dr-no-coach-phrases dr-phrase? { pop false } { dr-coach-phrases dr-phrase? } ifelse } def   % text -- bool
 /dr-turn? { dr-turn-phrases dr-phrase? } def     % text -- bool
+/dr-blank { % text phrase -- text      spaces where the phrase stood, in place
+  3 dict begin /.p exch def /.t exch def
+    { .t .p mem-find-word not { exit } if /.i exch def .i 1 .i .p length add 1 sub { .t exch 32 put } for } loop
+  .t end
+} def
 /dr-new-game { % text -- /asked | /mentioned | null
-  dup dr-no-new-game-phrases dr-phrase? { pop null } {
-    dup dr-new-game-asks dr-phrase? { pop /asked } {
-      dr-new-game-words dr-phrase? { /mentioned } { null } ifelse
-    } ifelse
+  mem-lower dup length string copy
+  dr-no-new-game-phrases { dr-blank } forall
+  dup dr-new-game-asks dr-phrase? { pop /asked } {
+    dr-new-game-words dr-phrase? { /mentioned } { null } ifelse
   } ifelse
 } def
 
