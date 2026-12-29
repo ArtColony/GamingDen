@@ -6,8 +6,8 @@
 #   GAMINGDEN_USER  your name in the room (default Jerome)
 #   GAMINGDEN_BUILD where build files go (default ~/.cache/gamingden/target; safe to delete)
 #   GAMINGDEN_LLM   who writes the replies: claude-cli (default here if the `claude` command
-#                   is installed: Claude Haiku on your own account, and the conversation is
-#                   sent to Anthropic) or none (ready-made lines); others in scripts/run.sh
+#                   is installed: Claude Haiku on your own account; the conversation, the
+#                   game and saved notes are sent to Anthropic) or none (ready-made lines); others in scripts/run.sh
 # Voices need flite: sudo apt install flite
 set -eu
 cd "$(dirname "$0")/.."
@@ -30,12 +30,14 @@ if [ ! -x "$bin" ] || [ -n "$(find host/src host/Cargo.toml host/Cargo.lock -new
 fi
 
 GAMINGDEN_DATA="${GAMINGDEN_DATA:-$PWD/data}"; export GAMINGDEN_DATA
-if [ -z "${GAMINGDEN_LLM:-}" ] && [ -z "${GAMINGDEN_LLM_URL:-}" ] && command -v claude >/dev/null 2>&1; then
+if [ -z "${GAMINGDEN_LLM+set}" ] && [ -z "${GAMINGDEN_LLM_URL:-}" ] && command -v claude >/dev/null 2>&1; then
   GAMINGDEN_LLM=claude-cli; export GAMINGDEN_LLM
 fi
-if [ "${GAMINGDEN_LLM:-}" = claude-cli ]; then
-  echo "chromebook: replies come from Claude (${GAMINGDEN_LLM_MODEL:-haiku}); what you type is sent to Anthropic. GAMINGDEN_LLM=none turns this off."
-fi
+case "$(printf %s "${GAMINGDEN_LLM:-}" | tr '[:upper:]' '[:lower:]')" in
+  claude-cli|anthropic|auto)
+    echo "chromebook: characters may answer through Claude (GAMINGDEN_LLM=$GAMINGDEN_LLM). What you type, the state of the"
+    echo "  game and the characters' saved notes about you are sent to Anthropic. GAMINGDEN_LLM=none turns this off." ;;
+esac
 command -v flite >/dev/null 2>&1 || echo "chromebook: no voices; for them, sudo apt install flite"
 
 # Under X11: clicks were checked there on a Chromebook, and not under its Wayland.
