@@ -96,7 +96,9 @@ A known service with an unknown op, or a malformed payload, answers
 
 ### Window, scale and resizing
 
-The stage is rendered at the display's scale factor when the window opens
+The window opens at 1280x800 logical units, or smaller, in the same shape, on a
+display without room for that (`first_fit` in `src/window.rs`).
+The stage is rendered at the window's scale when it opens
 (2 on a Retina display, 1 on a standard one; `--scale S` fixes it). PSCat
 0.8.0 fixes a page's scale when the interpreter is constructed
 (`Interp::with_page_scaled`) and has no call to change it afterwards, and
@@ -217,7 +219,8 @@ user package). TOML strings stay strings.
 ## Data directory
 
 `~/Library/Application Support/GamingDen/` unless `--data DIR` or
-`GAMINGDEN_DATA` says otherwise.
+`GAMINGDEN_DATA` says otherwise. The database uses SQLite's write-ahead log, or a
+rollback journal where the log cannot work (a ChromeOS removable drive).
 
 ```
 gamingden.db        SQLite: kv (ns, key, json, at), logs (log, seq, json, at),

@@ -45,6 +45,9 @@ The window opens in the Den with a match against Professor Quill ready to play. 
 voice or account is needed, and by default nothing you type leaves your Mac.
 [Controls, characters and model settings](https://artcolony.github.io/GamingDen/play.html).
 
+On a Chromebook (Linux development environment), `bash scripts/chromebook.sh` builds the
+host when needed and opens the game; it works from a USB drive and is silent for now (#135).
+
 To run every test: `bash tests/run-all.sh` ([docs/testing.md](docs/testing.md)).
 
 ## Names you will meet
