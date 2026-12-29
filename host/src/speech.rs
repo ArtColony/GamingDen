@@ -302,21 +302,30 @@ pub fn speak(ctx: &Ctx, id: u64, req: &SpeakRequest, token: &Token, tx: &Sender<
     };
     let first = first_part(ctx.clock.now(), clip.duration, &clip.visemes, &clip.envelope, engine);
     let _ = tx.send(Msg::Part { id, payload: first, last: false, extend_ms: Some(clip.duration + 5000) });
-    let mut cmd = Command::new("afplay");
-    cmd.arg(&clip.path);
-    let played = proc::run(&mut cmd, None, token, None);
+    let started = Instant::now();
+    let played = match proc::player(&clip.path, 1.0) {
+        Some(mut cmd) => proc::run(&mut cmd, None, token, None),
+        None => Err(RunError::Spawn("no audio player found".into())),
+    };
     let _ = std::fs::remove_file(&clip.path);
     match played {
-        Ok(_) => {
+        Ok(out) if out.code == 0 => {
             let _ = tx.send(Msg::Part { id, payload: done_part(false), last: true, extend_ms: None });
         }
         Err(RunError::Halted) if token.is_cancelled() => {}
         Err(RunError::Halted) => {
             let _ = tx.send(Msg::Part { id, payload: done_part(true), last: true, extend_ms: None });
         }
-        Err(_) => {
-            // No player: keep the timing so the performance still ends on time.
-            let _ = tx.send(Msg::Timer { id, after_ms: clip.duration, payload: done_part(false) });
+        failed => {
+            let why = match failed {
+                Ok(out) => format!("exit {}: {}", out.code, String::from_utf8_lossy(&out.stderr).trim()),
+                Err(RunError::Spawn(e)) => e,
+                Err(_) => "stopped".into(),
+            };
+            ctx.note(&format!("speech: not heard ({why})"));
+            // Not heard: keep the timing so the performance still ends on time.
+            let after_ms = clip.duration.saturating_sub(started.elapsed().as_millis() as u64);
+            let _ = tx.send(Msg::Timer { id, after_ms, payload: done_part(false) });
         }
     }
 }
