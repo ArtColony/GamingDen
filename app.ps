@@ -1075,7 +1075,7 @@ gdapp begin
   } if
   dup type /stringtype ne { pop null } if
 } def
-% These two read `hides` and `hint` of app-game-context, their only caller.
+% These two read `hides` and `hint` of app-game-context, their only caller; so does new-game-line.
 /turn-text { % character-seat-or-null -- string      for the prompt
   8 dict begin
     /tt-me exch def /tt-acts acting-seats def
@@ -1128,6 +1128,17 @@ gdapp begin
   end
 } def
 
+/new-game-line { % -- string      how the human gets another game: no character can start one
+  % reads `hint` of app-game-context. Between two games of a match the board has the button for
+  % the next one; Games and Play give the running match up (lobby-play).
+  ended { (For another game, press Games and then Play.) } {
+    false user /id get /legal-for match send { /type get /next-game eq { pop true } if } forall
+    hint null ne and {
+      [ hint (. For a different match, press Games and then Play; that ends this one.) ] mem-join
+    } { (For a new game, press Games and then Play. That ends the match on the table.) } ifelse
+  } ifelse
+} def
+
 % What a character may know and say about the game: built from its own observation. Whatever a
 % character says is said aloud, to the whole room, so in a game that hides something
 % (game-hides?) every character, seated or not, gets the onlooker's view, no recommended move
@@ -1151,6 +1162,7 @@ gdapp begin
       /your-turn false acts { cseat eq { pop true } if } forall acts { 0 eq { pop false } if } forall
       /turn-text { cseat turn-text } attempt not { null } if
       /turn-line { cseat turn-line } attempt not { null } if
+      /new-game-line { new-game-line } attempt not { null } if
       /evaluate-summary { cobs cseat null eq { 0 } { cseat } ifelse /evaluate game-def send /summary get } attempt not { null } if
       /recommend hides { null } { coach-advice } ifelse
       /hidden-hands hides

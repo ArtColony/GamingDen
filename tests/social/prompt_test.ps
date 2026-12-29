@@ -159,7 +159,50 @@ d h-texts dup length 1 sub get (It is your turn, Jerome.) eq (without a model a 
 H /h.ctx get (char-quill-1) get /turn-line null put
 d (Quill, whose turn is it?) h-say 300 h-ticks
 d h-texts dup length 1 sub get dup length 0 gt exch (It is your turn, Jerome.) eq not and (and an authored line when the turn is not known) check
+% a new game: no character can start one, so it says how
+/ng (For a new game, press Games and then Play.) def
+/ng-prompt (If Jerome asks for a new game or for another one, tell how to get it, because you cannot start it yourself: For a new game, press Games and then Play.) def
+/last-text { d h-texts dup length 1 sub get } def
+H /h.ctx get (char-quill-1) get dup /new-game-line ng put dup /turn-line (It is your turn, Jerome.) put
+dup /evaluate-summary (eval-NG) put /recommend (rec-NG) put
+[ (Quill, let's start a new game.) (Quill, can we play another game?) (Quill, help me start a new game) (Quill, how do I play a different game?) (Quill, rematch!)
+  (Quill, why don't we play another game?) (Quill, I lost. Another match?) (Quill, a new game please) (Quill, let us start again.)
+  (Quill, can we play again?) (Quill, help me start over) (Quill, I don't want to play this any more, let's start a new game)
+  (Quill, I don't want to finish this. Can we start over?) (Quill, I don't want this game, I want another game)
+  (Quill, you won another game! Rematch?) (Quill, I LOST ANOTHER GAME, can we play again?) ] {
+  /q exch def d q h-say 300 h-ticks
+  last-text ng eq (without a model, asked for a game: ) q gd-concat check
+} forall
+[ (Quill, what now?) (Quill, how do I roll in this new game?) (Quill, I hit another one! What next?) (Quill, I liked the other game better, whose turn is it?)
+  (Quill, is it my turn to play again?) (Quill, how do I play again?) (Quill, my checker has to start over. Whose turn is it?) ] {
+  /q exch def d q h-say 300 h-ticks
+  last-text (It is your turn, Jerome.) eq (and not asked for one: ) q gd-concat check
+} forall
+[ (Quill, what is my best move in this new game?) (Quill, what's my best move? I don't want to lose another game) (Quill, who is winning the new game?)
+  (Quill, a hint please, I can't lose another match) (Quill, what should I play in my new game?) (Quill, don't start a new game yet, what should I do?)
+  (Quill, you hit me and I have to start over, what should I do?) (Quill, I'm not going to start a new game, give me a hint) ] {
+  /q exch def d q h-say 300 h-ticks
+  last-text (rec-NG) h-contains (asked for advice, a game is only mentioned: ) q gd-concat check
+} forall
+[ (Quill, you won another game, well done!) (Quill, I don't want a new game) (Quill, I do not want to start another match) (Quill, I like this new game) ] {
+  /q exch def d q h-say 300 h-ticks
+  last-text dup length 0 gt exch (Games) h-contains not and (nothing asked: ) q gd-concat check
+} forall
+H /h.ctx get (char-quill-1) get /new-game-line null put
+d (Quill, a new game please) h-say 300 h-ticks
+last-text dup length 0 gt exch (Games) h-contains not and (an authored line when the app does not say how) check
 H /h.inf-mode /answer put
+H /h.ctx get (char-quill-1) get /new-game-line ng put
+d (Quill, how are you today?) h-say
+/sys2 H /h.last get /inference get /payload get /system get def
+sys2 ng-prompt h-contains (the prompt says how to get another game) check
+sys2 ng-prompt search { pop pop (never describe a button) h-contains } { pop false } ifelse (before the rule that no other control is named) check
+300 h-ticks
+H /h.ctx get (char-quill-1) get /turn-text undef
+d (Quill, and yesterday?) h-say
+/sys2 H /h.last get /inference get /payload get /system get def
+sys2 ng-prompt h-contains sys2 (Who is at the table) h-contains not and (also when the turn is not known) check
+300 h-ticks
 
 % build-prompt for inspection
 (char-quill-1) [ << /text (note-X) >> ] /build-prompt d send /system get (note-X) h-contains (build-prompt shows the payload) check

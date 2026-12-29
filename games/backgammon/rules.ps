@@ -603,7 +603,14 @@ bkg begin
           (Seat ) ds-s /turn get n2s s+ ( rolled ) s+
           ds-s /dice get 0 get n2s s+ (-) s+ ds-s /dice get 1 get n2s s+
           ds-s /left get length 0 eq { ( and has played every die.) s+ } {
-            (, still to play:) s+ ds-s /left get { n2s ( ) exch s+ s+ } forall (.) s+
+            /ds-left () ds-s /left get { n2s ( ) exch s+ s+ } forall def
+            ds-s move-actions length 0 gt { (, still to play:) s+ ds-left s+ (.) s+ } {
+              % the dice stay in /left when they cannot be used: say so, or somebody counts on them
+              ds-s /steps get length 0 eq
+              { ( and has no legal move: none of the roll can be played.) s+ }
+              { ( and cannot play the rest:) s+ ds-left s+
+                ds-s /left get length 1 eq { ( has no legal move.) } { ( have no legal move.) } ifelse s+ } ifelse
+            } ifelse
           } ifelse
         } {
           ds-p /double-offered eq {
