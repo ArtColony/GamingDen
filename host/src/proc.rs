@@ -198,7 +198,7 @@ pub fn which(name: &str) -> Option<PathBuf> {
 /// Programs that play a WAV file: macOS, then PulseAudio, PipeWire and ALSA.
 const PLAYERS: [&str; 4] = ["afplay", "paplay", "pw-play", "aplay"];
 
-/// The command that plays `wav` with the first player this machine has.
+/// The command that plays `wav`, its samples times `gain`, with the first player this machine has.
 pub fn player(wav: &Path, gain: f64) -> Option<Command> {
     let (name, bin) = PLAYERS.iter().find_map(|n| Some((*n, which(n)?)))?;
     let mut cmd = Command::new(bin);
@@ -209,7 +209,8 @@ pub fn player(wav: &Path, gain: f64) -> Option<Command> {
 fn player_volume(name: &str, gain: f64) -> Vec<String> {
     match name {
         "afplay" => vec!["-v".into(), format!("{gain:.2}")],
-        "paplay" => vec![format!("--volume={:.0}", gain * 65536.0)],
+        // PulseAudio's scale is cubic: 65536 is unchanged, and twice that is eight times.
+        "paplay" => vec![format!("--volume={:.0}", gain.cbrt() * 65536.0)],
         "pw-play" => vec![format!("--volume={gain:.2}")],
         _ => vec!["-q".into()], // aplay has no volume of its own
     }
@@ -220,7 +221,8 @@ mod player_tests {
     #[test]
     fn each_player_gets_its_own_volume_option() {
         assert_eq!(super::player_volume("afplay", 0.5), ["-v", "0.50"]);
-        assert_eq!(super::player_volume("paplay", 0.5), ["--volume=32768"]);
+        assert_eq!(super::player_volume("paplay", 1.0), ["--volume=65536"]);
+        assert_eq!(super::player_volume("paplay", 0.125), ["--volume=32768"]);
         assert_eq!(super::player_volume("pw-play", 1.0), ["--volume=1.00"]);
         assert_eq!(super::player_volume("aplay", 0.5), ["-q"]);
     }

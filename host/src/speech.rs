@@ -169,12 +169,24 @@ struct Clip {
     envelope: Vec<f64>,
 }
 
+/// Speech engines write quietly, and some voices more than others: bring the loudest sample
+/// near full scale, so nothing is clipped, but never by more than three times.
+fn speech_gain(samples: &[i16]) -> f64 {
+    let peak = samples.iter().map(|s| s.unsigned_abs()).max().unwrap_or(0);
+    if peak == 0 { 1.0 } else { (0.95 * 32767.0 / peak as f64).clamp(1.0, 3.0) }
+}
+
 fn read_clip(path: PathBuf, timing: Option<&str>) -> Result<Clip, String> {
     let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     let w = wav::parse(&bytes)?;
     let duration = w.duration_ms();
     if duration == 0 {
         return Err("the synthesiser wrote no audio".into());
+    }
+    // In the file and not through the player's volume, which some sound servers ignore.
+    let gain = speech_gain(&w.samples);
+    if gain > 1.0 {
+        std::fs::write(&path, wav::encode(&w, gain)).map_err(|e| format!("{}: {e}", path.display()))?;
     }
     Ok(Clip {
         visemes: timing.map(|t| visemes(t, duration)).unwrap_or_default(),
@@ -455,6 +467,15 @@ pub fn listen(id: u64, payload: &Json, token: &Token, tx: &Sender<Msg>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quiet_voices_are_raised_without_clipping() {
+        assert_eq!(speech_gain(&[]), 1.0);
+        assert_eq!(speech_gain(&[0, i16::MIN]), 1.0); // already full
+        assert_eq!(speech_gain(&[100, -200]), 3.0); // near silence is not blown up
+        let gain = speech_gain(&[-15496, 9000]); // flite's rms voice
+        assert!(gain > 1.9 && gain * 15496.0 <= 32767.0);
+    }
 
     #[test]
     fn viseme_table_matches_upstream() {

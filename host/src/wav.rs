@@ -16,6 +16,28 @@ impl Wav {
     }
 }
 
+/// A 16-bit mono RIFF/WAVE file of the samples times `gain`.
+pub fn encode(w: &Wav, gain: f64) -> Vec<u8> {
+    let size = w.samples.len() as u32 * 2;
+    let mut out = Vec::with_capacity(44 + size as usize);
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&(36 + size).to_le_bytes());
+    out.extend_from_slice(b"WAVEfmt ");
+    out.extend_from_slice(&16u32.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes()); // PCM
+    out.extend_from_slice(&1u16.to_le_bytes()); // one channel
+    out.extend_from_slice(&w.rate.to_le_bytes());
+    out.extend_from_slice(&(w.rate * 2).to_le_bytes());
+    out.extend_from_slice(&2u16.to_le_bytes());
+    out.extend_from_slice(&16u16.to_le_bytes());
+    out.extend_from_slice(b"data");
+    out.extend_from_slice(&size.to_le_bytes());
+    for s in &w.samples {
+        out.extend_from_slice(&((*s as f64 * gain).round() as i16).to_le_bytes()); // `as` saturates
+    }
+    out
+}
+
 /// Parse a 16-bit PCM WAV file.
 pub fn parse(bytes: &[u8]) -> Result<Wav, String> {
     if bytes.len() < 12 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
@@ -103,6 +125,12 @@ pub(crate) fn test_wav(rate: u32, samples: &[i16]) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn encoded_samples_read_back_louder() {
+        let w = parse(&encode(&Wav { rate: 16000, samples: vec![0, 100, -200, 30000] }, 2.0)).unwrap();
+        assert_eq!((w.rate, w.samples), (16000, vec![0, 200, -400, i16::MAX]));
+    }
 
     #[test]
     fn parses_and_measures() {

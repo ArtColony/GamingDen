@@ -163,7 +163,7 @@ flite, `say`, none, starting from the requested engine:
   is empty, so the mouth can still move procedurally.
 
 The first part, `<< /started now-ms /duration ms /visemes [[t-ms name] ...] /envelope [...] /engine name >>`
-with `/final false`, is sent when playback starts (the same players as `audio`); the final part
+with `/final false`, is sent when playback starts (the same players as `audio`; the clip is first raised to near full scale, at most three times); the final part
 `<< /done true >>` when it ends. One utterance per actor: a new `speak` for
 the same actor, or `stop`, ends the current one, whose request then finishes
 with `<< /done true /stopped true >>`. Different actors may overlap. For a
