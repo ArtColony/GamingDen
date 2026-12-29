@@ -163,6 +163,13 @@ of what they can do is left out, because having nothing to play is something onl
 and `/turn-hint` must not depend on the hand. Asked "how do I roll" or "whose
 turn is it" without inference, a character says `/turn-line`, the same in one sentence.
 
+**No character can start a game, so it says who can.** `/new-game-line` of the game context tells
+the human how to get another game: the **Games** button and **Play**, that this ends the match on
+the table, and between two games of a match first what the board says (`/turn-hint`: press Next
+game). It stands in the prompt of every reply to the human, and is what a character says without
+inference when the words ask for a new, another or a different game (`dr-new-game?`), before
+coaching and the turn: "help me start a new game" asks for no move.
+
 **In a game that hides something, nobody coaches.** What a character says is heard by the whole
 room, so a recommended move would tell every opponent what the human holds, whoever says it: an
 opponent, a partner or an onlooker. A game hides something when `/hidden` is among its

@@ -3,7 +3,7 @@
   {
    "lines": {
     "Configuration": 322,
-    "PostScript": 14523,
+    "PostScript": 14560,
     "Rust": 5494
    },
    "name": "Implementation",
@@ -12,10 +12,10 @@
   {
    "lines": {
     "Configuration": 786,
-    "PostScript": 26909,
+    "PostScript": 26997,
     "Python": 1049,
     "Rust": 6358,
-    "Shell": 2096
+    "Shell": 2106
    },
    "name": "Implementation and tests",
    "what": "the above plus tests/, package tests, host/tests, the Python rules oracle and scripts/"
@@ -24,10 +24,10 @@
    "lines": {
     "Configuration": 985,
     "HTML/CSS/JS": 1291,
-    "PostScript": 27785,
+    "PostScript": 27873,
     "Python": 1556,
     "Rust": 6358,
-    "Shell": 2336
+    "Shell": 2346
    },
    "name": "Everything GamingDen wrote",
    "what": "the above plus this site's sources, the film sources and their scripts"
@@ -36,8 +36,8 @@
  "games": {
   "backgammon": {
    "Configuration": 22,
-   "PostScript": 2057,
-   "PostScript (tests)": 1802,
+   "PostScript": 2064,
+   "PostScript (tests)": 1823,
    "Shell (tests)": 10
   },
   "checkers": {

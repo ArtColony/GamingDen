@@ -28,6 +28,7 @@ PY
 }
 status() { grep -E '^app: status ' "$1" | tail -1 | sed -E 's/^app: status //; s/ t=[0-9]+$//'; }   # the last status line of a run
 keep_copy() { rm -rf "$2"; cp -R "$1" "$2"; }   # DIR COPY: a copy left by an earlier try is replaced, not added to
+same() { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1" "want: $3 | got: $2 | ${4:-}"; fi; }   # NAME GOT WANT [DETAIL]
 says() { # LABEL OUT RETURNS TEXT     the run ended with these returns and this status line
   verdict "$1: \"$4\" (returns $3)" $(clean "$2" && has "$2.out" "^app: match-over id=m-1 returns=$3, " && [ "$(status "$2.out")" = "$4" ] && echo 0 || echo 1) \
     "status: $(status "$2.out") | $(grep -m1 '^app: match-over' "$2.out") | $(why "$2")"
@@ -489,7 +490,6 @@ except SyntaxError: exec(sys.argv[2]); c.commit()
 else: print(eval(code)); c.commit()
 PY
 }
-same() { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1" "want: $3 | got: $2 | ${4:-}"; fi; }   # NAME GOT WANT [DETAIL]
 acts() { grep -hE '^app: v=' "$@" | sed -E 's/ t=[0-9]+$//'; }        # the actions, without tick stamps
 digest() { grep -E "^app: $2 v=" "$1.out" | sed -E "s/^app: $2 //; s/ (room|tick)=.*$//"; }     # OUT save|restore
 from_room() { has "$1.out" '^app: restore: the match of the room goes on'; }
@@ -685,14 +685,16 @@ verdict "chat: in checkers \"how do I move\" is answered with what the board wan
 
 # whose turn it is (#113) and the keyboard after a message (#114). The human won the opening, so
 # the dice are rolled and the game waits for a move, not for a roll.
-{ ticks 400; ask "how do I roll" 300; ask "Sophia tell me what to do" 300; ask "Sophia please don't tell me what to do" 300; ask "prof can you move now" 300; key Tab; ticks 5; key Space; ticks 60; } > "$TMP/turn.jsonl"
+{ ticks 400; ask "how do I roll" 300; ask "Sophia tell me what to do" 300; ask "Sophia please don't tell me what to do" 300; ask "prof can you move now" 300; ask "prof help me start a new game" 300; key Tab; ticks 5; key Space; ticks 60; } > "$TMP/turn.jsonl"
 gd "$TMP/turn" script "$TMP/turn.jsonl" --seed $SEED --set trace=yes --deny inference
 YOURS='^Professor Quill: It is your turn, Jerome\. Play [1-6]-[1-6]: click a ringed checker\.$'
 a1="$(answer "how do I roll" "$TMP/turn.out")"; a2="$(answer "Sophia tell me" "$TMP/turn.out")"; a3="$(answer "prof can you" "$TMP/turn.out")"
 verdict "chat: without a model, \"how do I roll\" and \"can you move now\" are answered with whose turn it is and what to do" \
   $(clean "$TMP/turn" && echo "$a1" | grep -Eq "$YOURS" && echo "$a3" | grep -Eq "$YOURS" && echo 0 || echo 1) "$a1 | $a3 | $(why "$TMP/turn")"
 verdict "chat: \"tell me what to do\" gets a move" $(echo "$a2" | grep -Eq '^Sophia: .*The move I would pick: ' && echo 0 || echo 1) "$a2"
-a4="$(answer "Sophia please don't" "$TMP/turn.out")"
+a4="$(answer "Sophia please don't" "$TMP/turn.out")"; a5="$(answer "prof help me start" "$TMP/turn.out")"
+NEWGAME="For a new game, press Games and then Play. That ends the match on the table."
+same "chat: without a model, asked for a new game during a match, a character names the Games button" "$a5" "Professor Quill: $NEWGAME" "$(why "$TMP/turn")"
 verdict "chat: \"don't tell me what to do\" gets an answer and no move" $(echo "$a4" | grep '^Sophia: ' | grep -vq 'The move I would pick' && echo 0 || echo 1) "$a4"
 verdict "chat: after a message is sent, Tab and Space play on the board without another click" \
   $([ "$(count "$TMP/turn.out" ' a=move by=0 ')" -eq 1 ] && echo 0 || echo 1) "moves by the human: $(count "$TMP/turn.out" ' a=move by=0 ')"
@@ -705,12 +707,13 @@ files, bad = glob.glob(sys.argv[1] + "/*.txt"), []
 for p in files:
     t = open(p).read()
     for want in ("Seat 0 is Jerome", ", with the light checkers.", "Seat 1 is Professor Quill", ", with the dark checkers.",
-                 "The game is waiting for Jerome to act, and for nobody else. What Jerome can do now: move."):
+                 "The game is waiting for Jerome to act, and for nobody else. What Jerome can do now: move.",
+                 "because you cannot start it yourself: For a new game, press Games and then Play."):
         if want not in t: bad.append("missing: " + want)
 print("; ".join(sorted(set(bad))) or ("ok" if len(files) >= 3 else "%d prompts" % len(files)))
 PY
 )"
-verdict "chat: every prompt says who sits where, with which checkers, and that the game waits for the human's move" \
+verdict "chat: every prompt says who sits where, with which checkers, that the game waits for the human's move, and how to get a new game" \
   $(clean "$TMP/turn-live" && [ "$said" = ok ] && echo 0 || echo 1) "$said; $(why "$TMP/turn-live")"
 
 # letters typed after a message, or after a stray Space or arrow, are never commands to the board
@@ -736,8 +739,8 @@ verdict "chat: with the focus on the board, keys do not play behind the open lob
 ticks 6500 > "$TMP/t6500.jsonl"
 gd "$TMP/upto" script "$TMP/t6500.jsonl" --seed $SEED --set seat0=bot --set trace=yes
 at() { grep -m1 -E " a=$1 " "$TMP/upto.out" | sed -E 's/.* t=//'; }
-{ ticks 100; ask "Whose turn is it" 300; } > "$TMP/whose.jsonl"
-moment() { # NAME TICK SENTENCE
+{ ticks 100; ask "Whose turn is it" 300; ask "Can we start a new game" 300; } > "$TMP/whose.jsonl"
+moment() { # NAME TICK SENTENCE NEW-GAME-SENTENCE
   local d="$TMP/moment-$1" line said=1; rm -rf "$d" "$d-p"; mkdir -p "$d-p"
   ticks "$2" > "$d.jsonl"
   gd "$d-a" script "$d.jsonl" --seed $SEED --set seat0=bot --data "$d" --save-at-end
@@ -749,10 +752,17 @@ moment() { # NAME TICK SENTENCE
   grep -q "The game is waiting for Jerome to act" "$d-p"/*.txt && ! grep -q "It is your turn to play" "$d-p"/*.txt && said=0
   verdict "chat: $1: the character says it is the human's turn and what to press, and no prompt says it is the character's" \
     $(clean "$d-c" && [ $said -eq 0 ] && [ "$line" = "Professor Quill: It is your turn, Jerome. $3" ] && echo 0 || echo 1) "$line; prompts ok: $said; $(why "$d-b")"
+  same "chat: $1: asked for a new game, the character says how to get it, and every prompt does" \
+    "$(answer "Can we start" "$d-b.out") $(grep -LF "because you cannot start it yourself: $4" "$d-p"/*.txt | wc -l | tr -d ' ')" "Professor Quill: $4 0" "$(why "$d-c")"
 }
 td="$(at "double by=1")"; tn="$(at next-game)"
-moment "at an offered double" "$(( ${td:-0} + 6 ))" "Take or drop the double."
-moment "between two games" "$(( ${tn:-0} - 4 ))" "Game over: press Next game."
+moment "at an offered double" "$(( ${td:-0} + 6 ))" "Take or drop the double." "$NEWGAME"
+moment "between two games" "$(( ${tn:-0} - 4 ))" "Game over: press Next game." "Game over: press Next game. For a different match, press Games and then Play; that ends this one."
+# after the match: seed 4 in a match to 1 ends before tick 6000 (group match)
+{ ticks 6000; ask "Can we start a new game" 300; } > "$TMP/after.jsonl"
+gd "$TMP/after" script "$TMP/after.jsonl" --seed 4 --set seat0=bot --set trace=yes --set length=1 --deny inference
+same "chat: after the match, asked for a new game, the character names the Games button" \
+  "$(count "$TMP/after.out" '^app: match-over') $(answer "Can we start" "$TMP/after.out")" "1 Professor Quill: For another game, press Games and then Play." "$(why "$TMP/after")"
 
 for svc in inference speech memory storage audio clock; do
   gd "$TMP/deny-$svc" script tests/app/chat.jsonl --seed $SEED --set trace=yes --deny $svc
