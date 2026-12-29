@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use rusqlite::{Connection, OptionalExtension, params, params_from_iter};
+use rusqlite::{Connection, ErrorCode, OptionalExtension, params, params_from_iter};
 use serde_json::{Map, Value as Json};
 
 use crate::plain;
@@ -164,15 +164,56 @@ impl<'a> Memory<'a> {
     }
 }
 
+const BUSY: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// Open the file with a write-ahead log, or with a rollback journal where the log cannot
+/// work: it needs shared memory, which some mounts (a ChromeOS removable drive, network
+/// shares) refuse. A file that fell back keeps its rollback journal from then on.
+fn open_journaled(path: &Path) -> Result<Connection> {
+    let conn = Connection::open(path)?;
+    conn.busy_timeout(BUSY)?;
+    match write_ahead(&conn) {
+        Err(e) if matches!(e.sqlite_error_code(), Some(ErrorCode::SystemIoFailure | ErrorCode::CannotOpen)) => {}
+        // Anything else (a busy or damaged file) is for the first real statement to report.
+        _ => return Ok(conn),
+    }
+    drop(conn);
+    let conn = Connection::open(path)?;
+    conn.busy_timeout(BUSY)?;
+    // With exclusive locking SQLite reads the log without shared memory, so whatever the
+    // log still holds is kept when the file leaves that mode.
+    conn.pragma_update(None, "locking_mode", "EXCLUSIVE")?;
+    // SQLite learns the file's mode at the first read; before it, the change does nothing.
+    first_read(&conn)?;
+    conn.pragma_update(None, "journal_mode", "DELETE")?;
+    conn.pragma_update(None, "locking_mode", "NORMAL")?;
+    // The exclusive lock is let go at the next read.
+    first_read(&conn)?;
+    Ok(conn)
+}
+
+fn write_ahead(conn: &Connection) -> rusqlite::Result<()> {
+    let pages: i64 = conn.query_row("PRAGMA page_count", [], |r| r.get(0))?;
+    let mode: String = conn.query_row("PRAGMA journal_mode", [], |r| r.get(0))?;
+    if pages > 0 && mode == "delete" {
+        return Ok(());
+    }
+    conn.pragma_update(None, "journal_mode", "WAL")?;
+    // The switch itself succeeds on a mount without shared memory; the first read does not.
+    first_read(conn)
+}
+
+fn first_read(conn: &Connection) -> rusqlite::Result<()> {
+    conn.query_row("SELECT count(*) FROM sqlite_master", [], |_| Ok(()))
+}
+
 impl Store {
     pub fn open(path: &Path) -> Result<Store> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)
                 .map_err(|e| StoreError::Failed(format!("{}: {e}", dir.display())))?;
         }
-        let conn = Connection::open(path)?;
-        let _ = conn.pragma_update(None, "journal_mode", "WAL");
-        Store::init(conn)
+        Store::init(open_journaled(path)?)
     }
 
     pub fn in_memory() -> Result<Store> {
@@ -180,7 +221,7 @@ impl Store {
     }
 
     fn init(conn: Connection) -> Result<Store> {
-        conn.busy_timeout(std::time::Duration::from_secs(3))?;
+        conn.busy_timeout(BUSY)?;
         conn.execute_batch(SCHEMA)?;
         Ok(Store { conn })
     }
@@ -625,5 +666,36 @@ mod tests {
         assert_eq!(s.get("app", "snapshot").unwrap(), Some(json!({"schema": 1})));
         assert_eq!(s.append("room:den", &json!({"n": 2})).unwrap(), 2);
         assert_eq!(s.list(Some("o"), None).unwrap().len(), 1);
+    }
+
+    /// A link to nowhere in the place of the shared-memory file stands in for a mount
+    /// without shared memory (a ChromeOS removable drive): SQLite cannot open it.
+    #[test]
+    fn without_shared_memory_the_file_uses_a_rollback_journal() {
+        let dir = std::env::temp_dir().join(format!("gdhost-store-noshm-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("gamingden.db");
+        let mode = |s: &Store| -> String { s.conn.query_row("PRAGMA journal_mode", [], |r| r.get(0)).unwrap() };
+        {
+            // Written where the log works, then moved.
+            let s = Store::open(&path).unwrap();
+            assert_eq!(mode(&s), "wal");
+            s.put("app", "snapshot", &json!({"schema": 1})).unwrap();
+        }
+        std::os::unix::fs::symlink(dir.join("absent/shm"), dir.join("gamingden.db-shm")).unwrap();
+        assert!(first_read(&Connection::open(&path).unwrap()).is_err(), "the stand-in works");
+        {
+            let s = Store::open(&path).unwrap();
+            assert_eq!(mode(&s), "delete");
+            assert_eq!(s.get("app", "snapshot").unwrap(), Some(json!({"schema": 1})));
+            s.put("app", "snapshot", &json!({"schema": 2})).unwrap();
+            // The exclusive lock of the change-over is gone: a second opening can write.
+            let other = Store::open(&path).unwrap();
+            other.put("app", "other", &json!(1)).unwrap();
+        }
+        let s = Store::open(&path).unwrap();
+        assert_eq!(mode(&s), "delete");
+        assert_eq!(s.get("app", "snapshot").unwrap(), Some(json!({"schema": 2})));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

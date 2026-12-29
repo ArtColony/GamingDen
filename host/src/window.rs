@@ -18,6 +18,8 @@ use crate::{STAGE_H, STAGE_W, TICK_HZ};
 const FRAME: Duration = Duration::from_nanos(1_000_000_000 / TICK_HZ);
 const AUTOSAVE: Duration = Duration::from_secs(30);
 const STATS_EVERY: Duration = Duration::from_secs(5);
+/// Logical units of display height left for the title bar and a menu bar, dock or shelf.
+const BARS: f64 = 90.0;
 
 /// Where the stage sits in a window of `w` x `h` pixels: (x, y, width, height), aspect kept.
 pub fn letterbox(w: u32, h: u32) -> (u32, u32, u32, u32) {
@@ -28,6 +30,16 @@ pub fn letterbox(w: u32, h: u32) -> (u32, u32, u32, u32) {
     let dw = ((STAGE_W as f64 * s).round() as u32).clamp(1, w);
     let dh = ((STAGE_H as f64 * s).round() as u32).clamp(1, h);
     ((w - dw) / 2, (h - dh) / 2, dw, dh)
+}
+
+/// The part of the stage's 1280x800 logical units the first window gets, at most 1, on a
+/// display of `w` x `h` pixels, with `BARS` kept free.
+pub fn first_fit(w: u32, h: u32, scale_factor: f64) -> f64 {
+    if w == 0 || h == 0 || scale_factor <= 0.0 {
+        return 1.0; // the display is not known
+    }
+    let (w, h) = (w as f64 / scale_factor, h as f64 / scale_factor);
+    (w / STAGE_W as f64).min((h - BARS) / STAGE_H as f64).clamp(0.25, 1.0)
 }
 
 /// A window pixel position as stage units (origin bottom left, y up), clamped to the stage.
@@ -262,20 +274,31 @@ impl ApplicationHandler for App {
                 return;
             }
         };
-        // Render at the display's scale (2 on Retina) unless --scale fixed one.
+        // The scale factor is only certain once the window exists, so it is fitted here.
+        let monitor = gfx.window.current_monitor().or_else(|| gfx.window.primary_monitor());
+        let monitor = monitor.or_else(|| gfx.window.available_monitors().next());
+        let display = monitor.map(|m| m.size()).unwrap_or_default();
+        let fit = first_fit(display.width, display.height, gfx.window.scale_factor());
+        if fit < 1.0 {
+            let size = LogicalSize::new(STAGE_W as f64 * fit, STAGE_H as f64 * fit);
+            let _ = gfx.window.request_inner_size(size);
+        }
+        // Render at the window's scale (2 on Retina) unless --scale fixed one.
         if self.opts.scale <= 0.0 {
-            self.opts.scale = (gfx.window.scale_factor() as f32).clamp(1.0, 4.0);
+            self.opts.scale = ((gfx.window.scale_factor() * fit) as f32).clamp(1.0, 4.0);
         }
         match Runtime::load(&self.opts) {
             Ok(rt) => {
                 let (w, h) = rt.size();
                 let win = gfx.window.inner_size();
                 rt.host_log(&format!(
-                    "running {} at {w}x{h} px (scale {}; window {}x{} px, display scale factor {}), inference: {}",
+                    "running {} at {w}x{h} px (scale {}; window {}x{} px, display {}x{} px, scale factor {}), inference: {}",
                     self.opts.root.display(),
                     rt.scale(),
                     win.width,
                     win.height,
+                    display.width,
+                    display.height,
                     gfx.window.scale_factor(),
                     rt.chat_provider()
                 ));
@@ -428,6 +451,21 @@ mod tests {
         assert_eq!(letterbox(1600, 800), (160, 0, 1280, 800)); // bars left and right
         assert_eq!(letterbox(1280, 1000), (0, 100, 1280, 800)); // bars top and bottom
         assert_eq!(letterbox(0, 10), (0, 0, 0, 0));
+    }
+
+    #[test]
+    fn the_first_window_fits_the_display() {
+        assert_eq!(first_fit(1920, 1080, 1.0), 1.0);
+        assert_eq!(first_fit(2880, 1800, 2.0), 1.0); // a 1440x900 laptop keeps the full stage
+        // A Chromebook under Wayland and under X11: smaller than the stage.
+        for (w, h, scale) in [(2461, 1538, 2.0833), (1968, 1230, 1.59375)] {
+            let fit = first_fit(w, h, scale);
+            assert!(fit < 1.0);
+            assert!(STAGE_W as f64 * fit * scale <= w as f64);
+            assert!((STAGE_H as f64 * fit + BARS) * scale <= h as f64 + 1e-6);
+        }
+        assert_eq!(first_fit(0, 0, 1.0), 1.0); // not known
+        assert_eq!(first_fit(100, 50, 1.0), 0.25); // never below the smallest window
     }
 
     #[test]
