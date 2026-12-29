@@ -169,12 +169,24 @@ struct Clip {
     envelope: Vec<f64>,
 }
 
+/// Speech engines write quietly, and some voices more than others: bring the loudest sample
+/// near full scale, so nothing is clipped, but never by more than three times.
+fn speech_gain(samples: &[i16]) -> f64 {
+    let peak = samples.iter().map(|s| s.unsigned_abs()).max().unwrap_or(0);
+    if peak == 0 { 1.0 } else { (0.95 * 32767.0 / peak as f64).clamp(1.0, 3.0) }
+}
+
 fn read_clip(path: PathBuf, timing: Option<&str>) -> Result<Clip, String> {
     let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     let w = wav::parse(&bytes)?;
     let duration = w.duration_ms();
     if duration == 0 {
         return Err("the synthesiser wrote no audio".into());
+    }
+    // In the file and not through the player's volume, which some sound servers ignore.
+    let gain = speech_gain(&w.samples);
+    if gain > 1.0 {
+        std::fs::write(&path, wav::encode(&w, gain)).map_err(|e| format!("{}: {e}", path.display()))?;
     }
     Ok(Clip {
         visemes: timing.map(|t| visemes(t, duration)).unwrap_or_default(),
@@ -302,21 +314,30 @@ pub fn speak(ctx: &Ctx, id: u64, req: &SpeakRequest, token: &Token, tx: &Sender<
     };
     let first = first_part(ctx.clock.now(), clip.duration, &clip.visemes, &clip.envelope, engine);
     let _ = tx.send(Msg::Part { id, payload: first, last: false, extend_ms: Some(clip.duration + 5000) });
-    let mut cmd = Command::new("afplay");
-    cmd.arg(&clip.path);
-    let played = proc::run(&mut cmd, None, token, None);
+    let started = Instant::now();
+    let played = match proc::player(&clip.path, 1.0) {
+        Some(mut cmd) => proc::run(&mut cmd, None, token, None),
+        None => Err(RunError::Spawn("no audio player found".into())),
+    };
     let _ = std::fs::remove_file(&clip.path);
     match played {
-        Ok(_) => {
+        Ok(out) if out.code == 0 => {
             let _ = tx.send(Msg::Part { id, payload: done_part(false), last: true, extend_ms: None });
         }
         Err(RunError::Halted) if token.is_cancelled() => {}
         Err(RunError::Halted) => {
             let _ = tx.send(Msg::Part { id, payload: done_part(true), last: true, extend_ms: None });
         }
-        Err(_) => {
-            // No player: keep the timing so the performance still ends on time.
-            let _ = tx.send(Msg::Timer { id, after_ms: clip.duration, payload: done_part(false) });
+        failed => {
+            let why = match failed {
+                Ok(out) => format!("exit {}: {}", out.code, String::from_utf8_lossy(&out.stderr).trim()),
+                Err(RunError::Spawn(e)) => e,
+                Err(_) => "stopped".into(),
+            };
+            ctx.note(&format!("speech: not heard ({why})"));
+            // Not heard: keep the timing so the performance still ends on time.
+            let after_ms = clip.duration.saturating_sub(started.elapsed().as_millis() as u64);
+            let _ = tx.send(Msg::Timer { id, after_ms, payload: done_part(false) });
         }
     }
 }
@@ -446,6 +467,15 @@ pub fn listen(id: u64, payload: &Json, token: &Token, tx: &Sender<Msg>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quiet_voices_are_raised_without_clipping() {
+        assert_eq!(speech_gain(&[]), 1.0);
+        assert_eq!(speech_gain(&[0, i16::MIN]), 1.0); // already full
+        assert_eq!(speech_gain(&[100, -200]), 3.0); // near silence is not blown up
+        let gain = speech_gain(&[-15496, 9000]); // flite's rms voice
+        assert!(gain > 1.9 && gain * 15496.0 <= 32767.0);
+    }
 
     #[test]
     fn viseme_table_matches_upstream() {

@@ -8,7 +8,6 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
-use std::process::Command;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::JoinHandle;
@@ -328,8 +327,7 @@ impl Services {
                     let gain = payload.get("gain").and_then(Json::as_f64).unwrap_or(1.0).clamp(0.0, 2.0);
                     // Fire and forget: the request answers now, the sound plays on.
                     let _ = std::thread::Builder::new().name("gd-audio".into()).spawn(move || {
-                        let mut cmd = Command::new("afplay");
-                        cmd.args(["-v", &format!("{gain:.2}")]).arg(path);
+                        let Some(mut cmd) = proc::player(&path, gain) else { return };
                         let _ = proc::run(&mut cmd, None, &Token::new(), Some(Instant::now() + Duration::from_secs(30)));
                     });
                 }

@@ -46,7 +46,9 @@ voice or account is needed, and by default nothing you type leaves your Mac.
 [Controls, characters and model settings](https://artcolony.github.io/GamingDen/play.html).
 
 On a Chromebook (Linux development environment), `bash scripts/chromebook.sh` builds the
-host when needed and opens the game; it works from a USB drive and is silent for now (#135).
+host when needed and opens the game, also from a USB drive. For voices, `sudo apt install flite`.
+If the `claude` command is installed, this script has the characters answer through Claude Haiku,
+which sends the conversation, the game and their saved notes about you to Anthropic; `GAMINGDEN_LLM=none` keeps the ready-made lines.
 
 To run every test: `bash tests/run-all.sh` ([docs/testing.md](docs/testing.md)).
 

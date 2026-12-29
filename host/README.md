@@ -123,7 +123,7 @@ confined to the application root and `DATA/packages`.
 | `memory` | `remember recall forget list export`. The id is an integer the host assigns. `recall` ranks by full-text match (FTS5 bm25, porter stemming) combined with importance and recency, always filtered by `/owner`, optionally by `/kinds` and `/subject`; an empty `/query` returns the most important and recent. Each recalled record carries `/score`. A query with no match returns an empty array. |
 | `inference` | `chat`. See the adapters below. `/max-tokens` defaults to 300. |
 | `speech` | `speak`, `stop`, `listen`, `stop-listen`. See below. |
-| `audio` | `play`: `assets/sounds/NAME.wav` under the application root through `afplay`, if the file exists; otherwise `true` and silence. |
+| `audio` | `play`: `assets/sounds/NAME.wav` under the application root through the first player found (`afplay`, `paplay`, `pw-play`, `aplay`), if the file exists; otherwise `true` and silence. |
 | `catalog` | `rescan`: the new `/catalog` array. |
 | `clock` | `wall`: `<< /iso (2026-12-22T14:00:00) /epoch int >>`, local time. |
 
@@ -163,7 +163,7 @@ flite, `say`, none, starting from the requested engine:
   is empty, so the mouth can still move procedurally.
 
 The first part, `<< /started now-ms /duration ms /visemes [[t-ms name] ...] /envelope [...] /engine name >>`
-with `/final false`, is sent when playback starts (`afplay`); the final part
+with `/final false`, is sent when playback starts (the same players as `audio`; the clip is first raised to near full scale, at most three times); the final part
 `<< /done true >>` when it ends. One utterance per actor: a new `speak` for
 the same actor, or `stop`, ends the current one, whose request then finishes
 with `<< /done true /stopped true >>`. Different actors may overlap. For a
