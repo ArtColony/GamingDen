@@ -668,8 +668,8 @@ mod tests {
         assert_eq!(s.list(Some("o"), None).unwrap().len(), 1);
     }
 
-    /// A directory in the place of the shared-memory file stands in for a mount without
-    /// shared memory: SQLite cannot open it, as on a ChromeOS removable drive.
+    /// A link to nowhere in the place of the shared-memory file stands in for a mount
+    /// without shared memory (a ChromeOS removable drive): SQLite cannot open it.
     #[test]
     fn without_shared_memory_the_file_uses_a_rollback_journal() {
         let dir = std::env::temp_dir().join(format!("gdhost-store-noshm-{}", std::process::id()));
@@ -682,7 +682,8 @@ mod tests {
             assert_eq!(mode(&s), "wal");
             s.put("app", "snapshot", &json!({"schema": 1})).unwrap();
         }
-        std::fs::create_dir_all(dir.join("gamingden.db-shm")).unwrap();
+        std::os::unix::fs::symlink(dir.join("absent/shm"), dir.join("gamingden.db-shm")).unwrap();
+        assert!(first_read(&Connection::open(&path).unwrap()).is_err(), "the stand-in works");
         {
             let s = Store::open(&path).unwrap();
             assert_eq!(mode(&s), "delete");

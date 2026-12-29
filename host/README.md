@@ -99,7 +99,7 @@ A known service with an unknown op, or a malformed payload, answers
 The window opens at 1280x800 logical units, or smaller, in the same shape, on a
 display without room for that (`first_fit` in `src/window.rs`).
 The stage is rendered at the window's scale when it opens
-(2 on a Retina display, 1 on a standard one; `--scale S` fixes it). PSCat
+(2 on a Retina display, 1 on a standard one, less where the window had to shrink; `--scale S` fixes it). PSCat
 0.8.0 fixes a page's scale when the interpreter is constructed
 (`Interp::with_page_scaled`) and has no call to change it afterwards, and
 the interpreter cannot be replaced without losing the app's state. So a
